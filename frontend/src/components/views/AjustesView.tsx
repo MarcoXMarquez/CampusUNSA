@@ -46,6 +46,7 @@ interface AjustesViewProps {
   onClearCourses: () => Promise<void>;
   onLogout: () => void;
   onOpenLogin: () => void;
+  supportEntry?: React.ReactNode;
 }
 
 /**
@@ -66,6 +67,7 @@ export function AjustesView({
   onClearCourses,
   onLogout,
   onOpenLogin,
+  supportEntry,
 }: AjustesViewProps): React.JSX.Element {
   const [whatsappSheetOpened, setWhatsappSheetOpened] = useState<boolean>(false);
   const [icalDialogOpened, setIcalDialogOpened] = useState<boolean>(false);
@@ -233,6 +235,8 @@ export function AjustesView({
         onLinkClassroom={onLinkClassroom}
         onOpenIcalDialog={() => setIcalDialogOpened(true)}
       />
+
+      {supportEntry && <div className="mx-4 mt-4">{supportEntry}</div>}
 
       <AppearanceSettingsSection />
 

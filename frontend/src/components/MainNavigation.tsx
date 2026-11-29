@@ -9,7 +9,6 @@ import { TareasSyncView } from "@/components/views/TareasSyncView";
 import { HorarioView } from "@/components/views/HorarioView";
 import { AjustesView } from "@/components/views/AjustesView";
 import { SecretarialTickets, SecretarialTicketsEntry, useTicketNotices } from "@/components/views/SecretarialTickets";
-import { RegulationsView } from "@/components/views/RegulationsView";
 import { HugoAssistantView } from "@/components/views/HugoAssistantView";
 import { BottomTabBar, type AppTab } from "@/components/navigation/BottomTabBar";
 import { LoginModal } from "@/components/sheets/LoginModal";
@@ -42,11 +41,9 @@ export function MainNavigation(): React.JSX.Element {
 }
 
 function NavigationContent(): React.JSX.Element {
-  const [regulationsOpen, setRegulationsOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<AppTab>("tareas");
   const [loginModalOpened, setLoginModalOpened] = useState<boolean>(false);
   const [ticketsOpen, setTicketsOpen] = useState(false);
-  const [hugoSheetOpened, setHugoSheetOpened] = useState<boolean>(false);
   const [newTaskModalOpened, setNewTaskModalOpened] = useState<boolean>(false);
   const [newTaskInitialCourse, setNewTaskInitialCourse] =
     useState<AcademicCourse | null>(null);
@@ -84,7 +81,7 @@ function NavigationContent(): React.JSX.Element {
   const secretarialViewer = token && user?.id && ["student", "secretary", "admin"].includes(user.role)
     ? { token, userId: user.id, staff: user.role !== "student", isOnline }
     : null;
-  const ticketNotices = useTicketNotices(secretarialViewer, true);
+  const ticketNotices = useTicketNotices(secretarialViewer, activeTab !== "hugo");
   const newestNotice = ticketNotices.error ? undefined : ticketNotices.data?.[0];
   const queryClient = useQueryClient();
 
@@ -268,13 +265,13 @@ function NavigationContent(): React.JSX.Element {
       <Script src="https://accounts.google.com/gsi/client" strategy="lazyOnload" />
 
       <main className="w-full min-h-dvh">
-        {newestNotice && secretarialViewer && !secretarialViewer.staff && !(activeTab === "hugo" && ticketsOpen) && (
+        {newestNotice && secretarialViewer && !secretarialViewer.staff && activeTab !== "hugo" && !(activeTab === "ajustes" && ticketsOpen) && (
           <div className="mx-auto max-w-2xl px-5 pt-4">
             <div className="rounded-xl border border-subtle bg-surface-card px-3" role="status">
               <button type="button" className="interactive-surface min-h-11 w-full text-left text-ios-footnote font-semibold text-brand-action"
                 onClick={() => {
                   setTicketsOpen(true);
-                  setActiveTab("hugo");
+                  setActiveTab("ajustes");
                 }}>
                 {ticketMessages.noticeLabel(newestNotice.tracking_code)}
               </button>
@@ -330,42 +327,24 @@ function NavigationContent(): React.JSX.Element {
           />
         )}
 
-        {activeTab === "hugo" && (regulationsOpen ? (
-          <RegulationsView
-            key={token || "guest"}
+        {activeTab === "hugo" && (
+          <HugoAssistantView
+            key={user?.id ?? "guest"}
             token={token}
             isOnline={isOnline}
             staff={secretarialViewer?.staff ?? false}
-            onBack={() => setRegulationsOpen(false)}
             onSignIn={() => setLoginModalOpened(true)}
-            onEscalate={secretarialViewer && !secretarialViewer.staff ? () => {
-              setRegulationsOpen(false);
-              setTicketsOpen(true);
-            } : undefined}
           />
-        ) : ticketsOpen && secretarialViewer ? (
+        )}
+
+        {activeTab === "ajustes" && (ticketsOpen && secretarialViewer ? (
           <SecretarialTickets
-            key={`${secretarialViewer.userId}:${secretarialViewer.staff}`}
+            key={secretarialViewer.userId}
             {...secretarialViewer}
             onExit={() => setTicketsOpen(false)}
             onReconnect={() => setLoginModalOpened(true)}
           />
         ) : (
-          <HugoAssistantView
-            onSignIn={() => setLoginModalOpened(true)}
-            onOpenRegulations={() => setRegulationsOpen(true)}
-            supportEntry={secretarialViewer && (
-              <SecretarialTicketsEntry {...secretarialViewer} onOpen={() => setTicketsOpen(true)} />
-            )}
-            token={token}
-            isOnline={isOnline}
-            sheetOpened={hugoSheetOpened}
-            onOpenSheet={() => setHugoSheetOpened(true)}
-            onCloseSheet={() => setHugoSheetOpened(false)}
-          />
-        ))}
-
-        {activeTab === "ajustes" && (
           <div className="w-full max-w-lg mx-auto">
             <AjustesView
               user={user}
@@ -386,9 +365,12 @@ function NavigationContent(): React.JSX.Element {
                 handleLogout();
               }}
               onOpenLogin={() => setLoginModalOpened(true)}
+              supportEntry={secretarialViewer && (
+                <SecretarialTicketsEntry {...secretarialViewer} onOpen={() => setTicketsOpen(true)} />
+              )}
             />
           </div>
-        )}
+        ))}
       </main>
 
       <BottomTabBar
