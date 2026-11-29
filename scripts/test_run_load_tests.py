@@ -1,4 +1,4 @@
-"""Verify report selection in the host performance runner."""
+"""Verify report selection and worker isolation in the host performance runner."""
 
 from unittest import TestCase
 
@@ -16,7 +16,10 @@ class LoadRunnerProfileTests(TestCase):
         with TemporaryDirectory() as directory:
             output = Path(directory)
 
+            commands: list[list[str]] = []
+
             def run_command(command: list[str], **kwargs: object) -> CompletedProcess:
+                commands.append(command)
                 if command[-3:] == ["run", "--rm", "locust"]:
                     (output / "report.json").write_text('{"metrics": []}', encoding="utf-8")
                 return CompletedProcess(command, 0)
@@ -39,3 +42,9 @@ class LoadRunnerProfileTests(TestCase):
             ):
                 self.assertEqual(run_load_tests.main(), 0)
             evaluate.assert_called_once_with({"metrics": []}, [], peak=False, pool_errors=0)
+
+            readiness = next(command for command in commands if command[-1] == "tests.load.wait_ready")
+            self.assertEqual(
+                readiness[-7:],
+                ["run", "--rm", "--no-deps", "backend", "python", "-m", "tests.load.wait_ready"],
+            )

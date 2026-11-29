@@ -108,7 +108,8 @@ def main() -> int:
                 ]
             )
             run(["up", "-d", "--wait", "--wait-timeout", "90", "backend"])
-            run(["exec", "-T", "backend", "python", "-m", "tests.load.wait_ready"])
+            # A short-lived readiness client must not share a measured worker's memory budget.
+            run(["run", "--rm", "--no-deps", "backend", "python", "-m", "tests.load.wait_ready"])
             run(["up", "-d", "--wait", "--wait-timeout", "90", "gateway", "observer"])
             monitor = subprocess.Popen(
                 command
