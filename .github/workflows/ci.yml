@@ -63,6 +63,14 @@ jobs:
         run: |
           ruff check app tests
 
+      - name: Apply and Verify PostgreSQL Migrations
+        working-directory: ./backend
+        env:
+          DATABASE_URL: postgresql://postgres:postgres_ci_password@localhost:5432/campusunsa_ci
+        run: |
+          alembic upgrade head
+          alembic check
+
       - name: Execute Pytest Suite with Coverage
         working-directory: ./backend
         env:
@@ -72,17 +80,11 @@ jobs:
         run: |
           python -m pytest tests/ -v --cov=app --cov-branch --cov-report=term-missing --cov-fail-under=80
 
-      - name: Verify PostgreSQL Migrations, Ticket Lifecycle, and RBAC Coverage
+      - name: Verify Ticket Lifecycle and RBAC Coverage
         working-directory: ./backend
         env:
-          POSTGRES_SERVER: localhost
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres_ci_password
-          POSTGRES_DB: campusunsa_ci
           RBAC_TEST_DATABASE_URL: postgresql://postgres:postgres_ci_password@localhost:5432/campusunsa_ci
         run: |
-          alembic upgrade head
-          alembic check
           python -m pytest tests/test_ticket_lifecycle.py -q
           python -m pytest tests/test_rbac.py -v --cov=app.api.dependencies --cov=app.core.permissions --cov-branch --cov-report=term-missing --cov-fail-under=90
 

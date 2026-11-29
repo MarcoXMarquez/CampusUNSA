@@ -172,3 +172,24 @@ def test_private_routes_validate_institutional_identity(client: TestClient) -> N
     assert response.status_code == 403
     assert response.json()["detail"]["code"] == "DOMAIN_NOT_ALLOWED"
     assert client.get("/api/v1/lost-found").status_code == 200
+
+
+def test_local_photo_read_is_restricted_to_the_media_directory(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root = tmp_path / "media"
+    root.mkdir()
+    other = tmp_path / "media-preview"
+    other.mkdir()
+    image = other / "photo.jpg"
+    image.write_bytes(b"independent image fixture")
+    item_id = uuid4()
+    alias = root / str(item_id)
+    try:
+        alias.symlink_to(other, target_is_directory=True)
+    except OSError:
+        pytest.skip("Directory aliases are unavailable in this environment")
+    monkeypatch.setattr(settings, "LOST_FOUND_MEDIA_DIR", str(root))
+    monkeypatch.setattr(settings, "LOST_FOUND_STORAGE_URL", "")
+    with pytest.raises(MediaUnavailable, match="outside the configured media directory"):
+        load_photo(item_id, False)

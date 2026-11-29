@@ -3,6 +3,7 @@
 import base64
 import binascii
 import logging
+import os.path
 from io import BytesIO
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -121,7 +122,12 @@ def load_photo(item_id: UUID, thumbnail: bool) -> bytes:
     key = _object_key(item_id, thumbnail)
     try:
         if isinstance(store, Path):
-            return (store / key).read_bytes()
+            root = os.path.realpath(store)
+            photo = os.path.realpath(os.path.join(root, key))
+            if not photo.startswith(os.path.join(root, "")):
+                raise MediaUnavailable("Photo is outside the configured media directory")
+            with open(photo, "rb") as image_file:
+                return image_file.read()
         endpoint, headers = store
         with httpx.Client(timeout=4, trust_env=False) as client:
             return client.get(
