@@ -124,13 +124,9 @@ export function CredentialsForm({
             {AUTH_MESSAGES.rememberMeLabel}
           </span>
         </label>
-        <a
-          href="#"
-          onClick={(e) => e.preventDefault()}
-          className="text-brand-action font-bold hover:underline"
-        >
-          {AUTH_MESSAGES.forgotPasswordLink}
-        </a>
+        <span className="text-ink-muted font-medium">
+          Acceso Google Workspace
+        </span>
       </div>
 
       <div className="pt-2">

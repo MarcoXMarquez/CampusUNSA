@@ -17,20 +17,23 @@ echo ""
 echo "[1/6] Checking Zero-Emoji Policy..."
 EMOJI_REGEX='[\x{1F600}-\x{1F64F}\x{1F300}-\x{1F5FF}\x{1F680}-\x{1F6FF}\x{1F700}-\x{1F77F}\x{1F780}-\x{1F7FF}\x{1F800}-\x{1F8FF}\x{1F900}-\x{1F9FF}\x{1FA00}-\x{1FA6F}\x{1FA70}-\x{1FAFF}\x{2600}-\x{26FF}\x{2700}-\x{27BF}]'
 
-if ! CHANGED_FILES=$(git status --porcelain | awk '{print $2}'); then
+if ! UNCOMMITTED_FILES=$(git diff --name-only --diff-filter=ACMR HEAD 2>/dev/null) || ! UNTRACKED_FILES=$(git ls-files --others --exclude-standard 2>/dev/null); then
     echo "  FAILED: Cannot inspect Git changes for the zero-emoji policy."
     exit 1
 fi
+BRANCH_FILES=$(git diff --name-only --diff-filter=ACMR main...HEAD 2>/dev/null || true)
+CHANGED_FILES=$(printf "%s\n%s\n%s\n" "$UNCOMMITTED_FILES" "$UNTRACKED_FILES" "$BRANCH_FILES" | sort -u)
 EMOJI_FOUND=0
 
-for FILE in $CHANGED_FILES; do
+while IFS= read -r FILE; do
+    [ -z "$FILE" ] && continue
     if [ -f "$FILE" ]; then
         if grep -I -P -q "$EMOJI_REGEX" "$FILE" 2>/dev/null; then
             echo "  [FAIL] Emoji detected in: $FILE"
             EMOJI_FOUND=1
         fi
     fi
-done
+done <<< "$CHANGED_FILES"
 
 if [ $EMOJI_FOUND -eq 1 ]; then
     echo "  FAILED: Zero-Emoji policy violated in modified files."
@@ -42,7 +45,7 @@ fi
 # 2. Docker Health Verification
 echo ""
 echo "[2/6] Checking Docker Compose Environment..."
-RUNNING_SERVICES=$(docker compose ps --status running --format "{{.Service}}" 2>/dev/null)
+RUNNING_SERVICES=$(docker compose ps --status running --format "{{.Service}}:{{.Health}}" 2>/dev/null)
 if [ -z "$RUNNING_SERVICES" ]; then
     echo "  FAILED: Docker daemon is not running or containers are stopped."
     echo "  Tip: Start Docker and execute 'docker compose up -d' before running verification."
@@ -50,6 +53,9 @@ if [ -z "$RUNNING_SERVICES" ]; then
     echo "============================================================"
     echo " VERIFICATION ABORTED: Docker environment is offline."
     echo "============================================================"
+    exit 1
+elif echo "$RUNNING_SERVICES" | grep -q ":unhealthy"; then
+    echo "  FAILED: One or more Docker services are unhealthy ($RUNNING_SERVICES)."
     exit 1
 else
     echo "  PASSED: Docker services are running ($RUNNING_SERVICES)."

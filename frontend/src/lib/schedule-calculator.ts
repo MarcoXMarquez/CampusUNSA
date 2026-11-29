@@ -4,13 +4,13 @@ import { horarioMessages as messages } from "./messages/task-board-messages";
 import { formatAcademicTitle } from "./text-format";
 
 export const COURSE_COLORS = [
-  "#3b82f6",
-  "#d946ef",
-  "#f59e0b",
-  "#10b981",
-  "#06b6d4",
-  "#f43f5e",
-  "#8b5cf6",
+  "var(--course-accent-1)",
+  "var(--course-accent-2)",
+  "var(--course-accent-3)",
+  "var(--course-accent-4)",
+  "var(--course-accent-5)",
+  "var(--course-accent-6)",
+  "var(--course-accent-7)",
 ] as const;
 
 const WEEKDAY_MAP: Record<string, number> = {

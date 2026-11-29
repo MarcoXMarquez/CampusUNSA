@@ -15,16 +15,14 @@ $allPassed = $true
 Write-Host "`n[1/6] Checking Zero-Emoji Policy..." -ForegroundColor Yellow
 $emojiPattern = "[\uD83C-\uDBFF\uDC00-\uDFFF]|[\u2600-\u27BF]"
 
-$changedFiles = git status --porcelain | ForEach-Object {
-    $line = $_
-    if ($line.Length -gt 3) {
-        $line.Substring(3).Trim()
-    }
-}
+$uncommittedFiles = git diff --name-only --diff-filter=ACMR HEAD 2>$null
 if ($LASTEXITCODE -ne 0) {
     Write-Host "  FAILED: Cannot inspect Git changes for the zero-emoji policy." -ForegroundColor Red
     exit 1
 }
+$untrackedFiles = git ls-files --others --exclude-standard 2>$null
+$branchFiles = git diff --name-only --diff-filter=ACMR main...HEAD 2>$null
+$changedFiles = @($uncommittedFiles; $untrackedFiles; $branchFiles) | Where-Object { $_ } | Sort-Object -Unique
 
 $emojiFound = $false
 foreach ($file in $changedFiles) {
@@ -49,10 +47,13 @@ if ($emojiFound) {
 
 # 2. Docker Health Verification
 Write-Host "`n[2/6] Checking Docker Compose Environment..." -ForegroundColor Yellow
-$dockerPs = docker compose ps --status running --format "{{.Service}}" 2>$null
+$dockerPs = docker compose ps --status running --format "{{.Service}}:{{.Health}}" 2>$null
 if ($LASTEXITCODE -ne 0 -or -not $dockerPs) {
     Write-Host "  FAILED: Docker daemon is not running or containers are stopped." -ForegroundColor Red
     Write-Host "  Tip: Open Docker Desktop and execute 'docker compose up -d' before running verification." -ForegroundColor DarkYellow
+    $allPassed = $false
+} elseif (($dockerPs -join "`n") -match ":unhealthy") {
+    Write-Host "  FAILED: One or more Docker services are unhealthy ($($dockerPs -join ', '))." -ForegroundColor Red
     $allPassed = $false
 } else {
     Write-Host "  PASSED: Docker services are running ($($dockerPs -join ', '))." -ForegroundColor Green

@@ -77,15 +77,47 @@ export class ApiRequestError extends Error {
   }
 }
 
+const ACCESS_TOKEN_KEY = "campusunsa_token";
+const FOCUS_SESSION_KEY = "campusunsa_focus_session_v1";
+
+export function getStoredAccessToken(): string | null {
+  if (typeof window === "undefined") {
+    return null;
+  }
+  return (
+    window.localStorage.getItem(ACCESS_TOKEN_KEY) ||
+    window.sessionStorage.getItem(ACCESS_TOKEN_KEY)
+  );
+}
+
+export function setStoredAccessToken(token: string, persist = true): void {
+  if (typeof window === "undefined") {
+    return;
+  }
+  if (persist) {
+    window.localStorage.setItem(ACCESS_TOKEN_KEY, token);
+    window.sessionStorage.removeItem(ACCESS_TOKEN_KEY);
+  } else {
+    window.sessionStorage.setItem(ACCESS_TOKEN_KEY, token);
+    window.localStorage.removeItem(ACCESS_TOKEN_KEY);
+  }
+}
+
+export function clearStoredAccessToken(): void {
+  if (typeof window === "undefined") {
+    return;
+  }
+  window.localStorage.removeItem(ACCESS_TOKEN_KEY);
+  window.sessionStorage.removeItem(ACCESS_TOKEN_KEY);
+  window.localStorage.removeItem(FOCUS_SESSION_KEY);
+}
+
 export function getApiBaseUrl(): string {
   return process.env.NEXT_PUBLIC_API_URL || "http://localhost:9000/api/v1";
 }
 
 export function getGoogleClientId(): string {
-  return (
-    process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ||
-    "680574461584-5vjt8ge9ah4rr1eapphoenit5imvk6m8.apps.googleusercontent.com"
-  );
+  return (process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "").trim();
 }
 
 export function getUserDisplayName(user: UserProfile | null | undefined): string {
@@ -128,8 +160,8 @@ export async function fetchCurrentUser(token: string): Promise<UserProfile | nul
   const res = await fetch(`${getApiBaseUrl()}/auth/me`, {
     headers: buildHeaders(token),
   });
-  if (res.status === 401) {
-    throw new ApiRequestError("Unauthorized session", 401);
+  if (res.status === 401 || res.status === 403) {
+    throw new ApiRequestError("Unauthorized or deactivated session", res.status);
   }
   if (!res.ok) {
     return null;
@@ -274,12 +306,17 @@ export async function clearSyncedCourses(token: string): Promise<number> {
 
 export async function generateMessagingOtp(
   channel: MessagingChannel,
-  token?: string | null
+  token?: string | null,
+  identifier?: string | null
 ): Promise<OtpGenerateResponse> {
+  const payload: { channel: MessagingChannel; identifier?: string } = { channel };
+  if (identifier && identifier.trim()) {
+    payload.identifier = identifier.trim();
+  }
   const res = await fetch(`${getApiBaseUrl()}/auth/otp/generate`, {
     method: "POST",
     headers: buildHeaders(token, true),
-    body: JSON.stringify({ channel }),
+    body: JSON.stringify(payload),
   });
   if (!res.ok) {
     throw new ApiRequestError(
@@ -288,6 +325,34 @@ export async function generateMessagingOtp(
     );
   }
   return (await res.json()) as OtpGenerateResponse;
+}
+
+export async function syncClassroomCoursesAndTasks(token: string): Promise<void> {
+  const res = await fetch(`${getApiBaseUrl()}/classroom/sync`, {
+    method: "POST",
+    headers: buildHeaders(token, true),
+    body: JSON.stringify({}),
+  });
+  if (!res.ok) {
+    throw new ApiRequestError(
+      await parseErrorMessage(res, "No se pudo sincronizar Google Classroom"),
+      res.status
+    );
+  }
+}
+
+export async function syncMoodleIcalFeed(token: string): Promise<void> {
+  const res = await fetch(`${getApiBaseUrl()}/dutic/ical/sync`, {
+    method: "POST",
+    headers: buildHeaders(token, true),
+    body: JSON.stringify({}),
+  });
+  if (!res.ok) {
+    throw new ApiRequestError(
+      await parseErrorMessage(res, "No se pudo sincronizar Moodle iCal"),
+      res.status
+    );
+  }
 }
 
 export async function verifyMessagingOtp(

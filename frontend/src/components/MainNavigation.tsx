@@ -28,6 +28,8 @@ import {
   linkExternalCourseSource,
   saveCourseSchedule,
   subscribeMoodleIcal,
+  syncClassroomCoursesAndTasks,
+  syncMoodleIcalFeed,
   type CourseCatalogItem,
   type CourseScheduleBlock,
   type CourseScheduleBlockInput,
@@ -48,6 +50,8 @@ function NavigationContent(): React.JSX.Element {
   const [ticketsOpen, setTicketsOpen] = useState(false);
   const [hugoSheetOpened, setHugoSheetOpened] = useState<boolean>(false);
   const [newTaskModalOpened, setNewTaskModalOpened] = useState<boolean>(false);
+  const [setupDismissed, setSetupDismissed] = useState<boolean>(false);
+  const [integrationNotice, setIntegrationNotice] = useState<string | null>(null);
   const [newTaskInitialCourse, setNewTaskInitialCourse] =
     useState<AcademicCourse | null>(null);
   const [catalogCourses, setCatalogCourses] = useState<CourseCatalogItem[]>([]);
@@ -116,15 +120,32 @@ function NavigationContent(): React.JSX.Element {
     await refresh();
   }, [refresh]);
 
+  const handleManualSync = useCallback(async () => {
+    if (token) {
+      const syncJobs: Promise<unknown>[] = [];
+      if (classroomConnected) {
+        syncJobs.push(syncClassroomCoursesAndTasks(token).catch(() => undefined));
+      }
+      if (moodleIcalConnected) {
+        syncJobs.push(syncMoodleIcalFeed(token).catch(() => undefined));
+      }
+      if (syncJobs.length > 0) {
+        await Promise.all(syncJobs);
+      }
+    }
+    await refresh();
+  }, [token, classroomConnected, moodleIcalConnected, refresh]);
+
   const handleLinkClassroom = useCallback(() => {
     if (!token) {
       setLoginModalOpened(true);
       return;
     }
     if (typeof window === "undefined" || !window.google?.accounts?.oauth2) {
-      alert("Servicio de Google cargando... Por favor, reintenta en un momento.");
+      setIntegrationNotice("Servicio de Google cargando... Por favor, reintenta en un momento.");
       return;
     }
+    setIntegrationNotice(null);
 
     const client = window.google.accounts.oauth2.initCodeClient({
       client_id: clientId,
@@ -137,6 +158,7 @@ function NavigationContent(): React.JSX.Element {
             await exchangeClassroomCode(token, resp.code, "postmessage");
             setClassroomConnected(true);
             setClassroomSyncStatus("CONNECTED");
+            setIntegrationNotice(null);
             void writeSessionSnapshot(token, {
               user,
               classroomConnected: true,
@@ -145,8 +167,10 @@ function NavigationContent(): React.JSX.Element {
               moodleIcalSyncStatus,
             });
             await fetchAcademicData();
-          } catch {
-            // Keep disconnected state when code exchange fails
+          } catch (err: unknown) {
+            setIntegrationNotice(
+              err instanceof Error ? err.message : "No se pudo vincular Google Classroom."
+            );
           }
         }
       },
@@ -186,7 +210,9 @@ function NavigationContent(): React.JSX.Element {
       throw new Error("Inicia sesión para borrar tareas sincronizadas");
     }
     await clearSyncedAssignments(token);
-    setAssignments([]);
+    setAssignments(
+      assignments.filter((item) => item.origin === "manual" || item.origin === "whatsapp")
+    );
   };
 
   const handleClearCourses = async (): Promise<void> => {
@@ -195,7 +221,9 @@ function NavigationContent(): React.JSX.Element {
     }
     await clearSyncedCourses(token);
     setCourses([]);
-    setAssignments([]);
+    setAssignments(
+      assignments.filter((item) => item.origin === "manual" || item.origin === "whatsapp")
+    );
   };
 
   const handleSaveCourseSchedule = useCallback(
@@ -281,11 +309,23 @@ function NavigationContent(): React.JSX.Element {
             </div>
           </div>
         )}
+        {integrationNotice && (
+          <div className="mx-auto max-w-2xl px-5 pt-4">
+            <div
+              role="alert"
+              className="rounded-xl border border-urgent-edge bg-surface-urgent px-3 py-2 text-ios-footnote text-status-urgent"
+            >
+              {integrationNotice}
+            </div>
+          </div>
+        )}
         {activeTab === "tareas" &&
-          (!allSourcesSynced ? (
+          (!(allSourcesSynced || setupDismissed) ? (
             <TareasSyncView
               classroomConnected={classroomConnected}
               moodleIcalConnected={moodleIcalConnected}
+              hasExistingTasks={assignments.length > 0}
+              onContinueToBoard={() => setSetupDismissed(true)}
               onLinkClassroom={handleLinkClassroom}
               onSubscribeMoodleIcal={handleSubscribeMoodleIcal}
             />
@@ -298,7 +338,7 @@ function NavigationContent(): React.JSX.Element {
               isOnline={isOnline}
               moodleSessionExpired={moodleSessionExpired}
               syncError={syncError}
-              onRefresh={fetchAcademicData}
+              onRefresh={handleManualSync}
               onOpenSettings={() => setActiveTab("ajustes")}
               onOpenSchedule={() => setActiveTab("horario")}
               onReconnectMoodle={() => setActiveTab("ajustes")}

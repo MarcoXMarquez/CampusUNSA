@@ -78,6 +78,8 @@ export function WhatsAppSheet({
     [onStatusChange]
   );
 
+  const [outboundSent, setOutboundSent] = useState<boolean>(false);
+
   const requestNewOtp = useCallback(
     async (channel: MessagingChannel) => {
       if (!token) {
@@ -88,6 +90,7 @@ export function WhatsAppSheet({
       setPhase("generating");
       setErrorMessage(null);
       setCopied(false);
+      setOutboundSent(false);
       try {
         const res = await generateMessagingOtp(channel, token);
         const ttl =
@@ -101,7 +104,7 @@ export function WhatsAppSheet({
         }));
         setTimeLeft(ttl);
         setResendCooldown(RESEND_COOLDOWN_SECONDS);
-        setManualCode(code);
+        setManualCode("");
         setPhase("idle");
       } catch (err: unknown) {
         setPhase("error");
@@ -112,6 +115,30 @@ export function WhatsAppSheet({
     },
     [token, expiresInSeconds]
   );
+
+  const handleSendOutboundOtp = useCallback(async () => {
+    const cleanId = identifierInput.trim();
+    if (!token || !cleanId) return;
+    setPhase("generating");
+    setErrorMessage(null);
+    try {
+      const res = await generateMessagingOtp(activeChannel, token, cleanId);
+      const ttl =
+        typeof res?.expires_in_seconds === "number"
+          ? res.expires_in_seconds
+          : expiresInSeconds;
+      setTimeLeft(ttl);
+      setResendCooldown(RESEND_COOLDOWN_SECONDS);
+      setManualCode("");
+      setOutboundSent(true);
+      setPhase("idle");
+    } catch (err: unknown) {
+      setPhase("error");
+      setErrorMessage(
+        err instanceof Error ? err.message : MESSAGING_MESSAGES.genericError
+      );
+    }
+  }, [activeChannel, identifierInput, token, expiresInSeconds]);
 
   useEffect(() => {
     if (!opened) {
@@ -307,7 +334,7 @@ export function WhatsAppSheet({
       {!isOnline && (
         <div
           role="status"
-          className="mx-4 mt-3 px-3 py-2 rounded-xl bg-amber-500/15 text-amber-800 dark:text-amber-300 text-ios-caption-1 font-medium flex items-center justify-center gap-1.5"
+          className="mx-4 mt-3 px-3 py-2 rounded-xl bg-surface-sunken border border-subtle text-status-soon text-ios-caption-1 font-medium flex items-center justify-center gap-1.5"
         >
           <WifiSlash size={15} weight="regular" aria-hidden="true" />
           <span>{MESSAGING_MESSAGES.offlineNotice}</span>
@@ -352,10 +379,15 @@ export function WhatsAppSheet({
             copied={copied}
             identifierInput={identifierInput}
             manualCode={manualCode}
+            outboundSent={outboundSent}
             identifierInputRef={identifierInputRef}
             onCopyCode={() => void handleCopyCode()}
             onRegenerate={() => void requestNewOtp(activeChannel)}
-            onIdentifierChange={setIdentifierInput}
+            onSendOutboundOtp={() => void handleSendOutboundOtp()}
+            onIdentifierChange={(val) => {
+              setIdentifierInput(val);
+              setOutboundSent(false);
+            }}
             onManualCodeChange={setManualCode}
             onManualVerify={(e) => void handleManualVerify(e)}
           />

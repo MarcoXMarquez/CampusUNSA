@@ -7,6 +7,8 @@ import { taskSyncMessages as messages } from "@/lib/messages/task-board-messages
 export interface TareasSyncViewProps {
   classroomConnected: boolean;
   moodleIcalConnected: boolean;
+  hasExistingTasks?: boolean;
+  onContinueToBoard?: () => void;
   onLinkClassroom: () => void;
   onSubscribeMoodleIcal: (url: string) => Promise<void>;
 }
@@ -18,6 +20,8 @@ export interface TareasSyncViewProps {
 export function TareasSyncView({
   classroomConnected,
   moodleIcalConnected,
+  hasExistingTasks = false,
+  onContinueToBoard,
   onLinkClassroom,
   onSubscribeMoodleIcal,
 }: TareasSyncViewProps): React.JSX.Element {
@@ -213,6 +217,16 @@ export function TareasSyncView({
               </div>
             </article>
           </div>
+
+          {(syncedCount >= 1 || hasExistingTasks) && onContinueToBoard && (
+            <button
+              type="button"
+              onClick={onContinueToBoard}
+              className="w-full min-h-[46px] mt-2 px-4 py-2.5 rounded-xl bg-brand-cta interactive-cta text-white text-ios-subhead font-semibold cursor-pointer"
+            >
+              Continuar al tablero
+            </button>
+          )}
         </section>
       </div>
 

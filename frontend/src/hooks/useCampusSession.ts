@@ -17,10 +17,13 @@ import {
 import {
   ApiRequestError,
   authenticateWithGoogleToken,
+  clearStoredAccessToken,
   fetchBackendHealth,
   fetchCurrentUser,
   fetchIntegrationStatuses,
   getGoogleClientId,
+  getStoredAccessToken,
+  setStoredAccessToken,
   type BackendHealthStatus,
   type UserProfile,
 } from "@/lib/api-client";
@@ -99,8 +102,8 @@ export function useCampusSession(options: UseCampusSessionOptions = {}) {
           await writeSessionSnapshot(authToken, nextSnapshot);
         }
       } catch (err: unknown) {
-        if (err instanceof ApiRequestError && err.status === 401) {
-          localStorage.removeItem("campusunsa_token");
+        if (err instanceof ApiRequestError && (err.status === 401 || err.status === 403)) {
+          clearStoredAccessToken();
           void clearOfflineAccountData(authToken);
           void clearSwApiCache();
           setToken(null);
@@ -116,7 +119,7 @@ export function useCampusSession(options: UseCampusSessionOptions = {}) {
   );
 
   useEffect(() => {
-    const savedToken = localStorage.getItem("campusunsa_token");
+    const savedToken = getStoredAccessToken();
     if (savedToken) {
       setToken(savedToken);
       const syncSnapshot = readSessionSnapshotSync(savedToken);
@@ -179,17 +182,13 @@ export function useCampusSession(options: UseCampusSessionOptions = {}) {
 
   const handleGoogleSuccess = useCallback(
     async (credential: string) => {
-      try {
-        const data = await authenticateWithGoogleToken(credential);
-        setUser(data.user);
-        setToken(data.access_token);
-        localStorage.setItem("campusunsa_token", data.access_token);
-        loginCloseRef.current?.();
-        await hydrateSession(data.access_token);
-        reconnectSyncRef.current?.();
-      } catch {
-        // Error display handled by LoginModal
-      }
+      const data = await authenticateWithGoogleToken(credential);
+      setUser(data.user);
+      setToken(data.access_token);
+      setStoredAccessToken(data.access_token, true);
+      loginCloseRef.current?.();
+      await hydrateSession(data.access_token);
+      reconnectSyncRef.current?.();
     },
     [hydrateSession]
   );
@@ -209,7 +208,7 @@ export function useCampusSession(options: UseCampusSessionOptions = {}) {
 
   const handleLogout = useCallback(() => {
     const previousToken = token;
-    localStorage.removeItem("campusunsa_token");
+    clearStoredAccessToken();
     void clearOfflineAccountData(previousToken);
     void clearSwApiCache();
     setUser(null);

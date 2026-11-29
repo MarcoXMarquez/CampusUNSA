@@ -18,6 +18,7 @@ import {
   type LostReportInput,
 } from "@/lib/api-client";
 import { lostFoundMessages as m } from "@/lib/messages/lost-found-messages";
+import { generateClientUuid } from "@/lib/uuid";
 
 type Screen = "catalog" | "claims" | "report";
 type ClaimAction = "approve" | "reject" | "return";
@@ -128,7 +129,7 @@ function ReportForm({
     const fields = new FormData(event.currentTarget);
     const campus = fields.get("campus");
     if (campus !== "engineering" && campus !== "social" && campus !== "biomedical") return;
-    if (!requestId.current) requestId.current = crypto.randomUUID();
+    if (!requestId.current) requestId.current = generateClientUuid();
     onReport({
       request_id: requestId.current,
       title: String(fields.get("title") ?? ""),

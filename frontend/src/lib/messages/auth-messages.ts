@@ -50,6 +50,7 @@ export const AUTH_MESSAGES = {
   authenticationError: "Error de autenticación",
   signInError: "Error al iniciar sesión",
   googleUnavailable: "Google OAuth no está configurado en este entorno",
+  googleSdkLoadingError: "El servicio de Google aún está cargando. Reintenta en un momento.",
   welcomeBadge: "CAMPUS UNSA",
   welcomeTitle: "CampusUNSA",
   welcomeSubtitle:

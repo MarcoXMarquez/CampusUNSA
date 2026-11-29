@@ -87,18 +87,6 @@ export function SystemDiagnosticsSection({
             <Cpu size={22} weight="regular" className="text-ink-secondary" />
           }
         />
-        <ListItem
-          title="Evolution API"
-          subtitle="Pasarela WhatsApp"
-          after={renderServiceStatus(
-            backendHealth ? backendHealth.reachable : null,
-            "En espera",
-            "Sin conexión"
-          )}
-          media={
-            <Cpu size={22} weight="regular" className="text-ink-secondary" />
-          }
-        />
       </List>
     </>
   );

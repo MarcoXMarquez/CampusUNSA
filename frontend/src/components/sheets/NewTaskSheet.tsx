@@ -203,7 +203,7 @@ export function NewTaskSheet({
           {!isOnline && (
             <p
               role="status"
-              className="rounded-xl bg-amber-500/15 border border-amber-500/30 px-3 py-2 text-ios-footnote text-amber-900 dark:text-amber-200"
+              className="rounded-xl bg-surface-sunken border border-subtle px-3 py-2 text-ios-footnote text-status-soon"
             >
               {newTaskMessages.offlineNotice}
             </p>

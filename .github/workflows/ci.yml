@@ -56,7 +56,7 @@ jobs:
         working-directory: ./backend
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          pip install -r requirements-dev.txt
 
       - name: Run Ruff Linter
         working-directory: ./backend
@@ -91,18 +91,18 @@ jobs:
       - name: Publish Backend Test Summary
         if: always()
         run: |
-          cat << 'EOF' >> $GITHUB_STEP_SUMMARY
+          cat << EOF >> "$GITHUB_STEP_SUMMARY"
           ### Backend Quality & Test Summary
 
-          | Check | Target | Status |
+          | Check | Target | Job Status |
           | :--- | :--- | :---: |
-          | Ruff Linter | Code Style & PEP 8 | PASS |
-          | Pytest Suite | Coverage >= 80% | PASS |
-          | PostgreSQL Migrations | Alembic Head | PASS |
-          | RBAC Security Guard | Coverage >= 90% | PASS |
+          | Ruff Linter | Code Style & PEP 8 | ${{ job.status }} |
+          | Pytest Suite | Coverage >= 80% | ${{ job.status }} |
+          | PostgreSQL Migrations | Alembic Head | ${{ job.status }} |
+          | RBAC Security Guard | Coverage >= 90% | ${{ job.status }} |
 
           > [!NOTE]
-          > Backend unit tests and institutional authorization barriers completed.
+          > Backend unit tests and institutional authorization barriers completed with status: ${{ job.status }}.
           EOF
 
   # ==============================================================================
@@ -116,10 +116,10 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v7
 
-      - name: Set up Node.js 18
+      - name: Set up Node.js 20
         uses: actions/setup-node@v7
         with:
-          node-version: "18"
+          node-version: "20"
           cache: "npm"
           cache-dependency-path: ./frontend/package-lock.json
 
@@ -137,6 +137,16 @@ jobs:
         working-directory: ./frontend
         run: |
           npx tsc --noEmit
+
+      - name: Run Frontend Linter
+        working-directory: ./frontend
+        run: |
+          npm run lint
+
+      - name: Build Production Next.js Bundle
+        working-directory: ./frontend
+        run: |
+          npm run build
 
       - name: Verify Task Board Viewports and Completion Flow
         working-directory: ./frontend
@@ -159,17 +169,18 @@ jobs:
       - name: Publish Frontend Test Summary
         if: always()
         run: |
-          cat << 'EOF' >> $GITHUB_STEP_SUMMARY
+          cat << EOF >> "$GITHUB_STEP_SUMMARY"
           ### Frontend Testing & Type Safety Summary
 
-          | Check | Target | Status |
+          | Check | Target | Job Status |
           | :--- | :--- | :---: |
-          | Vitest Component Suite | React 18 Unit & Integration | PASS |
-          | TypeScript Compiler | Strict No-Emit (`tsc`) | PASS |
-          | UI Directives Gate | AGENTS.md Section 3.2 | PASS |
+          | Vitest Component Suite | React 18 Unit & Integration | ${{ job.status }} |
+          | TypeScript Compiler | Strict No-Emit (tsc) | ${{ job.status }} |
+          | ESLint & Production Build | Next.js 14.2 | ${{ job.status }} |
+          | UI Directives Gate | AGENTS.md Section 3.2 | ${{ job.status }} |
 
           > [!NOTE]
-          > Progressive Web App components, iOS design directives, and strict type safety verified.
+          > Frontend CI job finished with status: ${{ job.status }}.
           EOF
 
   performance-ci:

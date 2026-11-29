@@ -3,8 +3,7 @@
 import React, { useEffect, useId, useRef } from "react";
 import { Sheet } from "konsta/react";
 import { ArrowSquareOut, Clock, BookOpen } from "@phosphor-icons/react";
-import { format, parseISO } from "date-fns";
-import { es } from "date-fns/locale";
+import { parseISO } from "date-fns";
 import { getTaskDetailLinks } from "@/lib/task-detail-links";
 import { formatAcademicTitle } from "@/lib/text-format";
 import { taskBoardMessages as messages } from "@/lib/messages/task-board-messages";
@@ -82,7 +81,15 @@ export function TaskDetailSheet({
   if (assignment.due_date) {
     try {
       const d = parseISO(assignment.due_date);
-      formattedDate = format(d, "EEEE d 'de' MMMM, HH:mm", { locale: es });
+      formattedDate = new Intl.DateTimeFormat("es-PE", {
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+        timeZone: "America/Lima",
+      }).format(d);
     } catch {
       formattedDate = assignment.due_date;
     }

@@ -58,11 +58,12 @@ const INLINE_SHADOW_REGEX = /\bboxShadow\s*:/;
 
 scanDirectory(
   frontendSrc,
-  (name) => /\.(tsx|jsx|css)$/.test(name) && !name.includes(".test."),
+  (name) => /\.(ts|tsx|jsx|css)$/.test(name) && !name.includes(".test.") && name !== "api.ts",
   (filePath) => {
     const content = fs.readFileSync(filePath, "utf-8");
     const lines = content.split("\n");
     const isComponent = filePath.includes(`${path.sep}components${path.sep}`) || filePath.includes("/components/");
+    const isGlobalsCss = filePath.endsWith(`${path.sep}globals.css`) || filePath.endsWith("/globals.css");
 
     lines.forEach((line, idx) => {
       const lineNum = idx + 1;
@@ -110,8 +111,8 @@ scanDirectory(
         );
       }
 
-      // 4. Check prohibited raw hex literals inside components
-      if (isComponent && RAW_HEX_REGEX.test(line)) {
+      // 4. Check prohibited raw hex literals outside globals.css
+      if (!isGlobalsCss && RAW_HEX_REGEX.test(line)) {
         reportViolation(
           filePath,
           lineNum,

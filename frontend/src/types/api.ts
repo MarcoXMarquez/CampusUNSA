@@ -4,213 +4,6 @@
  */
 
 export interface paths {
-    "/api/v1/regulations/query": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Query Regulations */
-        post: operations["query_regulations_api_v1_regulations_query_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/regulations/documents": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List Regulations */
-        get: operations["list_regulations_api_v1_regulations_documents_get"];
-        put?: never;
-        /** Publish Regulation */
-        post: operations["publish_regulation_api_v1_regulations_documents_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/regulations/documents/{publication_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Set Regulation Status */
-        patch: operations["set_regulation_status_api_v1_regulations_documents__publication_id__patch"];
-        trace?: never;
-    };
-    "/api/v1/lost-found": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Catalog */
-        get: operations["catalog_api_v1_lost_found_get"];
-        put?: never;
-        /** Report Item */
-        post: operations["report_item_api_v1_lost_found_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/lost-found/claims": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List My Claims */
-        get: operations["list_my_claims_api_v1_lost_found_claims_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/lost-found/{item_id}/photo": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Item Photo */
-        get: operations["item_photo_api_v1_lost_found__item_id__photo_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/lost-found/{item_id}/claims": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Submit Claim */
-        post: operations["submit_claim_api_v1_lost_found__item_id__claims_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/lost-found/{item_id}/claims/{claim_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Review Claim */
-        patch: operations["review_claim_api_v1_lost_found__item_id__claims__claim_id__patch"];
-        trace?: never;
-    };
-    "/api/v1/lost-found/{item_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Mark Returned */
-        patch: operations["mark_returned_api_v1_lost_found__item_id__patch"];
-        trace?: never;
-    };
-    "/api/v1/courses/calendar/subscription": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Create Subscription */
-        post: operations["create_subscription_api_v1_courses_calendar_subscription_post"];
-        /** Revoke Subscription */
-        delete: operations["revoke_subscription_api_v1_courses_calendar_subscription_delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/courses/calendar/{token}.ics": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Calendar Feed */
-        get: operations["calendar_feed_api_v1_courses_calendar__token__ics_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/webhooks/telegram": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Receive Telegram Webhook */
-        post: operations["receive_telegram_webhook_api_v1_webhooks_telegram_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/health": {
         parameters: {
             query?: never;
@@ -266,9 +59,8 @@ export interface paths {
         put?: never;
         /**
          * Login With Email Password
-         * @description Authenticates a user via institutional @unsa.edu.pe email and password.
-         *     Enforces institutional domain restrictions, verifies PBKDF2 password hashes for existing accounts
-         *     or registers new institutional students, and returns a signed JWT access token.
+         * @description Authenticates a provisioned institutional user via @unsa.edu.pe email and password.
+         *     Enforces institutional domain restrictions and PBKDF2 password verification.
          */
         post: operations["login_with_email_password_api_v1_auth_login_post"];
         delete?: never;
@@ -416,6 +208,58 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/regulations/query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Query Regulations */
+        post: operations["query_regulations_api_v1_regulations_query_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/regulations/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Regulations */
+        get: operations["list_regulations_api_v1_regulations_documents_get"];
+        put?: never;
+        /** Publish Regulation */
+        post: operations["publish_regulation_api_v1_regulations_documents_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/regulations/documents/{publication_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Set Regulation Status */
+        patch: operations["set_regulation_status_api_v1_regulations_documents__publication_id__patch"];
         trace?: never;
     };
     "/api/v1/tickets/all": {
@@ -808,6 +652,45 @@ export interface paths {
          */
         get: operations["get_unified_assignments_api_v1_courses_assignments_get"];
         put?: never;
+        /**
+         * Create Manual Assignment
+         * @description Create a manual task optionally tied to one of the student's enrolled courses.
+         */
+        post: operations["create_manual_assignment_api_v1_courses_assignments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/calendar/subscription": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Subscription */
+        post: operations["create_subscription_api_v1_courses_calendar_subscription_post"];
+        /** Revoke Subscription */
+        delete: operations["revoke_subscription_api_v1_courses_calendar_subscription_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/calendar/{token}.ics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Calendar Feed */
+        get: operations["calendar_feed_api_v1_courses_calendar__token__ics_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -936,6 +819,109 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/lost-found": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Catalog */
+        get: operations["catalog_api_v1_lost_found_get"];
+        put?: never;
+        /** Report Item */
+        post: operations["report_item_api_v1_lost_found_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lost-found/claims": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List My Claims */
+        get: operations["list_my_claims_api_v1_lost_found_claims_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lost-found/{item_id}/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Item Photo */
+        get: operations["item_photo_api_v1_lost_found__item_id__photo_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lost-found/{item_id}/claims": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Submit Claim */
+        post: operations["submit_claim_api_v1_lost_found__item_id__claims_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lost-found/{item_id}/claims/{claim_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Review Claim */
+        patch: operations["review_claim_api_v1_lost_found__item_id__claims__claim_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/lost-found/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Mark Returned */
+        patch: operations["mark_returned_api_v1_lost_found__item_id__patch"];
+        trace?: never;
+    };
     "/api/v1/nlp/parse-task": {
         parameters: {
             query?: never;
@@ -950,6 +936,43 @@ export interface paths {
          * @description Extract a draft or request clarification without creating a database record.
          */
         post: operations["parse_task_api_v1_nlp_parse_task_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/webhooks/whatsapp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Receive Whatsapp Webhook
+         * @description Acknowledge only events persisted in Redis, without running NLP inline.
+         */
+        post: operations["receive_whatsapp_webhook_api_v1_webhooks_whatsapp_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/webhooks/telegram": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Receive Telegram Webhook */
+        post: operations["receive_telegram_webhook_api_v1_webhooks_telegram_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -977,176 +1000,9 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        RegulationAnswer: {
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "answered" | "not_found";
-            /** Answer */
-            answer?: string | null;
-            citation?: components["schemas"]["RegulationCitation"] | null;
-            /** Message */
-            message?: string | null;
-            /**
-             * Offer Ticket
-             * @default false
-             */
-            offer_ticket: boolean;
-        };
-        RegulationCitation: {
-            /** Title */
-            title: string;
-            /** Resolution */
-            resolution: string;
-            /** Article */
-            article: string;
-            /** Page */
-            page: number;
-            /** Source Url */
-            source_url: string;
-        };
-        RegulationDocument: {
-            /** Title */
-            title: string;
-            /** Resolution */
-            resolution: string;
-            /**
-             * Category
-             * @enum {string}
-             */
-            category: "enrollment" | "academic" | "graduation" | "admissions" | "other";
-            /** Source Url */
-            source_url: string;
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Active */
-            active: boolean;
-            /** Page Count */
-            page_count: number;
-            /** Article Count */
-            article_count: number;
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-        };
-        RegulationQuestion: {
-            /** Question */
-            question: string;
-        };
-        RegulationStatusUpdate: {
-            /** Active */
-            active: boolean;
-        };
-        LostClaimCreate: {
-            /** Proof */
-            proof: string;
-        };
-        LostClaimPrivate: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /**
-             * Item Id
-             * Format: uuid
-             */
-            item_id: string;
-            /** Item Title */
-            item_title: string;
-            /**
-             * Item Status
-             * @enum {string}
-             */
-            item_status: "open" | "reserved" | "returned";
-            /** Proof */
-            proof: string;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "pending" | "approved" | "rejected";
-            /** Pickup */
-            pickup: string | null;
-            /** Is Reporter */
-            is_reporter: boolean;
-        };
-        LostClaimReview: {
-            /**
-             * Decision
-             * @enum {string}
-             */
-            decision: "approved" | "rejected";
-            /** Pickup */
-            pickup?: string | null;
-        };
-        LostItemPublic: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Title */
-            title: string;
-            /** Description */
-            description: string;
-            /** Location */
-            location: string;
-            /**
-             * Campus
-             * @enum {string}
-             */
-            campus: "engineering" | "social" | "biomedical";
-            /**
-             * Found On
-             * Format: date
-             */
-            found_on: string;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "open" | "reserved" | "returned";
-        };
-        LostItemReturn: {
-            /**
-             * Status
-             * @constant
-             */
-            status: "returned";
-        };
-        CalendarSubscriptionRequest: {
-            /**
-             * Ends On
-             * Format: date
-             */
-            ends_on: string;
-        };
-        CalendarSubscriptionResponse: {
-            /** Path */
-            path: string;
-        };
-        TelegramReply: {
-            /**
-             * Method
-             * @default sendMessage
-             * @constant
-             */
-            method: "sendMessage";
-            /** Chat Id */
-            chat_id: number;
-            /** Text */
-            text: string;
-        };
         /**
          * AcademicAssignmentResponse
-         * @description Normalized academic coursework assignment entity across LMS origins.
+         * @description Normalized academic coursework assignment entity across LMS origins and manual tasks.
          */
         AcademicAssignmentResponse: {
             /**
@@ -1154,15 +1010,9 @@ export interface components {
              * Format: uuid
              */
             id: string;
-            /**
-             * Course Id
-             * Format: uuid
-             */
+            /** Course Id */
             course_id?: string | null;
-            /**
-             * Source Id
-             * Format: uuid
-             */
+            /** Source Id */
             source_id?: string | null;
             /** Course Code */
             course_code?: string | null;
@@ -1207,30 +1057,6 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
-        };
-        /**
-         * CreateManualAssignmentRequest
-         */
-        CreateManualAssignmentRequest: {
-            /** Title */
-            title: string;
-            /** Course Code */
-            course_code?: string | null;
-            /**
-             * Component Type
-             * @default TEORIA
-             * @enum {string}
-             */
-            component_type?: "TEORIA" | "LABORATORIO";
-            /** Due Date */
-            due_date?: string | null;
-            /**
-             * Priority
-             * @enum {string}
-             */
-            priority?: "ALTA" | "MEDIA" | "BAJA" | null;
-            /** Notes */
-            notes?: string | null;
         };
         /**
          * AcademicCourseResponse
@@ -1307,16 +1133,10 @@ export interface components {
              * Format: uuid
              */
             id: string;
-            /**
-             * Course Id
-             * Format: uuid
-             */
-            course_id: string;
-            /**
-             * Source Id
-             * Format: uuid
-             */
-            source_id: string;
+            /** Course Id */
+            course_id?: string | null;
+            /** Source Id */
+            source_id?: string | null;
             /** Course Code */
             course_code?: string | null;
             /** Enrollment Id */
@@ -1360,6 +1180,19 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /** CalendarSubscriptionRequest */
+        CalendarSubscriptionRequest: {
+            /**
+             * Ends On
+             * Format: date
+             */
+            ends_on: string;
+        };
+        /** CalendarSubscriptionResponse */
+        CalendarSubscriptionResponse: {
+            /** Path */
+            path: string;
         };
         /**
          * ClassroomConsentRequest
@@ -1550,11 +1383,30 @@ export interface components {
             theory_group?: string | null;
             /** Lab Group */
             lab_group?: string | null;
+            /** Blocks */
+            blocks?: components["schemas"]["CourseScheduleBlockInput"][];
+        };
+        /**
+         * CreateManualAssignmentRequest
+         * @description Payload to create a student-authored manual task in PostgreSQL.
+         */
+        CreateManualAssignmentRequest: {
+            /** Title */
+            title: string;
+            /** Course Code */
+            course_code?: string | null;
             /**
-             * Blocks
-             * @default []
+             * Component Type
+             * @default TEORIA
+             * @enum {string}
              */
-            blocks: components["schemas"]["CourseScheduleBlockInput"][];
+            component_type: "TEORIA" | "LABORATORIO";
+            /** Due Date */
+            due_date?: string | null;
+            /** Priority */
+            priority?: ("ALTA" | "MEDIA" | "BAJA") | null;
+            /** Notes */
+            notes?: string | null;
         };
         /**
          * DuticAssignmentResponse
@@ -1566,16 +1418,10 @@ export interface components {
              * Format: uuid
              */
             id: string;
-            /**
-             * Course Id
-             * Format: uuid
-             */
-            course_id: string;
-            /**
-             * Source Id
-             * Format: uuid
-             */
-            source_id: string;
+            /** Course Id */
+            course_id?: string | null;
+            /** Source Id */
+            source_id?: string | null;
             /** Course Code */
             course_code?: string | null;
             /** Enrollment Id */
@@ -1743,6 +1589,89 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** LostClaimCreate */
+        LostClaimCreate: {
+            /** Proof */
+            proof: string;
+        };
+        /** LostClaimPrivate */
+        LostClaimPrivate: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /** Item Title */
+            item_title: string;
+            /**
+             * Item Status
+             * @enum {string}
+             */
+            item_status: "open" | "reserved" | "returned";
+            /** Proof */
+            proof: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "approved" | "rejected";
+            /** Pickup */
+            pickup: string | null;
+            /** Is Reporter */
+            is_reporter: boolean;
+        };
+        /** LostClaimReview */
+        LostClaimReview: {
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "approved" | "rejected";
+            /** Pickup */
+            pickup?: string | null;
+        };
+        /** LostItemPublic */
+        LostItemPublic: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+            /** Description */
+            description: string;
+            /** Location */
+            location: string;
+            /**
+             * Campus
+             * @enum {string}
+             */
+            campus: "engineering" | "social" | "biomedical";
+            /**
+             * Found On
+             * Format: date
+             */
+            found_on: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "reserved" | "returned";
+        };
+        /** LostItemReturn */
+        LostItemReturn: {
+            /**
+             * Status
+             * @constant
+             */
+            status: "returned";
+        };
         /**
          * ManualCourseLinkRequest
          * @description Payload to manually link a shared external source to an official catalog course.
@@ -1851,10 +1780,12 @@ export interface components {
              * @enum {string}
              */
             channel: "whatsapp" | "telegram";
+            /** Identifier */
+            identifier?: string | null;
         };
         /**
          * OtpGenerateResponse
-         * @description Response containing the generated 6-digit OTP and channel metadata.
+         * @description Response containing the generated 6-digit OTP (inbound mode) and channel metadata.
          */
         OtpGenerateResponse: {
             /**
@@ -1863,7 +1794,7 @@ export interface components {
              */
             channel: "whatsapp" | "telegram";
             /** Otp Code */
-            otp_code: string;
+            otp_code?: string | null;
             /** Expires In Seconds */
             expires_in_seconds: number;
             /**
@@ -1873,6 +1804,12 @@ export interface components {
             expires_at: string;
             /** Deep Link Url */
             deep_link_url?: string | null;
+            /**
+             * Delivery Mode
+             * @default inbound
+             * @enum {string}
+             */
+            delivery_mode: "inbound" | "outbound";
             /**
              * Status
              * @default PENDING
@@ -2023,6 +1960,77 @@ export interface components {
              */
             task_count: number;
         };
+        /** RegulationAnswer */
+        RegulationAnswer: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "answered" | "not_found";
+            /** Answer */
+            answer?: string | null;
+            citation?: components["schemas"]["RegulationCitation"] | null;
+            /** Message */
+            message?: string | null;
+            /**
+             * Offer Ticket
+             * @default false
+             */
+            offer_ticket: boolean;
+        };
+        /** RegulationCitation */
+        RegulationCitation: {
+            /** Title */
+            title: string;
+            /** Resolution */
+            resolution: string;
+            /** Article */
+            article: string;
+            /** Page */
+            page: number;
+            /** Source Url */
+            source_url: string;
+        };
+        /** RegulationDocument */
+        RegulationDocument: {
+            /** Title */
+            title: string;
+            /** Resolution */
+            resolution: string;
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "enrollment" | "academic" | "graduation" | "admissions" | "other";
+            /** Source Url */
+            source_url: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Active */
+            active: boolean;
+            /** Page Count */
+            page_count: number;
+            /** Article Count */
+            article_count: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** RegulationQuestion */
+        RegulationQuestion: {
+            /** Question */
+            question: string;
+        };
+        /** RegulationStatusUpdate */
+        RegulationStatusUpdate: {
+            /** Active */
+            active: boolean;
+        };
         /**
          * SyncClassroomRequest
          * @description Payload for triggering manual or automated Google Classroom synchronization.
@@ -2077,6 +2085,19 @@ export interface components {
             course: string | null;
             /** Due Date */
             due_date: string | null;
+        };
+        /** TelegramReply */
+        TelegramReply: {
+            /**
+             * Method
+             * @default sendMessage
+             * @constant
+             */
+            method: "sendMessage";
+            /** Chat Id */
+            chat_id: number;
+            /** Text */
+            text: string;
         };
         /** TicketAuditResponse */
         TicketAuditResponse: {
@@ -2254,6 +2275,8 @@ export interface components {
             role: string;
             /** Full Name */
             full_name?: string | null;
+            /** Avatar Url */
+            avatar_url?: string | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -2263,6 +2286,14 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /** WebhookAcknowledgment */
+        WebhookAcknowledgment: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "duplicate" | "ignored" | "dead_lettered";
         };
         /**
          * WeeklyScheduleDayResponse
@@ -2328,509 +2359,6 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    query_regulations_api_v1_regulations_query_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RegulationQuestion"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RegulationAnswer"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    list_regulations_api_v1_regulations_documents_get: {
-        parameters: {
-            query?: {
-                offset?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RegulationDocument"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    publish_regulation_api_v1_regulations_documents_post: {
-        parameters: {
-            query: {
-                title: string;
-                resolution: string;
-                category: "enrollment" | "academic" | "graduation" | "admissions" | "other";
-                source_url: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/pdf": string;
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RegulationDocument"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    set_regulation_status_api_v1_regulations_documents__publication_id__patch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                publication_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RegulationStatusUpdate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RegulationDocument"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    catalog_api_v1_lost_found_get: {
-        parameters: {
-            query?: {
-                limit?: number;
-                offset?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LostItemPublic"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    report_item_api_v1_lost_found_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** Title */
-                    title: string;
-                    /** Description */
-                    description: string;
-                    /** Location */
-                    location: string;
-                    /**
-                     * Campus
-                     * @enum {string}
-                     */
-                    campus: "engineering" | "social" | "biomedical";
-                    /**
-                     * Found On
-                     * Format: date
-                     */
-                    found_on: string;
-                    /**
-                     * Request Id
-                     * Format: uuid
-                     */
-                    request_id: string;
-                    /** Photo Base64 */
-                    photo_base64: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LostItemPublic"];
-                };
-            };
-        };
-    };
-    list_my_claims_api_v1_lost_found_claims_get: {
-        parameters: {
-            query?: {
-                limit?: number;
-                offset?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LostClaimPrivate"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    item_photo_api_v1_lost_found__item_id__photo_get: {
-        parameters: {
-            query?: {
-                thumbnail?: boolean;
-            };
-            header?: never;
-            path: {
-                item_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "image/jpeg": string;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    submit_claim_api_v1_lost_found__item_id__claims_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                item_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["LostClaimCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LostClaimPrivate"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    review_claim_api_v1_lost_found__item_id__claims__claim_id__patch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                item_id: string;
-                claim_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["LostClaimReview"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LostClaimPrivate"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    mark_returned_api_v1_lost_found__item_id__patch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                item_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["LostItemReturn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LostItemPublic"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    create_subscription_api_v1_courses_calendar_subscription_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CalendarSubscriptionRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CalendarSubscriptionResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    revoke_subscription_api_v1_courses_calendar_subscription_delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    calendar_feed_api_v1_courses_calendar__token__ics_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                token: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/calendar": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    receive_telegram_webhook_api_v1_webhooks_telegram_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                "X-Telegram-Bot-Api-Secret-Token"?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TelegramReply"] | {
-                        [key: string]: boolean;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     check_health_api_v1_health_get: {
         parameters: {
             query?: never;
@@ -3094,6 +2622,143 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OtpUnlinkResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    query_regulations_api_v1_regulations_query_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegulationQuestion"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegulationAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_regulations_api_v1_regulations_documents_get: {
+        parameters: {
+            query?: {
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegulationDocument"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    publish_regulation_api_v1_regulations_documents_post: {
+        parameters: {
+            query: {
+                title: string;
+                resolution: string;
+                category: "enrollment" | "academic" | "graduation" | "admissions" | "other";
+                source_url: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/pdf": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegulationDocument"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_regulation_status_api_v1_regulations_documents__publication_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                publication_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegulationStatusUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegulationDocument"];
                 };
             };
             /** @description Validation Error */
@@ -3876,6 +3541,123 @@ export interface operations {
             };
         };
     };
+    create_manual_assignment_api_v1_courses_assignments_post: {
+        parameters: {
+            query?: {
+                term?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateManualAssignmentRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcademicAssignmentResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_subscription_api_v1_courses_calendar_subscription_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CalendarSubscriptionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarSubscriptionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_subscription_api_v1_courses_calendar_subscription_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    calendar_feed_api_v1_courses_calendar__token__ics_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/calendar": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     sync_dutic_api_v1_dutic_sync_post: {
         parameters: {
             query?: never;
@@ -4035,6 +3817,257 @@ export interface operations {
             };
         };
     };
+    catalog_api_v1_lost_found_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LostItemPublic"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    report_item_api_v1_lost_found_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Title */
+                    title: string;
+                    /** Description */
+                    description: string;
+                    /** Location */
+                    location: string;
+                    /**
+                     * Campus
+                     * @enum {string}
+                     */
+                    campus: "engineering" | "social" | "biomedical";
+                    /**
+                     * Found On
+                     * Format: date
+                     */
+                    found_on: string;
+                    /**
+                     * Request Id
+                     * Format: uuid
+                     */
+                    request_id: string;
+                    /** Photo Base64 */
+                    photo_base64: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LostItemPublic"];
+                };
+            };
+        };
+    };
+    list_my_claims_api_v1_lost_found_claims_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LostClaimPrivate"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    item_photo_api_v1_lost_found__item_id__photo_get: {
+        parameters: {
+            query?: {
+                thumbnail?: boolean;
+            };
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    submit_claim_api_v1_lost_found__item_id__claims_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LostClaimCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LostClaimPrivate"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    review_claim_api_v1_lost_found__item_id__claims__claim_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+                claim_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LostClaimReview"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LostClaimPrivate"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_returned_api_v1_lost_found__item_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LostItemReturn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LostItemPublic"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     parse_task_api_v1_nlp_parse_task_post: {
         parameters: {
             query?: never;
@@ -4055,6 +4088,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ParseTaskResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    receive_whatsapp_webhook_api_v1_webhooks_whatsapp_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                apikey?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookAcknowledgment"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    receive_telegram_webhook_api_v1_webhooks_telegram_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Telegram-Bot-Api-Secret-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelegramReply"] | {
+                        [key: string]: boolean;
+                    };
                 };
             };
             /** @description Validation Error */

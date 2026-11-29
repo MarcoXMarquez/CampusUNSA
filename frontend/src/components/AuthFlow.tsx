@@ -3,7 +3,12 @@
 import React, { useState } from "react";
 import { CaretLeft, WarningCircle } from "@phosphor-icons/react";
 import { AUTH_MESSAGES, ONBOARDING_SLIDES } from "@/lib/messages/auth-messages";
-import { getGoogleClientId, loginWithCredentials } from "@/lib/api-client";
+import {
+  authenticateWithGoogleToken,
+  getGoogleClientId,
+  loginWithCredentials,
+  setStoredAccessToken,
+} from "@/lib/api-client";
 import { OnboardingCarousel } from "./auth/OnboardingCarousel";
 import { CredentialsForm } from "./auth/CredentialsForm";
 import { GoogleSignInButton } from "./auth/GoogleSignInButton";
@@ -77,9 +82,7 @@ export function AuthFlow({
         password: cleanPassword,
         full_name: authMode === "signup" ? fullName.trim() || undefined : undefined,
       });
-      if (typeof window !== "undefined") {
-        localStorage.setItem("campusunsa_token", data.access_token);
-      }
+      setStoredAccessToken(data.access_token, rememberMe);
       onSuccess(data.access_token, data.user);
     } catch (err: unknown) {
       setErrorMessage(err instanceof Error ? err.message : AUTH_MESSAGES.signInError);
@@ -90,15 +93,55 @@ export function AuthFlow({
 
   const handleGoogleSignIn = () => {
     const clientId = getGoogleClientId();
-    const redirectUri = `${window.location.origin}/auth/callback`;
     if (!clientId) {
       setErrorMessage(AUTH_MESSAGES.googleUnavailable);
       return;
     }
-    const googleAuthUrl = `https://accounts.google.com/o/oauth2/v2/auth?client_id=${clientId}&redirect_uri=${encodeURIComponent(
-      redirectUri
-    )}&response_type=code&scope=openid%20email%20profile&hd=unsa.edu.pe&prompt=select_account`;
-    window.location.href = googleAuthUrl;
+    const gsi = (
+      window as Window & {
+        google?: {
+          accounts?: {
+            id?: {
+              initialize: (opts: {
+                client_id: string;
+                hd?: string;
+                callback: (resp: { credential?: string }) => void;
+              }) => void;
+              prompt: () => void;
+            };
+          };
+        };
+      }
+    ).google?.accounts?.id;
+
+    if (!gsi) {
+      setErrorMessage(AUTH_MESSAGES.googleSdkLoadingError);
+      return;
+    }
+
+    setErrorMessage(null);
+    gsi.initialize({
+      client_id: clientId,
+      hd: "unsa.edu.pe",
+      callback: async (resp: { credential?: string }) => {
+        if (!resp.credential) {
+          setErrorMessage(AUTH_MESSAGES.signInError);
+          return;
+        }
+        setLoading(true);
+        setErrorMessage(null);
+        try {
+          const data = await authenticateWithGoogleToken(resp.credential);
+          setStoredAccessToken(data.access_token, rememberMe);
+          onSuccess(data.access_token, data.user);
+        } catch (err: unknown) {
+          setErrorMessage(err instanceof Error ? err.message : AUTH_MESSAGES.signInError);
+        } finally {
+          setLoading(false);
+        }
+      },
+    });
+    gsi.prompt();
   };
 
   if (currentStep === "welcome") {
