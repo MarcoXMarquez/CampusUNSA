@@ -23,6 +23,7 @@ import {
   fetchIntegrationStatuses,
   getGoogleClientId,
   getStoredAccessToken,
+  markOnboardingSeen,
   setStoredAccessToken,
   type BackendHealthStatus,
   type UserProfile,
@@ -41,6 +42,7 @@ export interface UseCampusSessionOptions {
 export function useCampusSession(options: UseCampusSessionOptions = {}) {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [token, setToken] = useState<string | null>(null);
+  const [sessionReady, setSessionReady] = useState<boolean>(false);
   const [isOnline, setIsOnline] = useState<boolean>(true);
   const [backendHealth, setBackendHealth] = useState<BackendHealthStatus | null>(null);
   const [classroomConnected, setClassroomConnected] = useState<boolean>(false);
@@ -103,6 +105,7 @@ export function useCampusSession(options: UseCampusSessionOptions = {}) {
         }
       } catch (err: unknown) {
         if (err instanceof ApiRequestError && (err.status === 401 || err.status === 403)) {
+          markOnboardingSeen();
           clearStoredAccessToken();
           void clearOfflineAccountData(authToken);
           void clearSwApiCache();
@@ -128,6 +131,7 @@ export function useCampusSession(options: UseCampusSessionOptions = {}) {
       }
       void hydrateSession(savedToken);
     }
+    setSessionReady(true);
     void fetchBackendHealth().then(setBackendHealth);
   }, [applySessionSnapshot, hydrateSession]);
 
@@ -208,6 +212,7 @@ export function useCampusSession(options: UseCampusSessionOptions = {}) {
 
   const handleLogout = useCallback(() => {
     const previousToken = token;
+    markOnboardingSeen();
     clearStoredAccessToken();
     void clearOfflineAccountData(previousToken);
     void clearSwApiCache();
@@ -224,6 +229,7 @@ export function useCampusSession(options: UseCampusSessionOptions = {}) {
     setUser,
     token,
     setToken,
+    sessionReady,
     clientId,
     isOnline,
     backendHealth,

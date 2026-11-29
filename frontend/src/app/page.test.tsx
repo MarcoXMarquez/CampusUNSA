@@ -33,9 +33,129 @@ describe("HomePage Component", () => {
     });
   });
 
-  it("renders 5-item bottom navigation and first-time TareasSyncView when platforms are disconnected", () => {
+  it("shows 4-slide onboarding without Cancel on first launch, then transitions to Sign In", async () => {
     render(<HomePage />);
-    expect(screen.getByRole("button", { name: "Tareas" })).toBeDefined();
+
+    expect(await screen.findByRole("heading", { name: "CampusUNSA", level: 1 })).toBeDefined();
+    expect(screen.queryByRole("button", { name: "Cancelar" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Tareas" })).toBeNull();
+
+    // Advance slides 1 -> 2 -> 3 -> 4 -> Sign In
+    fireEvent.click(screen.getByRole("button", { name: /siguiente/i }));
+    fireEvent.click(screen.getByRole("button", { name: /siguiente/i }));
+    fireEvent.click(screen.getByRole("button", { name: /siguiente/i }));
+    expect(screen.getByRole("button", { name: /comenzar/i })).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: /comenzar/i }));
+
+    expect(screen.getByText("¡Bienvenido de nuevo!")).toBeDefined();
+    expect(screen.queryByRole("button", { name: "Cancelar" })).toBeNull();
+    expect(localStorage.getItem("campusunsa_onboarding_seen")).toBe("1");
+  });
+
+  it("renders SetupCredentialsStep when authenticated user has has_password=false and enters app after saving", async () => {
+    localStorage.setItem("campusunsa_token", testToken);
+    localStorage.setItem("campusunsa_onboarding_seen", "1");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+        const url = String(input);
+        if (url.endsWith("/auth/me")) {
+          return jsonResponse({
+            id: "42",
+            email: "mamanipro@unsa.edu.pe",
+            username: null,
+            has_password: false,
+            role: "student",
+            full_name: "Mamani Pro",
+          });
+        }
+        if (url.endsWith("/auth/credentials") && init?.method === "POST") {
+          return jsonResponse({
+            id: "42",
+            email: "mamanipro@unsa.edu.pe",
+            username: "mamanipro",
+            has_password: true,
+            role: "student",
+            full_name: "Mamani Pro",
+          });
+        }
+        if (url.endsWith("/auth/google/classroom/status") || url.endsWith("/dutic/ical/status")) {
+          return jsonResponse({ connected: false, sync_status: "NOT_CONNECTED" });
+        }
+        if (url.endsWith("/health")) {
+          return jsonResponse({ status: "healthy" });
+        }
+        return jsonResponse([]);
+      })
+    );
+
+    render(<HomePage />);
+
+    expect(
+      await screen.findByRole("heading", { name: "Crea tu usuario y contraseña", level: 1 })
+    ).toBeDefined();
+
+    fireEvent.change(screen.getByLabelText("Nombre de usuario"), {
+      target: { value: "mamanipro" },
+    });
+    fireEvent.change(screen.getByLabelText("Contraseña"), {
+      target: { value: "ClaveSegura2026" },
+    });
+    fireEvent.change(screen.getByLabelText("Confirmar contraseña"), {
+      target: { value: "ClaveSegura2026" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar y continuar" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("Conecta tus plataformas")).toBeDefined();
+    });
+  });
+
+  it("returns directly to Sign In screen (skipping onboarding slides) after logging out from Ajustes", async () => {
+    localStorage.setItem("campusunsa_token", testToken);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL | Request) => {
+        const url = String(input);
+        if (url.endsWith("/auth/me")) {
+          return jsonResponse({
+            id: "42",
+            email: "marco@unsa.edu.pe",
+            username: "marco",
+            has_password: true,
+            role: "student",
+            full_name: "Marco Marquez",
+          });
+        }
+        if (url.endsWith("/auth/google/classroom/status") || url.endsWith("/dutic/ical/status")) {
+          return jsonResponse({ connected: true, sync_status: "CONNECTED" });
+        }
+        if (url.endsWith("/health")) {
+          return jsonResponse({ status: "healthy" });
+        }
+        return jsonResponse([]);
+      })
+    );
+
+    render(<HomePage />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Ajustes" }));
+    await waitFor(() => expect(screen.getByText("Marco Marquez")).toBeDefined());
+
+    fireEvent.click(screen.getByText(/Cerrar Sesión/i));
+
+    await waitFor(() => {
+      expect(screen.getByText("¡Bienvenido de nuevo!")).toBeDefined();
+    });
+    expect(screen.queryByRole("heading", { name: "CampusUNSA", level: 1 })).toBeNull();
+    expect(localStorage.getItem("campusunsa_token")).toBeNull();
+    expect(localStorage.getItem("campusunsa_onboarding_seen")).toBe("1");
+  });
+
+  it("renders 5-item bottom navigation and first-time TareasSyncView when authenticated with disconnected platforms", async () => {
+    localStorage.setItem("campusunsa_token", testToken);
+    render(<HomePage />);
+    expect(await screen.findByRole("button", { name: "Tareas" })).toBeDefined();
     expect(screen.getByRole("button", { name: "Horario" })).toBeDefined();
     expect(screen.getByRole("button", { name: "Crear nueva tarea" })).toBeDefined();
     expect(screen.getByRole("button", { name: "Hugo" })).toBeDefined();
@@ -113,17 +233,19 @@ describe("HomePage Component", () => {
     expect(screen.getByText("Conecta tus plataformas")).toBeDefined();
   });
 
-  it("renders the 3 campus geographical locations in Ajustes", () => {
+  it("renders the 3 campus geographical locations in Ajustes", async () => {
+    localStorage.setItem("campusunsa_token", testToken);
     render(<HomePage />);
-    fireEvent.click(screen.getByText("Ajustes"));
+    fireEvent.click(await screen.findByText("Ajustes"));
     expect(screen.getByText("Campus Ingenierias")).toBeDefined();
     expect(screen.getByText("Campus Biomedicas")).toBeDefined();
     expect(screen.getByText("Campus Sociales")).toBeDefined();
   });
 
-  it("renders core infrastructure component indicators in Ajustes", () => {
+  it("renders core infrastructure component indicators in Ajustes", async () => {
+    localStorage.setItem("campusunsa_token", testToken);
     render(<HomePage />);
-    fireEvent.click(screen.getByText("Ajustes"));
+    fireEvent.click(await screen.findByText("Ajustes"));
     expect(screen.getByText("FastAPI Core")).toBeDefined();
     expect(screen.getByText("PostgreSQL 16")).toBeDefined();
     expect(screen.getByText("Redis 7 Store")).toBeDefined();

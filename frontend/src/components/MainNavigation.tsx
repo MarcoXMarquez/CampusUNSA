@@ -12,9 +12,12 @@ import { SecretarialTickets, SecretarialTicketsEntry, useTicketNotices } from "@
 import { RegulationsView } from "@/components/views/RegulationsView";
 import { HugoAssistantView } from "@/components/views/HugoAssistantView";
 import { BottomTabBar, type AppTab } from "@/components/navigation/BottomTabBar";
+import { AuthFlow, type AuthFlowUser } from "@/components/AuthFlow";
+import { SetupCredentialsStep } from "@/components/auth/SetupCredentialsStep";
 import { LoginModal } from "@/components/sheets/LoginModal";
 import { NewTaskSheet } from "@/components/sheets/NewTaskSheet";
 import { QueryProvider } from "@/components/providers/QueryProvider";
+import { AUTH_MESSAGES } from "@/lib/messages/auth-messages";
 import { secretarialTicketMessages as ticketMessages } from "@/lib/messages/secretarial-ticket-messages";
 import { useAcademicBoard, type AcademicCourse } from "@/hooks/useAcademicBoard";
 import { useCampusSession } from "@/hooks/useCampusSession";
@@ -25,7 +28,9 @@ import {
   exchangeClassroomCode,
   fetchCourseScheduleBlocks,
   fetchCurriculumCatalog,
+  hasSeenOnboarding,
   linkExternalCourseSource,
+  markOnboardingSeen,
   saveCourseSchedule,
   subscribeMoodleIcal,
   syncClassroomCoursesAndTasks,
@@ -70,6 +75,7 @@ function NavigationContent(): React.JSX.Element {
     setUser,
     token,
     setToken,
+    sessionReady,
     clientId,
     isOnline,
     backendHealth,
@@ -289,7 +295,93 @@ function NavigationContent(): React.JSX.Element {
     [token, fetchAcademicData]
   );
 
+  const handleAuthSuccess = useCallback(
+    (authToken: string, authUser: AuthFlowUser) => {
+      markOnboardingSeen();
+      setToken(authToken);
+      setUser({
+        id: authUser.id ?? null,
+        email: authUser.email,
+        role: authUser.role,
+        username: authUser.username ?? null,
+        has_password: authUser.has_password,
+        full_name: authUser.full_name ?? null,
+        avatar_url: authUser.avatar_url ?? null,
+        is_active: authUser.is_active ?? true,
+      });
+      setActiveTab("tareas");
+      setSetupDismissed(false);
+      void hydrateSession(authToken);
+      void fetchAcademicData();
+    },
+    [fetchAcademicData, hydrateSession, setToken, setUser]
+  );
+
+  const handleLogoutAndReset = useCallback(() => {
+    queryClient.removeQueries({ queryKey: ["secretarial"] });
+    setTicketsOpen(false);
+    setRegulationsOpen(false);
+    setActiveTab("tareas");
+    setSetupDismissed(false);
+    handleLogout();
+  }, [handleLogout, queryClient]);
+
   const allSourcesSynced = classroomConnected && moodleIcalConnected;
+
+  if (!sessionReady) {
+    return (
+      <Page className="bg-canvas text-ink-primary min-h-dvh w-full">
+        <Script src="https://accounts.google.com/gsi/client" strategy="lazyOnload" />
+        <main
+          className="w-full min-h-dvh flex items-center justify-center px-6"
+          role="status"
+          aria-label={AUTH_MESSAGES.sessionLoadingLabel}
+        >
+          <div className="w-full max-w-md space-y-3">
+            <div className="h-8 w-2/3 rounded-xl bg-surface-card animate-pulse" />
+            <div className="h-24 w-full rounded-2xl bg-surface-card animate-pulse" />
+            <div className="h-24 w-full rounded-2xl bg-surface-card animate-pulse" />
+          </div>
+        </main>
+      </Page>
+    );
+  }
+
+  if (!token) {
+    return (
+      <Page className="bg-canvas text-ink-primary min-h-dvh w-full">
+        <Script src="https://accounts.google.com/gsi/client" strategy="lazyOnload" />
+        <AuthFlow
+          initialStep={hasSeenOnboarding() ? "auth" : "welcome"}
+          initialMode="signin"
+          onSuccess={handleAuthSuccess}
+        />
+      </Page>
+    );
+  }
+
+  if (user && user.has_password === false) {
+    return (
+      <Page className="bg-canvas text-ink-primary min-h-dvh w-full">
+        <Script src="https://accounts.google.com/gsi/client" strategy="lazyOnload" />
+        <SetupCredentialsStep
+          token={token}
+          user={user}
+          onCompleted={(updatedUser) => {
+            setUser(updatedUser);
+            void writeSessionSnapshot(token, {
+              user: updatedUser,
+              classroomConnected,
+              classroomSyncStatus,
+              moodleIcalConnected,
+              moodleIcalSyncStatus,
+            });
+          }}
+          onLogout={handleLogoutAndReset}
+        />
+      </Page>
+    );
+  }
 
   return (
     <Page className="bg-canvas text-ink-primary min-h-dvh w-full">
@@ -420,11 +512,7 @@ function NavigationContent(): React.JSX.Element {
               onSubscribeMoodleIcal={handleSubscribeMoodleIcal}
               onClearTasks={handleClearTasks}
               onClearCourses={handleClearCourses}
-              onLogout={() => {
-                queryClient.removeQueries({ queryKey: ["secretarial"] });
-                setTicketsOpen(false);
-                handleLogout();
-              }}
+              onLogout={handleLogoutAndReset}
               onOpenLogin={() => setLoginModalOpened(true)}
             />
           </div>
@@ -454,18 +542,7 @@ function NavigationContent(): React.JSX.Element {
       <LoginModal
         opened={loginModalOpened}
         onClose={() => setLoginModalOpened(false)}
-        onSuccess={(authToken, authUser) => {
-          setToken(authToken);
-          setUser({
-            id: authUser.id ?? null,
-            email: authUser.email,
-            role: authUser.role,
-            full_name: authUser.full_name ?? null,
-            is_active: authUser.is_active ?? true,
-          });
-          void hydrateSession(authToken);
-          void fetchAcademicData();
-        }}
+        onSuccess={handleAuthSuccess}
       />
     </Page>
   );

@@ -79,6 +79,21 @@ export class ApiRequestError extends Error {
 
 const ACCESS_TOKEN_KEY = "campusunsa_token";
 const FOCUS_SESSION_KEY = "campusunsa_focus_session_v1";
+const ONBOARDING_SEEN_KEY = "campusunsa_onboarding_seen";
+
+export function hasSeenOnboarding(): boolean {
+  if (typeof window === "undefined") {
+    return false;
+  }
+  return window.localStorage.getItem(ONBOARDING_SEEN_KEY) === "1";
+}
+
+export function markOnboardingSeen(): void {
+  if (typeof window === "undefined") {
+    return;
+  }
+  window.localStorage.setItem(ONBOARDING_SEEN_KEY, "1");
+}
 
 export function getStoredAccessToken(): string | null {
   if (typeof window === "undefined") {
@@ -529,6 +544,24 @@ export async function loginWithCredentials(
     );
   }
   return response.json();
+}
+
+export async function setAccountCredentials(
+  token: string,
+  payload: components["schemas"]["SetCredentialsRequest"]
+): Promise<UserProfile> {
+  const response = await fetch(`${getApiBaseUrl()}/auth/credentials`, {
+    method: "POST",
+    headers: buildHeaders(token, true),
+    body: JSON.stringify(payload),
+  });
+  if (!response.ok) {
+    throw new ApiRequestError(
+      await parseErrorMessage(response, AUTH_MESSAGES.setupCredentialsError),
+      response.status
+    );
+  }
+  return (await response.json()) as UserProfile;
 }
 
 export async function fetchAcademicBoard(token: string, signal: AbortSignal): Promise<{

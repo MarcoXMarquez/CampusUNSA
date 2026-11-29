@@ -1525,15 +1525,27 @@ export interface components {
         };
         /**
          * EmailLoginRequest
-         * @description Payload sent from client for institutional email and password sign-in or sign-up.
+         * @description Payload sent from client for institutional email or username and password sign-in.
          */
         EmailLoginRequest: {
             /** Email */
-            email: string;
+            email?: string | null;
+            /** Identifier */
+            identifier?: string | null;
             /** Password */
             password: string;
             /** Full Name */
             full_name?: string | null;
+        };
+        /**
+         * SetCredentialsRequest
+         * @description Payload sent by a Google-verified user to bind a unique username and password.
+         */
+        SetCredentialsRequest: {
+            /** Username */
+            username: string;
+            /** Password */
+            password: string;
         };
         /**
          * EnrollmentGroupUpdateRequest
@@ -2273,6 +2285,10 @@ export interface components {
             email: string;
             /** Role */
             role: string;
+            /** Username */
+            username?: string | null;
+            /** Has Password */
+            has_password?: boolean;
             /** Full Name */
             full_name?: string | null;
             /** Avatar Url */
