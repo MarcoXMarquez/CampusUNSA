@@ -5,10 +5,10 @@ import re
 from datetime import datetime
 from hashlib import sha256
 from typing import Literal
-from uuid import UUID
+from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.models.classroom import ClassroomAssignment, CourseCatalog, UserCourseEnrollment
@@ -36,7 +36,7 @@ def confirmation_message(title: str, due_date: datetime) -> str:
     return f"Task scheduled: {title} due {month} {local.day}, {local:%H:%M}"
 
 
-def direct_sender_and_text(event: QueuedWhatsAppEvent) -> tuple[str, str] | None:
+def _extract_direct_sender_and_message(event: QueuedWhatsAppEvent) -> tuple[str, str] | None:
     data = event.payload.data
     key = data.key
     if key.fromMe:
@@ -58,10 +58,30 @@ def direct_sender_and_text(event: QueuedWhatsAppEvent) -> tuple[str, str] | None
     if not isinstance(text, str):
         return None
     text = text.strip()
-    # Pairing codes belong to the OTP flow and must never reach the language model.
-    if not text or len(text) > 2000 or re.fullmatch(r"[0-9]{6}", text):
+    if not text or len(text) > 2000:
         return None
     return f"+{phone[1]}", text
+
+
+def direct_sender_and_otp(event: QueuedWhatsAppEvent) -> tuple[str, str] | None:
+    extracted = _extract_direct_sender_and_message(event)
+    if extracted is None:
+        return None
+    phone, text = extracted
+    if not re.fullmatch(r"[0-9]{6}", text):
+        return None
+    return phone, text
+
+
+def direct_sender_and_text(event: QueuedWhatsAppEvent) -> tuple[str, str] | None:
+    extracted = _extract_direct_sender_and_message(event)
+    if extracted is None:
+        return None
+    phone, text = extracted
+    # Pairing codes belong to the OTP flow and must never reach the language model.
+    if re.fullmatch(r"[0-9]{6}", text):
+        return None
+    return phone, text
 
 
 class TaskService:
@@ -139,26 +159,31 @@ class TaskService:
             timezone=LIMA.key,
             courses=courses,
         ))
+        if result.status == "needs_clarification":
+            clarification = result.clarification
+            if not clarification:
+                raise ValueError("Task parser requested clarification without message")
+            await self._confirm(phone, clarification)
+            return "clarification"
+
+        task = result.task
+        if task is None or task.title is None or task.due_date is None:
+            raise ValueError("Task parser returned incomplete task payload")
+
+        assignment_id = uuid4()
         with self.db.begin():
-            # Recheck binding after inference and serialize retries before contacting Evolution.
             current = self._find_student(phone, lock=True)
             if current is None or current.id != student_id:
                 return "ignored"
             if self._exists(student_id, external_id):
                 return "duplicate"
-            if result.status == "needs_clarification":
-                assert result.clarification is not None
-                await self._confirm(phone, result.clarification)
-                return "clarification"
-
-            task = result.task
-            assert task.title is not None and task.due_date is not None
             matches = [
                 enrollment for enrollment, name in self._enrollments(student_id)
                 if task.course and normalize_course_text(task.course) == normalize_course_text(name)
             ]
             enrollment = matches[0] if len(matches) == 1 else None
             self.db.add(ClassroomAssignment(
+                id=assignment_id,
                 user_id=student_id,
                 course_code=enrollment.course_code if enrollment else None,
                 enrollment_id=enrollment.id if enrollment else None,
@@ -169,6 +194,11 @@ class TaskService:
                 state="PUBLISHED",
                 origin="whatsapp",
             ))
-            self.db.flush()
+
+        try:
             await self._confirm(phone, confirmation_message(task.title, task.due_date))
-            return "created"
+        except WhatsAppConfirmationError:
+            with self.db.begin():
+                self.db.execute(delete(ClassroomAssignment).where(ClassroomAssignment.id == assignment_id))
+            raise
+        return "created"

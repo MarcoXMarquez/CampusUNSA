@@ -5,7 +5,7 @@
       "args": [
         "-y",
         "@modelcontextprotocol/server-postgres",
-        "postgresql://campusunsa_user:campusunsa_dev_password@localhost:5432/campusunsa_dev"
+        "postgresql://postgres:postgres_dev_password@localhost:5432/campusunsa"
       ],
       "env": {}
     }

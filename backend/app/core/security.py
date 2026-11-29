@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta, timezone
 import hashlib
 import hmac
+import re
 import secrets
 from typing import Any, Dict, Optional
 import uuid
@@ -8,13 +9,16 @@ import uuid
 import httpx
 from fastapi import HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
-from jose import JWTError, jwt
+import jwt
+from jwt import PyJWTError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models.user import User
 
-PBKDF2_ITERATIONS = 100_000
+PBKDF2_ITERATIONS = 600_000
+GOOGLE_TOKENINFO_URL = "https://oauth2.googleapis.com/tokeninfo"
+GOOGLE_VALID_ISSUERS = frozenset({"accounts.google.com", "https://accounts.google.com"})
 
 
 def hash_password(password: str, iterations: int = PBKDF2_ITERATIONS) -> str:
@@ -64,9 +68,12 @@ def validate_institutional_email(email: str) -> None:
     Validates that an email belongs strictly to the institutional domain (@unsa.edu.pe).
     Raises HTTP 403 Forbidden with code DOMAIN_NOT_ALLOWED if invalid.
     """
-    normalized_email = email.strip().lower()
-    expected_domain = f"@{settings.INSTITUTIONAL_DOMAIN.lower()}"
-    if not normalized_email.endswith(expected_domain):
+    normalized_email = (email or "").strip().lower()
+    domain = settings.INSTITUTIONAL_DOMAIN.strip().lower()
+    pattern = re.compile(
+        rf"^[a-z0-9]+(?:[._%+-][a-z0-9]+)*@{re.escape(domain)}$"
+    )
+    if not normalized_email or len(normalized_email) > 254 or not pattern.fullmatch(normalized_email):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail={
@@ -78,20 +85,46 @@ def validate_institutional_email(email: str) -> None:
 
 def verify_google_id_token(token: str) -> Dict[str, Any]:
     """
-    Verifies a Google ID token by querying Google's tokeninfo validation endpoint.
-    Raises ValueError if the token is invalid, expired, or verification fails.
+    Verifies a Google ID token via Google's tokeninfo endpoint and validates
+    audience, issuer, and verified-email claims.
+    Raises ValueError if the token is invalid, expired, or fails claim checks.
     """
-    tokeninfo_url = f"https://oauth2.googleapis.com/tokeninfo?id_token={token}"
+    cleaned_token = (token or "").strip()
+    if not cleaned_token or len(cleaned_token) > 4096:
+        raise ValueError("Invalid Google ID token format")
+
+    expected_client_id = settings.GOOGLE_CLIENT_ID.strip()
+    if not expected_client_id:
+        raise ValueError("Google OAuth client ID is not configured")
+
     try:
-        response = httpx.get(tokeninfo_url, timeout=10.0)
-        if response.status_code != 200:
-            raise ValueError(f"Google token verification failed with status {response.status_code}")
-        payload = response.json()
-        if "email" not in payload:
-            raise ValueError("Google token payload does not contain an email address")
-        return payload
-    except Exception as exc:
-        raise ValueError(f"Token expired or verification failed: {exc}") from exc
+        response = httpx.get(
+            GOOGLE_TOKENINFO_URL,
+            params={"id_token": cleaned_token},
+            timeout=10.0,
+        )
+    except httpx.HTTPError as exc:
+        raise ValueError(f"Token verification request failed: {exc}") from exc
+
+    if response.status_code != 200:
+        raise ValueError(f"Google token verification failed with status {response.status_code}")
+
+    payload = response.json()
+    if not isinstance(payload, dict) or not payload.get("email"):
+        raise ValueError("Google token payload does not contain an email address")
+
+    aud = str(payload.get("aud", "")).strip()
+    if not aud or not hmac.compare_digest(aud, expected_client_id):
+        raise ValueError("Google token audience mismatch")
+
+    iss = str(payload.get("iss", "")).strip()
+    if iss not in GOOGLE_VALID_ISSUERS:
+        raise ValueError("Google token issuer is not trusted")
+
+    if str(payload.get("email_verified", "")).strip().lower() != "true":
+        raise ValueError("Google email address is not verified")
+
+    return payload
 
 
 def create_access_token(data: Dict[str, Any], expires_delta: Optional[timedelta] = None) -> str:
@@ -116,7 +149,7 @@ def decode_access_token(token: str) -> Dict[str, Any]:
     try:
         payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
         return payload
-    except JWTError:
+    except PyJWTError:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail={

@@ -1,6 +1,8 @@
 """Test-only entrypoint: real app/DB/security, deterministic external HTTP boundaries."""
 
 import asyncio
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 import os
 import socket
 import time
@@ -39,6 +41,8 @@ def upstream(request: httpx.Request) -> httpx.Response:
             json={
                 "email": f"{name}@unsa.edu.pe",
                 "email_verified": "true",
+                "aud": settings.GOOGLE_CLIENT_ID,
+                "iss": "https://accounts.google.com",
                 "hd": "unsa.edu.pe",
                 "name": name,
             },
@@ -105,12 +109,21 @@ httpx.get = fixture_get
 from app.main import app  # noqa: E402
 from app.core.config import settings  # noqa: E402
 
+_original_lifespan = app.router.lifespan_context
 
-@app.on_event("startup")
-async def announce_ready() -> None:
-    client = redis.Redis.from_url(settings.REDIS_URL)
-    client.sadd("perf:ready_workers", socket.gethostname())
-    client.close()
+
+@asynccontextmanager
+async def perf_lifespan(target_app: object) -> AsyncIterator[None]:
+    async with _original_lifespan(target_app):  # type: ignore[arg-type]
+        client = redis.Redis.from_url(settings.REDIS_URL)
+        try:
+            client.sadd("perf:ready_workers", socket.gethostname())
+        finally:
+            client.close()
+        yield
+
+
+app.router.lifespan_context = perf_lifespan
 
 
 class FixtureTelemetry:

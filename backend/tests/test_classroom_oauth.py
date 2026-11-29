@@ -166,6 +166,46 @@ def test_classroom_oauth_callback_success(
     app.dependency_overrides.clear()
 
 
+@patch("app.services.classroom.classroom_sync.ClassroomApiClient.fetch_coursework")
+@patch("app.services.classroom.classroom_sync.ClassroomApiClient.fetch_courses")
+@patch("app.services.classroom.google_oauth.GoogleOAuthService.exchange_code_for_tokens")
+def test_classroom_oauth_reauth_preserves_existing_refresh_token(
+    mock_exchange: MagicMock,
+    mock_fetch_courses: MagicMock,
+    mock_fetch_coursework: MagicMock,
+    test_db_session: Session,
+    auth_headers: Dict[str, str],
+    auth_student: User,
+) -> None:
+    """When Google omits refresh_token on re-consent, existing refresh token must not be overwritten with access_token."""
+    from app.core.token_encryption import decrypt_token, encrypt_token
+
+    auth_student.google_refresh_token = encrypt_token("original-long-lived-refresh-token")
+    test_db_session.commit()
+
+    mock_exchange.return_value = {
+        "access_token": "short_lived_access_token_only",
+        "expires_in": 3600,
+    }
+    mock_fetch_courses.return_value = []
+    mock_fetch_coursework.return_value = []
+    app.dependency_overrides[get_db] = lambda: test_db_session
+
+    with TestClient(app) as client:
+        res = client.post(
+            "/api/v1/auth/google/classroom/callback",
+            headers=auth_headers,
+            json={"code": "reauth_code"},
+        )
+        assert res.status_code == 200
+        test_db_session.expire_all()
+        updated = test_db_session.query(User).filter(User.id == auth_student.id).first()
+        assert updated is not None
+        assert decrypt_token(updated.google_refresh_token) == "original-long-lived-refresh-token"
+
+    app.dependency_overrides.clear()
+
+
 @patch(
     "app.services.classroom.classroom_sync.ClassroomApiClient.fetch_courses",
     side_effect=GoogleClassroomError("Temporary Classroom API outage"),

@@ -7,14 +7,17 @@ from dataclasses import dataclass
 from uuid import uuid4
 
 from pydantic import ValidationError
+import redis as sync_redis
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
+from app.core.config import settings
 from app.core.database import SessionLocal
 from app.schemas.webhook import QueuedWhatsAppEvent
 from app.services.messaging.gateway import MessagingGatewayProtocol
+from app.services.messaging.otp_service import ChannelIdentifierConflictError, OTPService, OtpError
 from app.services.tasks.task_parser import NLPTaskParserService
-from app.services.tasks.whatsapp import TaskService
+from app.services.tasks.whatsapp import TaskService, direct_sender_and_otp
 
 logger = logging.getLogger(__name__)
 
@@ -26,6 +29,8 @@ if expired then
     job = cjson.decode(expired)
     if job.attempt >= 3 then
         redis.call('LPUSH', KEYS[3], cjson.encode({reason='RETRIES_EXHAUSTED', event=job.raw}))
+        redis.call('LTRIM', KEYS[3], 0, 499)
+        redis.call('EXPIRE', KEYS[3], 604800)
         redis.call('ZREM', KEYS[2], expired)
         return false
     end
@@ -56,6 +61,8 @@ return redis.call('ZADD', KEYS[1], 'XX', now + tonumber(ARGV[1]), ARGV[2])
 _DISCARD = """
 if redis.call('ZSCORE', KEYS[1], ARGV[1]) then
     redis.call('LPUSH', KEYS[2], ARGV[2])
+    redis.call('LTRIM', KEYS[2], 0, 499)
+    redis.call('EXPIRE', KEYS[2], 604800)
     redis.call('ZREM', KEYS[1], ARGV[1])
 end
 """
@@ -103,9 +110,41 @@ class WhatsAppTaskQueue:
         )
 
 
+def _verify_inbound_otp(phone: str, code: str) -> str:
+    redis_client = sync_redis.Redis.from_url(
+        settings.REDIS_URL,
+        decode_responses=True,
+        socket_connect_timeout=settings.REDIS_SOCKET_TIMEOUT_SECONDS,
+        socket_timeout=settings.REDIS_SOCKET_TIMEOUT_SECONDS,
+    )
+    try:
+        with SessionLocal() as db:
+            try:
+                OTPService.verify_inbound_channel_otp(
+                    db=db,
+                    redis_client=redis_client,
+                    channel="whatsapp",
+                    identifier=phone,
+                    submitted_code=code,
+                )
+                return "Cuenta de CampusUNSA vinculada correctamente a este numero de WhatsApp."
+            except ChannelIdentifierConflictError:
+                return "Este numero de WhatsApp ya esta vinculado a otra cuenta institucional."
+            except OtpError:
+                return "Codigo de vinculacion invalido o vencido. Genera uno nuevo desde CampusUNSA."
+    finally:
+        redis_client.close()
+
+
 def _process(
     event: QueuedWhatsAppEvent, parser: NLPTaskParserService, gateway: MessagingGatewayProtocol
 ) -> None:
+    otp_pair = direct_sender_and_otp(event)
+    if otp_pair is not None:
+        phone, code = otp_pair
+        reply = _verify_inbound_otp(phone, code)
+        asyncio.run(gateway.send_text(phone, reply))
+        return
     # This thread owns both its SQLAlchemy session and its outbound I/O.
     with SessionLocal() as db:
         asyncio.run(TaskService(db, parser, gateway).create_from_whatsapp(event))

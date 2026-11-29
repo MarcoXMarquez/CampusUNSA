@@ -78,31 +78,38 @@ describe("BottomTabBar liquid glass navigation dock", () => {
   });
 
   it("disables gentle SVG turbulence animation when prefers-reduced-motion is reduce", () => {
-    vi.spyOn(window, "matchMedia").mockImplementation(
-      (query: string): MediaQueryList =>
-        ({
-          matches: query === "(prefers-reduced-motion: reduce)",
-          media: query,
-          onchange: null,
-          addListener: vi.fn(),
-          removeListener: vi.fn(),
-          addEventListener: vi.fn(),
-          removeEventListener: vi.fn(),
-          dispatchEvent: vi.fn(),
-        }) as unknown as MediaQueryList
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn().mockImplementation(
+        (query: string): MediaQueryList =>
+          ({
+            matches: query === "(prefers-reduced-motion: reduce)",
+            media: query,
+            onchange: null,
+            addListener: vi.fn(),
+            removeListener: vi.fn(),
+            addEventListener: vi.fn(),
+            removeEventListener: vi.fn(),
+            dispatchEvent: vi.fn(),
+          }) as unknown as MediaQueryList
+      )
     );
 
-    const { container } = render(
-      <BottomTabBar
-        activeTab="tareas"
-        onSelectTab={vi.fn()}
-        onOpenNewTask={vi.fn()}
-      />
-    );
+    try {
+      const { container } = render(
+        <BottomTabBar
+          activeTab="tareas"
+          onSelectTab={vi.fn()}
+          onOpenNewTask={vi.fn()}
+        />
+      );
 
-    expect(container.querySelector("#campus-liquid-glass-dock")).not.toBeNull();
-    expect(
-      container.querySelector("#campus-liquid-glass-dock animate")
-    ).toBeNull();
+      expect(container.querySelector("#campus-liquid-glass-dock")).not.toBeNull();
+      expect(
+        container.querySelector("#campus-liquid-glass-dock animate")
+      ).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

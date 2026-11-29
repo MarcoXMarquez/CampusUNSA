@@ -1,5 +1,6 @@
 """Campus catalog and moderated ownership handoff."""
 
+import asyncio
 from typing import Annotated
 from uuid import UUID, uuid5
 
@@ -11,6 +12,7 @@ from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
 from app.api.dependencies import get_current_user, has_role
+from app.core.config import settings
 from app.core.database import get_db
 from app.core.security import validate_institutional_email
 from app.models.lost_found import LostClaim, LostItem
@@ -67,10 +69,14 @@ async def report_item(request: Request, db: Database, student: Student) -> LostI
     if request.headers.get("content-type", "").split(";", 1)[0].strip().lower() != "application/json":
         raise HTTPException(415, detail="Expected application/json")
     body = bytearray()
-    async for chunk in request.stream():
-        if len(body) + len(chunk) > MAX_REPORT_BODY_BYTES:
-            raise HTTPException(413, detail="The report exceeds the upload limit")
-        body.extend(chunk)
+    try:
+        async with asyncio.timeout(settings.BODY_READ_TIMEOUT_SECONDS):
+            async for chunk in request.stream():
+                if len(body) + len(chunk) > MAX_REPORT_BODY_BYTES:
+                    raise HTTPException(413, detail="The report exceeds the upload limit")
+                body.extend(chunk)
+    except TimeoutError as exc:
+        raise HTTPException(408, detail="Request body read timed out") from exc
     try:
         report = LostReportCreate.model_validate_json(body)
     except ValidationError as exc:

@@ -1,6 +1,6 @@
-from typing import List, Literal
+from typing import Any, List, Literal, Union
 from urllib.parse import urlparse
-from pydantic import ConfigDict, Field, SecretStr, model_validator
+from pydantic import ConfigDict, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings
 
 
@@ -24,7 +24,7 @@ _INSECURE_ENCRYPTION_KEYS = frozenset(
 class Settings(BaseSettings):
     PROJECT_NAME: str = "CampusUNSA Core API"
     ENVIRONMENT: str = "development"
-    DEBUG: bool = True
+    DEBUG: bool = False
     API_V1_STR: str = "/api/v1"
 
     # Security
@@ -33,6 +33,18 @@ class Settings(BaseSettings):
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
     INSTITUTIONAL_DOMAIN: str = "unsa.edu.pe"
+    ALLOW_UNVERIFIED_PASSWORD_SIGNUP: bool = False
+
+    # Request admission & I/O timeouts
+    MAX_INFLIGHT_REQUESTS: int = 16
+    CAPACITY_ACQUIRE_TIMEOUT_SECONDS: float = 10.0
+    BODY_READ_TIMEOUT_SECONDS: float = 15.0
+    REDIS_SOCKET_TIMEOUT_SECONDS: float = 5.0
+    WEBHOOK_QUEUE_TIMEOUT_SECONDS: float = 2.0
+
+    # Academic term & Moodle DUTIC base URL
+    DUTIC_BASE_URL: str = "https://aulavirtual.unsa.edu.pe/2026B"
+    ACADEMIC_TERM: str = "2026B"
 
     # Google OAuth & Classroom Integration
     GOOGLE_CLIENT_ID: str = ""
@@ -72,10 +84,23 @@ class Settings(BaseSettings):
     LOST_FOUND_MEDIA_DIR: str = ""
 
     # CORS
-    BACKEND_CORS_ORIGINS: List[str] = [
+    BACKEND_CORS_ORIGINS: Union[List[str], str] = [
         "http://localhost:3000",
         "http://127.0.0.1:3000",
     ]
+
+    @field_validator("BACKEND_CORS_ORIGINS", mode="after")
+    @classmethod
+    def parse_cors_origins(cls, value: Any) -> List[str]:
+        if isinstance(value, str):
+            stripped = value.strip()
+            if not stripped:
+                return []
+            if stripped.startswith("["):
+                import json
+                return [str(item) for item in json.loads(stripped)]
+            return [item.strip() for item in stripped.split(",") if item.strip()]
+        return list(value)
 
     # Database
     POSTGRES_SERVER: str = "postgres"
@@ -110,10 +135,12 @@ class Settings(BaseSettings):
             self.REDIS_URL = f"redis://{self.REDIS_HOST}:{self.REDIS_PORT}/0"
 
         env = self.ENVIRONMENT.strip().lower()
-        if env in {"production", "staging"}:
+        if env not in {"development", "testing", "performance"}:
             secret = self.SECRET_KEY.strip()
             encryption = self.ENCRYPTION_KEY.strip()
-            if secret in _INSECURE_SECRET_KEYS:
+            if self.DEBUG:
+                raise ValueError("DEBUG must be False in non-development environments")
+            if len(secret) < 32 or secret in _INSECURE_SECRET_KEYS:
                 raise ValueError("SECRET_KEY must be set to a strong non-default value in non-development environments")
             if encryption in _INSECURE_ENCRYPTION_KEYS:
                 raise ValueError("ENCRYPTION_KEY must be set to a strong non-default value in non-development environments")

@@ -1,5 +1,6 @@
 """Institutional queries and protected publication of official PDFs."""
 
+import asyncio
 from contextlib import contextmanager
 from collections.abc import Iterator
 from hashlib import sha256
@@ -149,10 +150,14 @@ async def publish_regulation(
     if not models.embedding_model:
         raise HTTPException(503, detail="The embedding model is unavailable")
     body = bytearray()
-    async for chunk in request.stream():
-        if len(body) + len(chunk) > MAX_PDF_BYTES:
-            raise HTTPException(413, detail="The PDF exceeds the upload limit")
-        body.extend(chunk)
+    try:
+        async with asyncio.timeout(settings.BODY_READ_TIMEOUT_SECONDS):
+            async for chunk in request.stream():
+                if len(body) + len(chunk) > MAX_PDF_BYTES:
+                    raise HTTPException(413, detail="The PDF exceeds the upload limit")
+                body.extend(chunk)
+    except TimeoutError as exc:
+        raise HTTPException(408, detail="Request body read timed out") from exc
     return await run_in_threadpool(index_regulation, db, user.id, metadata, bytes(body), models)
 
 

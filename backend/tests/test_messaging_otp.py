@@ -231,13 +231,65 @@ def test_generate_otp_invalidates_previous_code_and_enforces_generation_rate_lim
     assert blocked.json()["detail"]["code"] == "OTP_GENERATION_RATE_LIMITED"
 
 
+def _generate_outbound_otp(
+    test_client: TestClient,
+    *,
+    channel: str,
+    identifier: str,
+) -> str:
+    import re
+    from app.core.config import settings
+
+    sent_messages: list[str] = []
+
+    async def fake_send_text(self: Any, recipient: str, message_text: str) -> bool:
+        sent_messages.append(message_text)
+        return True
+
+    with patch.object(settings, "EVOLUTION_API_KEY", MagicMock(get_secret_value=lambda: "test-evo-key")), \
+         patch.object(settings, "TELEGRAM_BOT_TOKEN", MagicMock(get_secret_value=lambda: "12345:test-tg")), \
+         patch("app.services.messaging.gateway.EvolutionWhatsAppGateway.send_text", new=fake_send_text), \
+         patch("app.services.messaging.gateway.TelegramBotGateway.send_text", new=fake_send_text):
+        resp = test_client.post(
+            "/api/v1/auth/otp/generate",
+            json={"channel": channel, "identifier": identifier},
+        )
+    assert resp.status_code == 200
+    payload = resp.json()
+    assert payload["otp_code"] is None
+    assert payload["delivery_mode"] == "outbound"
+    assert len(sent_messages) == 1
+    match = re.search(r"\b(\d{6})\b", sent_messages[0])
+    assert match is not None
+    return match.group(1)
+
+
+def test_web_verify_rejects_inbound_only_otp(
+    otp_env: tuple[TestClient, InMemoryTTLRedis, MagicMock, MagicMock, MagicMock],
+) -> None:
+    test_client, _, _, student, _ = otp_env
+    gen_resp = test_client.post("/api/v1/auth/otp/generate", json={"channel": "whatsapp"})
+    assert gen_resp.status_code == 200
+    inbound_code = gen_resp.json()["otp_code"]
+    assert gen_resp.json()["delivery_mode"] == "inbound"
+
+    verify_resp = test_client.post(
+        "/api/v1/auth/otp/verify",
+        json={"channel": "whatsapp", "code": inbound_code, "identifier": "+51951222333"},
+    )
+    assert verify_resp.status_code == 400
+    assert verify_resp.json()["detail"]["code"] == "OTP_INBOUND_ONLY"
+    assert student.phone_number is None
+
+
 def test_verify_whatsapp_otp_normalizes_phone_binds_user_and_prevents_reuse(
     otp_env: tuple[TestClient, InMemoryTTLRedis, MagicMock, MagicMock, MagicMock],
 ) -> None:
     test_client, redis_double, db_double, student, _ = otp_env
 
-    gen_resp = test_client.post("/api/v1/auth/otp/generate", json={"channel": "whatsapp"})
-    otp_code = gen_resp.json()["otp_code"]
+    otp_code = _generate_outbound_otp(
+        test_client, channel="whatsapp", identifier="+51951222333"
+    )
 
     redis_double.advance(299)
     verify_resp = test_client.post(
@@ -265,8 +317,9 @@ def test_verify_telegram_otp_binds_chat_id_and_consumes_token(
 ) -> None:
     test_client, redis_double, db_double, student, _ = otp_env
 
-    gen_resp = test_client.post("/api/v1/auth/otp/generate", json={"channel": "telegram"})
-    otp_code = gen_resp.json()["otp_code"]
+    otp_code = _generate_outbound_otp(
+        test_client, channel="telegram", identifier="556677889"
+    )
 
     verify_resp = test_client.post(
         "/api/v1/auth/otp/verify",
@@ -284,8 +337,9 @@ def test_verify_otp_rejects_expired_code_at_301_seconds(
 ) -> None:
     test_client, redis_double, _, student, _ = otp_env
 
-    gen_resp = test_client.post("/api/v1/auth/otp/generate", json={"channel": "whatsapp"})
-    otp_code = gen_resp.json()["otp_code"]
+    otp_code = _generate_outbound_otp(
+        test_client, channel="whatsapp", identifier="+51951222333"
+    )
 
     redis_double.advance(301)
     expired_resp = test_client.post(
@@ -304,8 +358,9 @@ def test_verify_otp_enforces_max_three_failed_attempts(
 ) -> None:
     test_client, redis_double, _, student, _ = otp_env
 
-    gen_resp = test_client.post("/api/v1/auth/otp/generate", json={"channel": "whatsapp"})
-    real_code = gen_resp.json()["otp_code"]
+    real_code = _generate_outbound_otp(
+        test_client, channel="whatsapp", identifier="+51951222333"
+    )
     wrong_code = "000000" if real_code != "000000" else "999999"
 
     for attempt in (1, 2):
@@ -340,13 +395,12 @@ def test_verify_otp_rejects_identifier_owned_by_another_student(
 ) -> None:
     test_client, _, _, student, other_student = otp_env
 
-    gen_resp = test_client.post("/api/v1/auth/otp/generate", json={"channel": "whatsapp"})
-    otp_code = gen_resp.json()["otp_code"]
-
-    conflict_resp = test_client.post(
-        "/api/v1/auth/otp/verify",
-        json={"channel": "whatsapp", "code": otp_code, "identifier": other_student.phone_number},
-    )
+    from app.core.config import settings
+    with patch.object(settings, "EVOLUTION_API_KEY", MagicMock(get_secret_value=lambda: "test-evo-key")):
+        conflict_resp = test_client.post(
+            "/api/v1/auth/otp/generate",
+            json={"channel": "whatsapp", "identifier": other_student.phone_number},
+        )
     assert conflict_resp.status_code == 409
     assert conflict_resp.json()["detail"]["code"] == "CHANNEL_IDENTIFIER_ALREADY_LINKED"
     assert student.phone_number is None
@@ -403,8 +457,9 @@ def test_status_and_unlink_endpoints(
     assert initial.json()["whatsapp_connected"] is False
     assert initial.json()["telegram_connected"] is False
 
-    gen_resp = test_client.post("/api/v1/auth/otp/generate", json={"channel": "telegram"})
-    otp_code = gen_resp.json()["otp_code"]
+    otp_code = _generate_outbound_otp(
+        test_client, channel="telegram", identifier="12345678"
+    )
 
     pending = test_client.get("/api/v1/auth/otp/status")
     assert pending.json()["pending_telegram_ttl"] > 0
@@ -455,3 +510,23 @@ async def test_messaging_gateways_send_text_via_evolution_and_telegram() -> None
             "chat_id": "556677889",
             "text": "Telegram linked successfully.",
         }
+
+
+@pytest.mark.asyncio
+async def test_telegram_gateway_redacts_bot_token_in_error_logs(caplog: pytest.LogCaptureFixture) -> None:
+    import httpx
+    from app.services.messaging.gateway import TelegramBotGateway
+
+    secret_token = "99999:SUPER_SECRET_BOT_TOKEN"
+    tg = TelegramBotGateway(bot_token=secret_token)
+    with patch("app.services.messaging.gateway.httpx.AsyncClient") as client_cls:
+        async_client = MagicMock()
+        async_client.post = AsyncMock(
+            side_effect=httpx.ConnectError(f"failed connecting to https://api.telegram.org/bot{secret_token}/sendMessage")
+        )
+        client_cls.return_value.__aenter__ = AsyncMock(return_value=async_client)
+        client_cls.return_value.__aexit__ = AsyncMock(return_value=False)
+        with caplog.at_level("WARNING"):
+            ok = await tg.send_text("556677889", "hello")
+    assert ok is False
+    assert secret_token not in caplog.text

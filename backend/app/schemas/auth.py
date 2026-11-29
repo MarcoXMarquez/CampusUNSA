@@ -1,22 +1,22 @@
 import uuid
 from typing import Optional
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class GoogleAuthRequest(BaseModel):
     """
     Payload sent from client containing the Google OAuth ID token.
     """
-    token: str
+    token: str = Field(..., min_length=1, max_length=4096)
 
 
 class EmailLoginRequest(BaseModel):
     """
     Payload sent from client for institutional email and password sign-in or sign-up.
     """
-    email: str
-    password: str
-    full_name: Optional[str] = None
+    email: str = Field(..., max_length=254)
+    password: str = Field(..., max_length=128)
+    full_name: Optional[str] = Field(default=None, max_length=255)
 
 
 class UserResponse(BaseModel):
@@ -27,6 +27,7 @@ class UserResponse(BaseModel):
     email: str
     role: str
     full_name: Optional[str] = None
+    avatar_url: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True)
 

@@ -1,7 +1,7 @@
 # Optional local inference. Core verification never needs a model download.
 services:
   ollama:
-    image: ollama/ollama:latest
+    image: ollama/ollama:0.6.2
     profiles: ["llm"]
     restart: unless-stopped
     ports:
