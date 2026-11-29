@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 import logging
+import re
 from typing import Any, Dict, Optional
 import uuid
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -19,7 +20,13 @@ from app.core.security import (
     verify_password,
 )
 from app.models.user import User, UserProfile
-from app.schemas.auth import EmailLoginRequest, GoogleAuthRequest, TokenResponse, UserResponse
+from app.schemas.auth import (
+    EmailLoginRequest,
+    GoogleAuthRequest,
+    SetCredentialsRequest,
+    TokenResponse,
+    UserResponse,
+)
 from app.schemas.classroom import (
     ClassroomConsentRequest,
     ClassroomConsentResponse,
@@ -48,6 +55,27 @@ LOGIN_FAIL_MAX_ATTEMPTS = 5
 LOGIN_FAIL_WINDOW_SECONDS = 300
 GOOGLE_AUTH_IP_LIMIT = 30
 GOOGLE_AUTH_IP_WINDOW_SECONDS = 60
+USERNAME_PATTERN = re.compile(r"^[a-z0-9][a-z0-9._-]{2,31}$")
+
+
+def _serialize_user(user: User) -> UserResponse:
+    raw_username = getattr(user, "username", None)
+    username = raw_username if isinstance(raw_username, str) else None
+    raw_password_hash = getattr(user, "password_hash", None)
+    has_password = isinstance(raw_password_hash, str) and bool(raw_password_hash)
+    raw_full_name = getattr(user, "full_name", None)
+    full_name = raw_full_name if isinstance(raw_full_name, str) else None
+    raw_avatar_url = getattr(user, "avatar_url", None)
+    avatar_url = raw_avatar_url if isinstance(raw_avatar_url, str) else None
+    return UserResponse(
+        id=getattr(user, "id", None),
+        email=user.email,
+        role=user.role,
+        username=username,
+        has_password=has_password,
+        full_name=full_name,
+        avatar_url=avatar_url,
+    )
 
 
 def _client_ip(request: Optional[Request]) -> str:
@@ -197,22 +225,28 @@ def authenticate_or_register_email_user(
     redis_client: Any = None,
 ) -> User:
     """
-    Authenticates an existing institutional user via stored PBKDF2 password hash.
+    Authenticates an existing institutional user by @unsa.edu.pe email or bound username
+    via stored PBKDF2 password hash.
     Unverified self-registration via /auth/login is disabled by default to prevent
     pre-account takeover of institutional emails.
     """
-    normalized_email = email.strip().lower()
-    _check_login_rate_limit(redis_client, normalized_email)
+    normalized_identifier = email.strip().lower()
+    is_email_lookup = "@" in normalized_identifier
+    _check_login_rate_limit(redis_client, normalized_identifier)
 
-    user = db.query(User).filter(func.lower(User.email) == normalized_email).first()
+    if is_email_lookup:
+        user = db.query(User).filter(func.lower(User.email) == normalized_identifier).first()
+    else:
+        user = db.query(User).filter(func.lower(User.username) == normalized_identifier).first()
+
     if not user:
-        if not settings.ALLOW_UNVERIFIED_PASSWORD_SIGNUP:
-            _record_login_failure(redis_client, normalized_email)
+        if not is_email_lookup or not settings.ALLOW_UNVERIFIED_PASSWORD_SIGNUP:
+            _record_login_failure(redis_client, normalized_identifier)
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail={
                     "code": "INVALID_CREDENTIALS",
-                    "message": "Invalid institutional email or password",
+                    "message": "Invalid username, institutional email, or password",
                 },
             )
         if len(password) < 8:
@@ -225,11 +259,11 @@ def authenticate_or_register_email_user(
             )
         user_id = uuid.uuid4()
         resolved_name = (
-            full_name.strip() if full_name and full_name.strip() else normalized_email.split("@")[0]
+            full_name.strip() if full_name and full_name.strip() else normalized_identifier.split("@")[0]
         )
         user = User(
             id=user_id,
-            email=normalized_email,
+            email=normalized_identifier,
             role="student",
             is_active=True,
             email_verified=False,
@@ -247,6 +281,9 @@ def authenticate_or_register_email_user(
         db.refresh(user)
         return user
 
+    if not is_email_lookup:
+        validate_institutional_email(user.email)
+
     if user.is_active is False:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -261,16 +298,16 @@ def authenticate_or_register_email_user(
         or not isinstance(user.password_hash, str)
         or not verify_password(password, user.password_hash)
     ):
-        _record_login_failure(redis_client, normalized_email)
+        _record_login_failure(redis_client, normalized_identifier)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail={
                 "code": "INVALID_CREDENTIALS",
-                "message": "Invalid institutional email or password",
+                "message": "Invalid username, institutional email, or password",
             },
         )
 
-    _clear_login_failures(redis_client, normalized_email)
+    _clear_login_failures(redis_client, normalized_identifier)
     return user
 
 
@@ -314,7 +351,7 @@ def login_with_google(
     return TokenResponse(
         access_token=access_token,
         token_type="bearer",
-        user=UserResponse.model_validate(user),
+        user=_serialize_user(user),
     )
 
 
@@ -325,8 +362,8 @@ def login_with_email_password(
     redis_client: Any = Depends(get_redis),
 ) -> TokenResponse:
     """
-    Authenticates a provisioned institutional user via @unsa.edu.pe email and password.
-    Enforces institutional domain restrictions and PBKDF2 password verification.
+    Authenticates a provisioned institutional user via @unsa.edu.pe email or bound username
+    and password. Enforces institutional domain restrictions and PBKDF2 password verification.
     """
     cleaned_password = payload.password.strip()
     if not cleaned_password:
@@ -338,12 +375,23 @@ def login_with_email_password(
             },
         )
 
-    cleaned_email = payload.email.strip().lower()
-    validate_institutional_email(cleaned_email)
+    raw_identifier = payload.identifier if payload.identifier is not None else (payload.email or "")
+    cleaned_identifier = raw_identifier.strip().lower()
+    if not cleaned_identifier:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={
+                "code": "INVALID_CREDENTIALS",
+                "message": "Username or institutional email must not be empty",
+            },
+        )
+
+    if "@" in cleaned_identifier:
+        validate_institutional_email(cleaned_identifier)
 
     user = authenticate_or_register_email_user(
         db=db,
-        email=cleaned_email,
+        email=cleaned_identifier,
         password=cleaned_password,
         full_name=payload.full_name,
         redis_client=redis_client,
@@ -360,8 +408,68 @@ def login_with_email_password(
     return TokenResponse(
         access_token=access_token,
         token_type="bearer",
-        user=UserResponse.model_validate(user),
+        user=_serialize_user(user),
     )
+
+
+@router.post("/credentials", response_model=UserResponse)
+def set_account_credentials(
+    payload: SetCredentialsRequest,
+    current_user: User = Depends(_resolve_authenticated_user),
+    db: Session = Depends(get_db),
+) -> UserResponse:
+    """
+    Binds a unique local username and PBKDF2 password to a Google-verified institutional account
+    so the owner can subsequently sign in with username/email + password without Google.
+    """
+    if not getattr(current_user, "email_verified", False):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "code": "EMAIL_NOT_VERIFIED",
+                "message": "Verify ownership with Google Workspace before setting local credentials.",
+            },
+        )
+
+    normalized_username = payload.username.strip().lower()
+    if not USERNAME_PATTERN.match(normalized_username):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={
+                "code": "INVALID_USERNAME",
+                "message": "Username must be 3-32 characters using letters, numbers, dots, hyphens, or underscores.",
+            },
+        )
+
+    cleaned_password = payload.password.strip()
+    if len(cleaned_password) < 8:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={
+                "code": "WEAK_PASSWORD",
+                "message": "Password must be at least 8 characters long",
+            },
+        )
+
+    existing_owner = (
+        db.query(User)
+        .filter(func.lower(User.username) == normalized_username, User.id != current_user.id)
+        .first()
+    )
+    if existing_owner is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "USERNAME_TAKEN",
+                "message": "That username is already assigned to another account.",
+            },
+        )
+
+    current_user.username = normalized_username
+    current_user.password_hash = hash_password(cleaned_password)
+    db.commit()
+    db.refresh(current_user)
+    return _serialize_user(current_user)
 
 
 @router.get("/me", response_model=UserResponse)
@@ -371,7 +479,7 @@ def get_my_profile(
     """
     Returns the profile and authentication claims of the currently logged-in user.
     """
-    return UserResponse.model_validate(current_user)
+    return _serialize_user(current_user)
 
 
 @router.get("/google/classroom/status", response_model=ClassroomStatusResponse)

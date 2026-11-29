@@ -38,6 +38,13 @@ class User(Base):
         index=True,
         nullable=False,
     )
+    username: Mapped[Optional[str]] = mapped_column(
+        String(64),
+        unique=True,
+        index=True,
+        nullable=True,
+        default=None,
+    )
     cui: Mapped[Optional[str]] = mapped_column(
         String(20),
         unique=True,
@@ -166,6 +173,10 @@ class User(Base):
     @property
     def avatar_url(self) -> Optional[str]:
         return self.profile.avatar_url if self.profile else None
+
+    @property
+    def has_password(self) -> bool:
+        return bool(self.password_hash)
 
     def __repr__(self) -> str:
         return f"<User(id={self.id}, email='{self.email}', role='{self.role}')>"

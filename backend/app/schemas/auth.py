@@ -12,11 +12,21 @@ class GoogleAuthRequest(BaseModel):
 
 class EmailLoginRequest(BaseModel):
     """
-    Payload sent from client for institutional email and password sign-in or sign-up.
+    Payload sent from client for institutional email or username and password sign-in.
     """
-    email: str = Field(..., max_length=254)
+    email: Optional[str] = Field(default=None, max_length=254)
+    identifier: Optional[str] = Field(default=None, max_length=254)
     password: str = Field(..., max_length=128)
     full_name: Optional[str] = Field(default=None, max_length=255)
+
+
+class SetCredentialsRequest(BaseModel):
+    """
+    Payload sent by a Google-verified user to bind a unique username and password
+    for direct credential sign-in.
+    """
+    username: str = Field(..., min_length=3, max_length=32)
+    password: str = Field(..., min_length=8, max_length=128)
 
 
 class UserResponse(BaseModel):
@@ -26,6 +36,8 @@ class UserResponse(BaseModel):
     id: Optional[uuid.UUID] = None
     email: str
     role: str
+    username: Optional[str] = None
+    has_password: bool = False
     full_name: Optional[str] = None
     avatar_url: Optional[str] = None
 
