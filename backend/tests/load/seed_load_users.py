@@ -89,6 +89,7 @@ def seed() -> None:
                 email=f"{name}@unsa.edu.pe",
                 role="student",
                 is_active=True,
+                email_verified=True,
                 password_hash=perf_password_hash,
             )
             db.add(user)
