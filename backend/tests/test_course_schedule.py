@@ -357,3 +357,65 @@ def test_schedule_validation_errors_and_not_enrolled_course(
             assert not_enrolled_res.json()["detail"]["code"] == "ENROLLMENT_NOT_FOUND"
     finally:
         app.dependency_overrides.clear()
+
+
+def test_student_cannot_overwrite_other_groups_or_submit_overlapping_blocks(
+    schedule_db_session: Session,
+) -> None:
+    """Rejects blocks outside the caller's enrolled group and overlapping intervals."""
+    _, headers = _create_student_and_enroll(
+        schedule_db_session,
+        email="group.isolation@unsa.edu.pe",
+        cui="20203099",
+        theory_group="A",
+        lab_group="B",
+    )
+
+    app.dependency_overrides[get_db] = lambda: schedule_db_session
+    try:
+        with TestClient(app) as client:
+            cross_group = client.put(
+                "/api/v1/courses/enrolled/1705275/schedule",
+                headers=headers,
+                json={
+                    "theory_group": "A",
+                    "blocks": [
+                        {
+                            "component_type": "TEORIA",
+                            "group_code": "C",
+                            "day_of_week": 1,
+                            "start_time": "08:00",
+                            "end_time": "09:40",
+                        }
+                    ],
+                },
+            )
+            assert cross_group.status_code == 422
+            assert cross_group.json()["detail"]["code"] == "SCHEDULE_GROUP_MISMATCH"
+
+            overlap = client.put(
+                "/api/v1/courses/enrolled/1705275/schedule",
+                headers=headers,
+                json={
+                    "theory_group": "A",
+                    "blocks": [
+                        {
+                            "component_type": "TEORIA",
+                            "group_code": "A",
+                            "day_of_week": 1,
+                            "start_time": "08:00",
+                            "end_time": "10:00",
+                        },
+                        {
+                            "component_type": "TEORIA",
+                            "group_code": "A",
+                            "day_of_week": 1,
+                            "start_time": "09:30",
+                            "end_time": "11:00",
+                        },
+                    ],
+                },
+            )
+            assert overlap.status_code == 422
+    finally:
+        app.dependency_overrides.clear()

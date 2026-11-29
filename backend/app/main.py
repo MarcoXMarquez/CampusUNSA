@@ -67,6 +67,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     )
     app.state.webhook_redis = client
     try:
+        # Preserve router startup/shutdown hooks for existing integrations and tests.
+        await app.router.startup()
         stopping = asyncio.Event()
         workers: list[asyncio.Task[None]] = []
         try:
@@ -88,10 +90,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             yield
         finally:
             stopping.set()
-            if workers:
-                await asyncio.wait(workers)
-                for worker in workers:
-                    worker.result()
+            try:
+                if workers:
+                    await asyncio.wait(workers)
+                    for worker in workers:
+                        worker.result()
+            finally:
+                await app.router.shutdown()
     finally:
         await client.aclose()
 

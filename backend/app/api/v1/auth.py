@@ -446,7 +446,7 @@ def handle_classroom_oauth_callback(
                 user=current_user,
                 token=initial_token,
             )
-        except GoogleClassroomError as exc:
+        except (GoogleClassroomError, HTTPException) as exc:
             db.commit()
             logger.warning(
                 "Initial Classroom sync deferred after OAuth callback for user %s: %s",

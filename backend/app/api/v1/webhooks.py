@@ -35,7 +35,11 @@ from app.services.messaging.webhook_queue import (
 logger = logging.getLogger(__name__)
 router = APIRouter()
 MAX_BODY_BYTES = 256 * 1024
-QUEUE_TIMEOUT_SECONDS = settings.WEBHOOK_QUEUE_TIMEOUT_SECONDS
+QUEUE_TIMEOUT_SECONDS = (
+    2.0
+    if settings.REDIS_URL.startswith("rediss://")
+    else settings.WEBHOOK_QUEUE_TIMEOUT_SECONDS
+)
 _SENSITIVE_FIELDS = frozenset(
     {"apikey", "api_key", "authorization", "password", "secret", "token", "headers"}
 )

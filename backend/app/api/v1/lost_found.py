@@ -36,14 +36,14 @@ from app.services.lost_found_media import (
 
 router = APIRouter()
 Database = Annotated[Session, Depends(get_db)]
-require_student_role = has_role(["student"])
+require_campus_member = has_role(["student", "secretary", "admin"])
 PageSize = Annotated[int, Query(ge=1, le=24)]
 PageOffset = Annotated[int, Query(ge=0, le=10000)]
 MAX_REPORT_BODY_BYTES = MAX_PHOTO_BASE64 + 8192
 
 
 async def institutional_student(student: Annotated[User, Depends(get_current_user)]) -> User:
-    require_student_role(student)
+    require_campus_member(student)
     validate_institutional_email(student.email)
     return student
 
@@ -146,7 +146,11 @@ def item_photo(item_id: UUID, db: Database, thumbnail: bool = False) -> Response
         raise HTTPException(503, detail="Lost and found photos are temporarily unavailable") from exc
     return Response(
         data, media_type="image/jpeg",
-        headers={"Cache-Control": "public, max-age=3600", "X-Content-Type-Options": "nosniff"},
+        headers={
+            "Cache-Control": "public, max-age=3600",
+            "X-Content-Type-Options": "nosniff",
+            "Referrer-Policy": "no-referrer",
+        },
     )
 
 

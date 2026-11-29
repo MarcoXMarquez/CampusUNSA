@@ -16,6 +16,26 @@ from tests.load.seed_load_users import identity, require_isolation
 
 require_isolation()
 OriginalClient = httpx.Client
+_original_getaddrinfo = socket.getaddrinfo
+
+
+def _perf_getaddrinfo(
+    host: object, port: object, *args: object, **kwargs: object
+) -> list[tuple[object, ...]]:
+    if host == "aulavirtual.unsa.edu.pe":
+        return [
+            (
+                socket.AF_INET,
+                socket.SOCK_STREAM,
+                socket.IPPROTO_TCP,
+                "",
+                ("200.37.120.10", int(port) if isinstance(port, (int, str)) else 443),
+            )
+        ]
+    return _original_getaddrinfo(host, port, *args, **kwargs)  # type: ignore[arg-type]
+
+
+socket.getaddrinfo = _perf_getaddrinfo  # type: ignore[assignment]
 
 
 def upstream(request: httpx.Request) -> httpx.Response:

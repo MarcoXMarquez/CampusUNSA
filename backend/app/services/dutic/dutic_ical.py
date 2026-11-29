@@ -11,20 +11,23 @@ Handles:
 from datetime import datetime, timezone
 import hashlib
 import ipaddress
-import os
 import posixpath
 import socket
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import parse_qs, urlparse
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import httpx
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.models.classroom import CourseExternalSource, UserCourseEnrollment
 from app.models.user import User
 from app.repositories.academic_repo import AcademicSyncRepository
 from app.schemas.dutic import SyncDuticResponse
 from app.core.token_encryption import decrypt_token
+
+LIMA_TZ = ZoneInfo("America/Lima")
 
 
 class DuticIcalService:
@@ -39,8 +42,6 @@ class DuticIcalService:
         Resolves hostname and verifies that target IPs do not point to loopback,
         private (RFC 1918), link-local, or cloud metadata addresses.
         """
-        if hostname == DuticIcalService.ALLOWED_HOST and os.environ.get("PERF_ISOLATED") == "1":
-            return
         try:
             addr_info = socket.getaddrinfo(hostname, 443, proto=socket.IPPROTO_TCP)
             for item in addr_info:
@@ -60,9 +61,17 @@ class DuticIcalService:
                             "message": "Resolved host IP address is non-public or prohibited",
                         },
                     )
-        except socket.gaierror:
-            # Tolerates environments where external DNS lookup is unavailable (e.g., isolated testing)
-            pass
+        except socket.gaierror as exc:
+            # Allow offline unit tests that mock httpx directly without DNS, fail closed otherwise.
+            if settings.ENVIRONMENT.strip().lower() == "testing":
+                return
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail={
+                    "code": "ICAL_DNS_ERROR",
+                    "message": "Could not resolve calendar host.",
+                },
+            ) from exc
 
     @classmethod
     def validate_calendar_url(cls, url: str) -> str:
@@ -180,9 +189,10 @@ class DuticIcalService:
             ) from exc
 
     @staticmethod
-    def _parse_ics_datetime(raw_val: str) -> Optional[datetime]:
+    def _parse_ics_datetime(raw_val: str, tzid: Optional[str] = None) -> Optional[datetime]:
         """
-        Parses RFC 5545 date-time format (e.g., '20261028T050000Z' or '20261028') to UTC datetime.
+        Parses RFC 5545 date-time format (e.g., '20261028T050000Z', 'TZID=America/Lima:...', or '20261028')
+        to a UTC-aware datetime, defaulting floating/date-only values to America/Lima.
         """
         if not raw_val:
             return None
@@ -190,9 +200,23 @@ class DuticIcalService:
         try:
             if val.endswith("Z"):
                 return datetime.strptime(val, "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc)
+            target_tz = LIMA_TZ
+            if tzid:
+                try:
+                    target_tz = ZoneInfo(tzid)
+                except ZoneInfoNotFoundError:
+                    target_tz = LIMA_TZ
             if "T" in val:
-                return datetime.strptime(val, "%Y%m%dT%H%M%S").replace(tzinfo=timezone.utc)
-            return datetime.strptime(val, "%Y%m%d").replace(hour=23, minute=59, tzinfo=timezone.utc)
+                return (
+                    datetime.strptime(val, "%Y%m%dT%H%M%S")
+                    .replace(tzinfo=target_tz)
+                    .astimezone(timezone.utc)
+                )
+            return (
+                datetime.strptime(val, "%Y%m%d")
+                .replace(hour=23, minute=59, tzinfo=target_tz)
+                .astimezone(timezone.utc)
+            )
         except (ValueError, TypeError):
             return None
 
@@ -227,9 +251,15 @@ class DuticIcalService:
                 description = current_event.get("DESCRIPTION", "").replace("\\n", "\n").replace("\\,", ",").strip()
                 category = current_event.get("CATEGORIES", "").strip()
                 raw_due = current_event.get("DTEND") or current_event.get("DTSTART") or ""
+                due_tzid = (
+                    current_event.get("DTEND__TZID")
+                    if current_event.get("DTEND")
+                    else current_event.get("DTSTART__TZID")
+                )
                 url = current_event.get("URL", "").strip()
 
-                due_dt = cls._parse_ics_datetime(raw_due)
+                due_dt = cls._parse_ics_datetime(raw_due, tzid=due_tzid)
+                has_explicit_category = bool(category)
                 resolved_category = category or "UNSA Moodle"
                 fallback_seed = f"{resolved_category}|{summary}|{raw_due}|{url}".encode("utf-8")
                 fallback_uid = f"moodle-ical-{hashlib.sha256(fallback_seed).hexdigest()[:24]}"
@@ -239,15 +269,20 @@ class DuticIcalService:
                     "title": summary,
                     "description": description or None,
                     "category": resolved_category,
+                    "has_explicit_category": has_explicit_category,
                     "due_date": due_dt,
                     "url": url or None,
                 })
                 current_event = None
             elif current_event is not None and ":" in line_str:
                 parts = line_str.split(":", 1)
-                prop_key = parts[0].split(";")[0].upper()
+                prop_tokens = parts[0].split(";")
+                prop_key = prop_tokens[0].upper()
                 prop_val = parts[1]
                 current_event[prop_key] = prop_val
+                for token in prop_tokens[1:]:
+                    if token.upper().startswith("TZID="):
+                        current_event[f"{prop_key}__TZID"] = token.split("=", 1)[1].strip()
 
         return events
 
@@ -360,7 +395,12 @@ class DuticIcalService:
 
         for item in events:
             category = item["category"]
-            course_code = f"moodle-{category}"
+            has_explicit_category = bool(item.get("has_explicit_category", category != "UNSA Moodle"))
+            course_code = (
+                f"moodle-{category}"
+                if has_explicit_category
+                else f"moodle-uncategorized-{user.id}"
+            )
 
             # Idempotently upsert shared external source + user link
             if category not in courses_by_category:

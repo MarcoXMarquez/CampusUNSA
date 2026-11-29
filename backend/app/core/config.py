@@ -40,7 +40,7 @@ class Settings(BaseSettings):
     CAPACITY_ACQUIRE_TIMEOUT_SECONDS: float = 10.0
     BODY_READ_TIMEOUT_SECONDS: float = 15.0
     REDIS_SOCKET_TIMEOUT_SECONDS: float = 5.0
-    WEBHOOK_QUEUE_TIMEOUT_SECONDS: float = 2.0
+    WEBHOOK_QUEUE_TIMEOUT_SECONDS: float = 0.35
 
     # Academic term & Moodle DUTIC base URL
     DUTIC_BASE_URL: str = "https://aulavirtual.unsa.edu.pe/2026B"
