@@ -155,7 +155,7 @@ export function SecretarialTickets({
     <section className="min-h-dvh w-full bg-canvas px-5 pb-dock-content pt-6 text-ink-primary">
       <div className="mx-auto w-full min-w-0 max-w-2xl space-y-4">
         <button type="button" className={secondaryButton} onClick={creating || selectedId ? back : onExit}>
-          {creating || selectedId ? messages.backToList : messages.backToHugo}
+          {creating || selectedId ? messages.backToList : messages.backToSettings}
         </button>
         <h1 className="text-ios-large-title font-extrabold tracking-tight">
           {staff ? messages.staffTitle : messages.studentTitle}

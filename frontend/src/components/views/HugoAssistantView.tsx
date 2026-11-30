@@ -1,144 +1,94 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
-import { BookOpen, CaretRight, Package, WhatsappLogo } from "@phosphor-icons/react";
+import { BookOpen, CaretRight, Package } from "@phosphor-icons/react";
+import { useEffect, useRef, useState } from "react";
+import { HugoChat } from "@/components/views/HugoChat";
 import { LostFoundView } from "@/components/views/LostFoundView";
-import { lostFoundMessages as lostFound } from "@/lib/messages/lost-found-messages";
-import { WhatsAppSheet } from "@/components/sheets/WhatsAppSheet";
 import { ProcedureGuide } from "@/components/views/ProcedureGuide";
+import { RegulationsView } from "@/components/views/RegulationsView";
+import { lostFoundMessages as lostFound } from "@/lib/messages/lost-found-messages";
+import { procedureGuideMessages as guide } from "@/lib/messages/procedure-guide-messages";
 import { regulationsMessages as regulations } from "@/lib/messages/regulations-messages";
-import { procedureGuideMessages as guideMessages } from "@/lib/messages/procedure-guide-messages";
-import { taskSyncMessages as syncMessages } from "@/lib/messages/task-board-messages";
+import { taskSyncMessages as sync } from "@/lib/messages/task-board-messages";
 
-export interface HugoAssistantViewProps {
+interface HugoAssistantViewProps {
   token: string | null;
   isOnline: boolean;
-  sheetOpened: boolean;
-  onOpenSheet: () => void;
-  onCloseSheet: () => void;
+  staff: boolean;
   onSignIn: () => void;
-  onOpenRegulations: () => void;
-  supportEntry?: React.ReactNode;
 }
 
-/**
- * Hugo omnichannel assistant hub tab with pairing status launcher.
- */
-export function HugoAssistantView({
-  token,
-  isOnline,
-  sheetOpened,
-  onOpenSheet,
-  onCloseSheet,
-  onOpenRegulations,
-  supportEntry,
-  onSignIn,
-}: HugoAssistantViewProps): React.JSX.Element {
-  const [guideOpen, setGuideOpen] = useState(false);
-  const [lostFoundOpen, setLostFoundOpen] = useState(false);
-  const lostFoundLauncher = useRef<HTMLButtonElement>(null);
-  const restoreLostFoundFocus = useRef(false);
-  const guideLauncher = useRef<HTMLButtonElement>(null);
-  const restoreLauncherFocus = useRef(false);
+type Subview = { kind: "guide"; procedureId?: string } | { kind: "lost-found" | "sources" };
+
+const row = "interactive-surface flex min-h-11 w-full items-center gap-3 px-4 py-3 text-left";
+
+export function HugoAssistantView({ token, isOnline, staff, onSignIn }: HugoAssistantViewProps) {
+  const [subview, setSubview] = useState<Subview | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const previousControl = useRef<HTMLElement | null>(null);
+  const restoreFocus = useRef(false);
+
+  function openSubview(next: Subview): void {
+    const previous = document.activeElement;
+    previousControl.current = previous instanceof HTMLElement && previous !== document.body ? previous : null;
+    setSubview(next);
+  }
+
+  function closeSubview(): void {
+    restoreFocus.current = true;
+    setSubview(null);
+  }
 
   useEffect(() => {
-    if (!guideOpen && restoreLauncherFocus.current) {
-      restoreLauncherFocus.current = false;
-      guideLauncher.current?.focus();
+    if (!subview && restoreFocus.current) {
+      restoreFocus.current = false;
+      (previousControl.current ?? heading.current)?.focus();
     }
-  }, [guideOpen]);
+  }, [subview]);
 
-  useEffect(() => {
-    if (!lostFoundOpen && restoreLostFoundFocus.current) {
-      restoreLostFoundFocus.current = false;
-      lostFoundLauncher.current?.focus();
-    }
-  }, [lostFoundOpen]);
-
-  if (lostFoundOpen) {
-    return <LostFoundView key={token || "guest"} token={token} isOnline={isOnline} onBack={() => setLostFoundOpen(false)} onSignIn={onSignIn} />;
-  }
-  if (guideOpen) {
-    return <ProcedureGuide isOnline={isOnline} onBack={() => setGuideOpen(false)} />;
-  }
   return (
-    <section className="w-full min-h-dvh bg-canvas text-ink-primary px-5 pt-6 pb-dock-content">
-      <div className="w-full max-w-md mx-auto space-y-5">
-        <header className="pt-1">
-          <h1 className="text-ios-large-title font-extrabold tracking-tight text-ink-primary">
-            {syncMessages.hugoTitle}
+    <>
+      <section hidden={Boolean(subview)} className="min-h-dvh w-full bg-canvas px-5 pt-6 pb-dock-content text-ink-primary">
+        <div className="mx-auto w-full max-w-md space-y-4">
+          <h1 ref={heading} tabIndex={-1} className="text-ios-large-title font-extrabold tracking-tight">
+            {sync.hugoTitle}
           </h1>
-        </header>
-        <button
-          ref={guideLauncher}
-          type="button"
-          aria-label={guideMessages.launcher}
-          onClick={() => {
-            restoreLauncherFocus.current = true;
-            setGuideOpen(true);
-          }}
-          className="interactive-surface flex min-h-[44px] w-full items-center gap-3 rounded-2xl border border-subtle bg-surface-card p-4 text-left"
-        >
-          <BookOpen aria-hidden="true" className="shrink-0 text-brand-action" size={22} />
-          <span className="min-w-0 flex-1">
-            <span className="block text-ios-subhead font-semibold text-ink-primary">{guideMessages.title}</span>
-            <span className="mt-0.5 block text-ios-footnote text-ink-secondary">{guideMessages.description}</span>
-          </span>
-          <CaretRight aria-hidden="true" className="shrink-0 text-ink-muted" size={16} />
-        </button>
-        <div className="rounded-2xl bg-surface-card border border-subtle p-5 space-y-4">
-          <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 rounded-xl bg-status-success/15 border border-status-success/25 flex items-center justify-center text-status-success shrink-0">
-              <WhatsappLogo size={22} weight="regular" aria-hidden="true" />
-            </div>
-            <p className="text-ios-footnote text-ink-secondary leading-relaxed">
-              {syncMessages.hugoDescription}
-            </p>
+          <HugoChat token={token} isOnline={isOnline} onSignIn={onSignIn}
+            onOpenGuide={(procedureId) => openSubview({ kind: "guide", procedureId })} />
+          <div className="divide-y divide-subtle overflow-hidden rounded-2xl border border-subtle bg-surface-card">
+            <button type="button" className={row} aria-label={guide.launcher}
+              onClick={() => openSubview({ kind: "guide" })}>
+              <BookOpen aria-hidden="true" className="shrink-0 text-brand-action" size={22} />
+              <span className="min-w-0 flex-1">
+                <span className="block text-ios-subhead font-semibold">{guide.title}</span>
+                <span className="line-clamp-2 text-ios-footnote text-ink-secondary">{guide.description}</span>
+              </span>
+              <CaretRight aria-hidden="true" className="shrink-0 text-ink-muted" size={16} />
+            </button>
+            <button type="button" className={row} onClick={() => openSubview({ kind: "lost-found" })}>
+              <Package aria-hidden="true" className="shrink-0 text-brand-action" size={22} />
+              <span className="min-w-0 flex-1">
+                <span className="block text-ios-subhead font-semibold">{lostFound.title}</span>
+                <span className="line-clamp-2 text-ios-footnote text-ink-secondary">{lostFound.launcherDescription}</span>
+              </span>
+              <CaretRight aria-hidden="true" className="shrink-0 text-ink-muted" size={16} />
+            </button>
+            {staff && token && (
+              <button type="button" className={row} onClick={() => openSubview({ kind: "sources" })}>
+                <BookOpen aria-hidden="true" className="shrink-0 text-brand-action" size={22} />
+                <span className="min-w-0 flex-1 text-ios-subhead font-semibold">{regulations.library}</span>
+                <CaretRight aria-hidden="true" className="shrink-0 text-ink-muted" size={16} />
+              </button>
+            )}
           </div>
-          <button
-            type="button"
-            onClick={onOpenSheet}
-            className="w-full min-h-[44px] py-2.5 px-3 rounded-xl bg-brand-cta interactive-cta active:scale-[0.98] transition flex items-center justify-center text-ios-caption-1 font-semibold text-white cursor-pointer"
-          >
-            {syncMessages.hugoActionButton}
-          </button>
         </div>
-        <button
-          ref={lostFoundLauncher}
-          type="button"
-          onClick={() => {
-            restoreLostFoundFocus.current = true;
-            setLostFoundOpen(true);
-          }}
-          className="interactive-surface flex min-h-[44px] w-full items-center gap-3 rounded-2xl border border-subtle bg-surface-card p-4 text-left"
-        >
-          <Package aria-hidden="true" className="shrink-0 text-brand-action" size={22} />
-          <span className="min-w-0 flex-1">
-            <span className="block text-ios-subhead font-semibold">{lostFound.title}</span>
-            <span className="mt-0.5 block text-ios-footnote text-ink-secondary">{lostFound.launcherDescription}</span>
-          </span>
-          <CaretRight aria-hidden="true" className="shrink-0 text-ink-muted" size={16} />
-        </button>
-        <button
-          type="button"
-          onClick={onOpenRegulations}
-          className="interactive-surface flex min-h-[44px] w-full items-center gap-3 rounded-2xl border border-subtle bg-surface-card p-4 text-left"
-        >
-          <BookOpen aria-hidden="true" className="shrink-0 text-brand-action" size={22} />
-          <span className="min-w-0 flex-1">
-            <span className="block text-ios-subhead font-semibold">{regulations.title}</span>
-            <span className="mt-0.5 block text-ios-footnote text-ink-secondary">{regulations.launcher}</span>
-          </span>
-          <CaretRight aria-hidden="true" className="shrink-0 text-ink-muted" size={16} />
-        </button>
-        {supportEntry}
-      </div>
-      <WhatsAppSheet
-        opened={sheetOpened}
-        onClose={onCloseSheet}
-        token={token}
-        isOnline={isOnline}
-      />
-    </section>
+      </section>
+      {subview?.kind === "guide" &&
+        <ProcedureGuide isOnline={isOnline} onBack={closeSubview} initialProcedureId={subview.procedureId} />}
+      {subview?.kind === "lost-found" &&
+        <LostFoundView token={token} isOnline={isOnline} onBack={closeSubview} onSignIn={onSignIn} />}
+      {subview?.kind === "sources" && staff && token &&
+        <RegulationsView token={token} isOnline={isOnline} onBack={closeSubview} onSignIn={onSignIn} />}
+    </>
   );
 }
