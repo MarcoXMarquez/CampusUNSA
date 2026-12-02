@@ -62,11 +62,12 @@ export function TaskDetailSheet({
   if (!opened || !assignment) return <></>;
 
   const isDutic = assignment.origin === "dutic" || assignment.origin === "moodle";
-  const isWhatsApp = assignment.origin === "whatsapp";
-  const completionNote = isWhatsApp ? messages.localCompletionNote : messages.completionNote;
+  const isMessagingTask = assignment.origin === "whatsapp" || assignment.origin === "telegram";
+  const completionNote = isMessagingTask ? messages.localCompletionNote : messages.completionNote;
   const providers: Partial<Record<string, string>> = {
     manual: messages.detail.personal,
     whatsapp: messages.detail.whatsapp,
+    telegram: messages.detail.telegram,
     classroom: messages.detail.classroom,
   };
   const sourceLabel = isDutic

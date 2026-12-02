@@ -2,6 +2,7 @@ from app.models.user import User, UserProfile
 from app.models.lost_found import LostClaim, LostItem
 from app.models.regulations import OfficialRegulation, RegulationArticle
 from app.models.ticket import Ticket
+from app.models.task_reminder import TaskReminderDelivery
 from app.models.classroom import (
     ClassroomAssignment,
     CourseCatalog,
@@ -15,6 +16,7 @@ __all__ = [
     "User",
     "UserProfile",
     "Ticket",
+    "TaskReminderDelivery",
     "LostClaim",
     "LostItem",
     "OfficialRegulation",

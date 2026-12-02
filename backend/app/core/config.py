@@ -74,6 +74,7 @@ class Settings(BaseSettings):
     EVOLUTION_API_KEY: SecretStr = SecretStr("")
     EVOLUTION_WEBHOOK_API_KEY: SecretStr = SecretStr("")
     TELEGRAM_BOT_USERNAME: str = ""
+    TASK_REMINDERS_ENABLED: bool = True
     TELEGRAM_BOT_TOKEN: SecretStr = SecretStr("")
     TELEGRAM_WEBHOOK_SECRET: SecretStr = SecretStr("")
 

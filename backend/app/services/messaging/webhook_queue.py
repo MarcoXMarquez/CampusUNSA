@@ -6,7 +6,9 @@ from fastapi import Request
 from redis.asyncio import Redis
 
 from app.schemas.webhook import QueuedWhatsAppEvent
+from app.services.messaging.telegram import QueuedTelegramTask
 
+TELEGRAM_QUEUE_NAMESPACE = "webhook:telegram"
 PENDING_QUEUE = "webhook:whatsapp:pending"
 DEAD_LETTER_QUEUE = "webhook:whatsapp:dead-letter"
 DEDUPLICATION_TTL_SECONDS = 86400
@@ -43,3 +45,15 @@ async def enqueue_event(client: Redis, event: QueuedWhatsAppEvent) -> bool:
         DEDUPLICATION_TTL_SECONDS,
     )
     return result == 1
+
+
+async def enqueue_telegram_task(client: Redis, event: QueuedTelegramTask) -> None:
+    """Persist a private task message before acknowledging its Telegram update."""
+    await client.eval(
+        ENQUEUE_EVENT,
+        2,
+        f"{TELEGRAM_QUEUE_NAMESPACE}:pending",
+        f"{TELEGRAM_QUEUE_NAMESPACE}:event:{event.update_id}",
+        event.model_dump_json(),
+        DEDUPLICATION_TTL_SECONDS,
+    )

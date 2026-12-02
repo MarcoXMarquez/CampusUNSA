@@ -217,7 +217,7 @@ function NavigationContent(): React.JSX.Element {
     }
     await clearSyncedAssignments(token);
     setAssignments(
-      assignments.filter((item) => item.origin === "manual" || item.origin === "whatsapp")
+      assignments.filter((item) => item.origin === "manual" || item.origin === "whatsapp" || item.origin === "telegram")
     );
   };
 
@@ -228,7 +228,7 @@ function NavigationContent(): React.JSX.Element {
     await clearSyncedCourses(token);
     setCourses([]);
     setAssignments(
-      assignments.filter((item) => item.origin === "manual" || item.origin === "whatsapp")
+      assignments.filter((item) => item.origin === "manual" || item.origin === "whatsapp" || item.origin === "telegram")
     );
   };
 

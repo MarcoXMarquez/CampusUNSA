@@ -35,7 +35,7 @@ export const MESSAGING_MESSAGES = {
     telegram: "Telegram vinculado",
   } satisfies Record<MessagingChannel, string>,
   linkedSubtitle:
-    "Recibirás recordatorios automáticos de tareas, horarios y evaluaciones en este chat.",
+    "Envía una tarea con su fecha y hora o escribe /tareas. Te avisaremos 24 horas y 1 hora antes de una entrega pendiente.",
   unlinkButton: "Desvincular canal",
   manualSectionTitle: "Confirmación manual",
   identifierLabel: {

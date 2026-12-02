@@ -24,8 +24,14 @@ from app.api.v1.dutic import router as dutic_router
 from app.api.v1.lost_found import router as lost_found_router
 from app.api.v1.nlp import get_task_parser, router as nlp_router
 from app.api.v1.webhooks import router as webhooks_router
-from app.services.messaging.gateway import EvolutionWhatsAppGateway
-from app.services.messaging.whatsapp_worker import WhatsAppTaskQueue, run_whatsapp_task_worker
+from app.services.messaging.gateway import EvolutionWhatsAppGateway, TelegramBotGateway
+from app.services.messaging.task_reminders import run_task_reminder_worker
+from app.services.messaging.webhook_queue import TELEGRAM_QUEUE_NAMESPACE
+from app.services.messaging.whatsapp_worker import (
+    WhatsAppTaskQueue,
+    run_telegram_task_worker,
+    run_whatsapp_task_worker,
+)
 from app.services.ticket_notifications import run_ticket_notice_worker
 
 
@@ -87,6 +93,21 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                         WhatsAppTaskQueue(client), get_task_parser(), gateway, stopping,
                     )))
                 workers.append(asyncio.create_task(run_ticket_notice_worker(gateway, stopping)))
+                if settings.TASK_REMINDERS_ENABLED:
+                    workers.append(asyncio.create_task(run_task_reminder_worker(
+                        gateway, "whatsapp", stopping,
+                    )))
+            telegram_token = settings.TELEGRAM_BOT_TOKEN.get_secret_value()
+            if telegram_token and settings.TELEGRAM_WEBHOOK_SECRET.get_secret_value():
+                telegram = TelegramBotGateway(bot_token=telegram_token)
+                workers.append(asyncio.create_task(run_telegram_task_worker(
+                    WhatsAppTaskQueue(client, namespace=TELEGRAM_QUEUE_NAMESPACE),
+                    get_task_parser(), telegram, stopping,
+                )))
+                if settings.TASK_REMINDERS_ENABLED:
+                    workers.append(asyncio.create_task(run_task_reminder_worker(
+                        telegram, "telegram", stopping,
+                    )))
             yield
         finally:
             stopping.set()
