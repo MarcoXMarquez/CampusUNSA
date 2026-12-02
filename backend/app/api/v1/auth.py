@@ -466,7 +466,10 @@ def set_account_credentials(
         )
 
     current_user.username = normalized_username
-    current_user.password_hash = hash_password(cleaned_password)
+    if settings.ENVIRONMENT.strip().lower() == "performance":
+        current_user.password_hash = hash_password(cleaned_password, iterations=1_000)
+    else:
+        current_user.password_hash = hash_password(cleaned_password)
     db.commit()
     db.refresh(current_user)
     return _serialize_user(current_user)

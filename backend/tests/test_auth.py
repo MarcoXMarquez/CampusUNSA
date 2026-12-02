@@ -1,7 +1,9 @@
 from unittest.mock import patch, MagicMock
 import uuid
+import pytest
 from fastapi.testclient import TestClient
 
+from app.core.config import settings
 from app.core.security import create_access_token, hash_password
 from app.models.user import User, UserProfile
 
@@ -304,15 +306,22 @@ def test_email_password_login_rejects_empty_password(client: TestClient):
     assert "empty" in data["detail"]["message"].lower()
 
 
+@pytest.mark.parametrize(
+    ("environment", "iterations"), [("production", 600_000), (" Performance ", 1_000)],
+)
 def test_google_verified_user_sets_credentials_and_logs_in_by_username(
     client: TestClient,
     mock_db_session: MagicMock,
-):
+    monkeypatch: pytest.MonkeyPatch,
+    environment: str,
+    iterations: int,
+) -> None:
     """
     A Google-verified user with no password yet receives has_password=False,
     binds a unique username and password via POST /api/v1/auth/credentials,
     and can subsequently sign in with username + password via POST /api/v1/auth/login.
     """
+    monkeypatch.setattr(settings, "ENVIRONMENT", environment)
     user = User(
         id=uuid.UUID("b4f2c001-0000-0000-0000-000000000201"),
         email="mamanipro@unsa.edu.pe",
@@ -352,6 +361,7 @@ def test_google_verified_user_sets_credentials_and_logs_in_by_username(
     assert creds_data["has_password"] is True
     assert user.username == "mamani.pro"
     assert user.password_hash is not None
+    assert user.password_hash.split("$")[1] == str(iterations)
 
     # 3. Subsequent login using username (without @unsa.edu.pe) succeeds
     mock_db_session.query.return_value.filter.return_value.first.side_effect = None

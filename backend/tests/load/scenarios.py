@@ -22,6 +22,7 @@ BASE_SCENARIOS = (
     Scenario("GET", "/api/v1/health"),
     Scenario("POST", "/api/v1/auth/google"),
     Scenario("POST", "/api/v1/auth/login"),
+    Scenario("POST", "/api/v1/auth/credentials"),
     Scenario("GET", "/api/v1/auth/me"),
     Scenario("POST", "/api/v1/webhooks/whatsapp"),
     Scenario("POST", "/api/v1/webhooks/whatsapp", expected=401, suffix=" [unauthenticated]"),
