@@ -86,6 +86,16 @@
     }
   ],
   "issue_mappings": {
+    "137": {
+      "target_page": "Security-and-Reliability-Audit.md",
+      "category": "security_and_auth",
+      "title": "Security and Reliability Audit"
+    },
+    "138": {
+      "target_page": "Hybrid-Onboarding-and-Sign-In.md",
+      "category": "onboarding_and_meta",
+      "title": "Hybrid Onboarding and Sign-In"
+    },
     "1": {
       "target_page": "Auth-and-Institutional-SSO.md",
       "category": "security_and_auth",
