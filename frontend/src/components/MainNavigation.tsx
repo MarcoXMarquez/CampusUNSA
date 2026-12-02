@@ -320,7 +320,6 @@ function NavigationContent(): React.JSX.Element {
   const handleLogoutAndReset = useCallback(() => {
     queryClient.removeQueries({ queryKey: ["secretarial"] });
     setTicketsOpen(false);
-    setRegulationsOpen(false);
     setActiveTab("tareas");
     setSetupDismissed(false);
     handleLogout();
