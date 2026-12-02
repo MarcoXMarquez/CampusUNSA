@@ -133,3 +133,25 @@ async def test_health_path_bypasses_capacity_limit_and_timeout_returns_503() -> 
 
     release.set()
     await inflight
+
+
+@pytest.mark.asyncio
+async def test_capacity_acquisition_runs_in_the_request_task(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.core.request_capacity import RequestCapacityMiddleware
+
+    request_task = asyncio.current_task()
+    tasks = []
+    original_acquire = asyncio.Semaphore.acquire
+
+    async def record_acquire(semaphore: asyncio.Semaphore) -> bool:
+        tasks.append(asyncio.current_task())
+        return await original_acquire(semaphore)
+
+    async def downstream(scope: Scope, receive: object, send: object) -> None:
+        assert asyncio.current_task() is request_task
+
+    monkeypatch.setattr(asyncio.Semaphore, "acquire", record_acquire)
+    await RequestCapacityMiddleware(downstream)({"type": "http"}, None, None)
+    assert tasks == [request_task]

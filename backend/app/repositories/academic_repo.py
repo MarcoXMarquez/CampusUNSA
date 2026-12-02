@@ -5,7 +5,7 @@ from typing import Dict, List, Optional, Sequence, Set, Tuple
 from uuid import UUID, uuid4
 
 from fastapi import HTTPException, status
-from sqlalchemy import func
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.core.curriculum_catalog_data import CURRICULUM_CATALOG_ENTRIES
@@ -241,8 +241,13 @@ class AcademicSyncRepository:
             external_course_id,
         )
 
-        source = (
-            db.query(CourseExternalSource)
+        existing = (
+            db.query(CourseExternalSource, UserExternalCourse)
+            .outerjoin(
+                UserExternalCourse,
+                (UserExternalCourse.source_id == CourseExternalSource.id)
+                & (UserExternalCourse.user_id == user.id),
+            )
             .filter(
                 CourseExternalSource.term == term,
                 CourseExternalSource.origin == origin,
@@ -250,6 +255,7 @@ class AcademicSyncRepository:
             )
             .first()
         )
+        source, user_ext = existing if existing is not None else (None, None)
 
         if source is None:
             resolved = CurriculumResolverService.resolve_course(
@@ -327,14 +333,6 @@ class AcademicSyncRepository:
             if enrollment_created or user.inferred_curriculum_year is None:
                 cls._refresh_inferred_curriculum_year(db, user)
 
-        user_ext = (
-            db.query(UserExternalCourse)
-            .filter(
-                UserExternalCourse.user_id == user.id,
-                UserExternalCourse.source_id == source.id,
-            )
-            .first()
-        )
         if user_ext is None:
             user_ext = UserExternalCourse(
                 user_id=user.id,
@@ -657,8 +655,8 @@ class AcademicSyncRepository:
         enrollment = (
             db.query(UserCourseEnrollment)
             .options(
-                selectinload(UserCourseEnrollment.catalog_course),
-                selectinload(UserCourseEnrollment.user_sources).selectinload(UserExternalCourse.source),
+                joinedload(UserCourseEnrollment.catalog_course),
+                selectinload(UserCourseEnrollment.user_sources).joinedload(UserExternalCourse.source),
             )
             .filter(
                 UserCourseEnrollment.user_id == user_id,
@@ -759,8 +757,8 @@ class AcademicSyncRepository:
         enrollment = (
             db.query(UserCourseEnrollment)
             .options(
-                selectinload(UserCourseEnrollment.catalog_course),
-                selectinload(UserCourseEnrollment.user_sources).selectinload(UserExternalCourse.source),
+                joinedload(UserCourseEnrollment.catalog_course),
+                selectinload(UserCourseEnrollment.user_sources).joinedload(UserExternalCourse.source),
             )
             .filter(
                 UserCourseEnrollment.user_id == user_id,
@@ -818,7 +816,7 @@ class AcademicSyncRepository:
             for b in all_course_blocks
         }
 
-        caller = db.query(User).filter(User.id == user_id).first()
+        caller = db.get(User, user_id)
         caller_is_student = caller is None or caller.role == "student"
         protected_author_ids: Set[UUID] = set()
         if caller_is_student:
@@ -1267,32 +1265,19 @@ class AcademicSyncRepository:
         )
 
         # Clean up enrollments belonging to this student that no longer have any remaining source link.
-        active_enrollment_ids = [
-            row[0]
-            for row in db.query(UserExternalCourse.enrollment_id)
-            .filter(
-                UserExternalCourse.user_id == user_id,
-                UserExternalCourse.enrollment_id.isnot(None),
-            )
-            .distinct()
-            .all()
-        ]
-        orphan_query = db.query(UserCourseEnrollment).filter(
-            UserCourseEnrollment.user_id == user_id
+        active_enrollments = select(UserExternalCourse.enrollment_id).where(
+            UserExternalCourse.user_id == user_id,
+            UserExternalCourse.enrollment_id.is_not(None),
         )
-        detach_query = db.query(ClassroomAssignment).filter(
+        db.query(ClassroomAssignment).filter(
             ClassroomAssignment.user_id == user_id,
-            ClassroomAssignment.enrollment_id.isnot(None),
-        )
-        if active_enrollment_ids:
-            orphan_query = orphan_query.filter(
-                UserCourseEnrollment.id.notin_(active_enrollment_ids)
-            )
-            detach_query = detach_query.filter(
-                ClassroomAssignment.enrollment_id.notin_(active_enrollment_ids)
-            )
-        detach_query.update({ClassroomAssignment.enrollment_id: None}, synchronize_session=False)
-        orphan_query.delete(synchronize_session=False)
+            ClassroomAssignment.enrollment_id.is_not(None),
+            ClassroomAssignment.enrollment_id.not_in(active_enrollments),
+        ).update({ClassroomAssignment.enrollment_id: None}, synchronize_session=False)
+        db.query(UserCourseEnrollment).filter(
+            UserCourseEnrollment.user_id == user_id,
+            UserCourseEnrollment.id.not_in(active_enrollments),
+        ).delete(synchronize_session=False)
 
         db.commit()
         return deleted_count

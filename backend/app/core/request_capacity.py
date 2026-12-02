@@ -39,33 +39,31 @@ class RequestCapacityMiddleware:
             await self.app(scope, receive, send)
             return
 
-        if self.acquire_timeout is not None:
-            try:
-                await asyncio.wait_for(self.capacity.acquire(), timeout=self.acquire_timeout)
-            except TimeoutError:
-                body = json.dumps(
-                    {
-                        "detail": {
-                            "code": "SERVER_BUSY",
-                            "message": "Server is temporarily at capacity; please retry.",
-                        }
+        try:
+            async with asyncio.timeout(self.acquire_timeout):
+                await self.capacity.acquire()
+        except TimeoutError:
+            body = json.dumps(
+                {
+                    "detail": {
+                        "code": "SERVER_BUSY",
+                        "message": "Server is temporarily at capacity; please retry.",
                     }
-                ).encode("utf-8")
-                await send(
-                    {
-                        "type": "http.response.start",
-                        "status": 503,
-                        "headers": [
-                            (b"content-type", b"application/json"),
-                            (b"retry-after", b"1"),
-                            (b"content-length", str(len(body)).encode("ascii")),
-                        ],
-                    }
-                )
-                await send({"type": "http.response.body", "body": body})
-                return
-        else:
-            await self.capacity.acquire()
+                }
+            ).encode("utf-8")
+            await send(
+                {
+                    "type": "http.response.start",
+                    "status": 503,
+                    "headers": [
+                        (b"content-type", b"application/json"),
+                        (b"retry-after", b"1"),
+                        (b"content-length", str(len(body)).encode("ascii")),
+                    ],
+                }
+            )
+            await send({"type": "http.response.body", "body": body})
+            return
 
         try:
             await self.app(scope, receive, send)
