@@ -1,8 +1,10 @@
 # US-12 university procedure guides
 
 Issue [#12](https://github.com/MarcoXMarquez/CampusUNSA/issues/12) implements
-REQ-20. Students open **Hugo**, select the procedure guide, and navigate a
-procedure with numbered steps, Previous, Next, and Finish. Each open step
+REQ-20. Students can ask a natural-language question in **Hugo** or open the
+procedure guide and navigate a procedure with numbered steps, Previous, Next,
+and Finish. A chat reply links to its official sources and can open the
+matching procedure directly. Both views use the same bundled catalog. Each open step
 receives keyboard focus and the current step is exposed through `aria-current`.
 The guide content is bundled with the application, so a loaded section remains
 readable offline. Official external forms and services require internet access.
@@ -54,13 +56,28 @@ No layout or material exception is needed. The guide has a bundled source
 instead of a network lookup. Offline and empty behavior are local to the guide.
 Authentication and network-derived errors remain with the existing app shell.
 
+## Hugo chat verification
+
+Hugo resolves the four documented procedures from the shared catalog and
+handles short follow-ups about the most recent procedure. It consults the
+existing indexed regulations API for authenticated online regulation questions.
+For the reviewed enrollment topics, a bundled summary links to the exact
+article and PDF page when the online index is unavailable or has no match.
+These summaries reference [UNSA Resolution 0127-2020](https://transparencia.unsa.edu.pe/handle/123456789/456).
+Unsupported questions result in an explicit no-evidence message.
+
+The chat transcript is session-local and is not persisted. Existing
+administrative requests and their notifications remain available in Settings.
+The chat does not create administrative requests. Existing messaging pairing
+remains in Settings.
+
 ## Verification
 
 ```bash
 cd frontend
 npm run test -- src/components/views/ProcedureGuide.test.tsx
 npx tsc --noEmit
-npm run test:e2e -- e2e/procedure-guide.spec.ts
+npm run test:e2e -- e2e/procedure-guide.spec.ts e2e/hugo-chat.spec.ts e2e/secretarial-tickets.spec.ts
 # From repository root:
 node scripts/verify-ui-directives.mjs
 ./scripts/verify.sh

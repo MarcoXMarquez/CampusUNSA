@@ -3,32 +3,9 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { ArrowLeft, ArrowSquareOut, CaretRight } from "@phosphor-icons/react";
 
-import catalog from "@/lib/messages/academic-procedures.es-PE.json";
+import { academicProcedures, type AcademicProcedure, type ProcedureLink } from "@/lib/academic-procedures";
 import { procedureGuideMessages as messages } from "@/lib/messages/procedure-guide-messages";
 
-interface ProcedureLink {
-  label: string;
-  url: string;
-}
-
-interface ProcedureStep {
-  id: string;
-  title: string;
-  description: string;
-  links: readonly ProcedureLink[];
-}
-
-export interface AcademicProcedure {
-  id: string;
-  title: string;
-  summary: string;
-  prerequisites: readonly string[];
-  forms: readonly ProcedureLink[];
-  sources: readonly ProcedureLink[];
-  steps: readonly ProcedureStep[];
-}
-
-const procedures: readonly AcademicProcedure[] = catalog.procedures;
 const rowClass = "interactive-surface flex min-h-[44px] w-full items-center gap-3 px-4 py-3 text-left text-ios-subhead";
 const actionClass = "interactive-surface inline-flex min-h-[44px] items-center justify-center rounded-xl border border-control px-4 py-2 text-ios-subhead font-semibold text-brand-action";
 
@@ -56,13 +33,17 @@ function ProcedureLinks({ links }: { links: readonly ProcedureLink[] }) {
 export function ProcedureGuide({
   isOnline,
   onBack,
-  items = procedures,
+  items = academicProcedures,
+  initialProcedureId,
 }: {
   isOnline: boolean;
   onBack: () => void;
   items?: readonly AcademicProcedure[];
+  initialProcedureId?: string;
 }) {
-  const [selected, setSelected] = useState<AcademicProcedure | null>(null);
+  const [selected, setSelected] = useState<AcademicProcedure | null>(
+    () => items.find(({ id }) => id === initialProcedureId) ?? null,
+  );
   const [stepIndex, setStepIndex] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
   const stepHeadingId = useId();

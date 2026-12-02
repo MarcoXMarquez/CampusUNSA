@@ -103,9 +103,6 @@ export const taskSyncMessages = {
   tutorialModalPlaceholder: "Acá irá el tutorial para extraer el enlace",
   tutorialCloseButton: "Entendido",
   hugoTitle: "Hugo",
-  hugoDescription:
-    "Asistente conversacional de CampusUNSA por WhatsApp para recordar tus entregas.",
-  hugoActionButton: "Vincular con WhatsApp",
   newTaskTitle: "Nueva tarea",
   newTaskPlaceholder: "Pendiente de implementación.",
   newTaskCloseButton: "Cerrar",

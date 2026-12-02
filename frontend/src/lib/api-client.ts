@@ -767,8 +767,10 @@ async function requestRegulations<T>(token: string, path: string, options: Reque
   return response.json();
 }
 
-export function queryRegulations(token: string, question: string): Promise<RegulationAnswer> {
-  return requestRegulations(token, "/query", { method: "POST", body: JSON.stringify({ question }) });
+export function queryRegulations(
+  token: string, question: string, signal?: AbortSignal,
+): Promise<RegulationAnswer> {
+  return requestRegulations(token, "/query", { method: "POST", body: JSON.stringify({ question }), signal });
 }
 
 export function listRegulations(token: string, offset: number, signal?: AbortSignal): Promise<RegulationDocument[]> {
