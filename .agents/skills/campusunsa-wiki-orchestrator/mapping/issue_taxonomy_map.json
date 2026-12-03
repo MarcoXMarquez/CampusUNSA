@@ -285,6 +285,11 @@
       "target_page": "Task-Bots-and-Deadline-Reminders.md",
       "category": "messaging_and_nlp",
       "title": "Task Bots and Deadline Reminders"
+    },
+    "144": {
+      "target_page": "Hugo-Task-Messaging.md",
+      "category": "messaging_and_nlp",
+      "title": "Hugo Task Messaging and Channel Activation"
     }
   },
   "dynamic_heuristics": {
