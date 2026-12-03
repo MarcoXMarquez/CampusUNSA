@@ -64,7 +64,10 @@ for (const role of ["student", "secretary"] as const) {
     ]);
     await page.getByRole("button", { name: "Hugo", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Hugo", exact: true })).toBeVisible();
-    await page.screenshot({ path: info.outputPath("hugo-ticket-entry.png") });
+    await expect(page.getByRole("button", { name: "Secretaría", exact: true })).toHaveCount(0);
+    await page.getByRole("button", { name: "Ajustes", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Secretaría", exact: true })).toBeVisible();
+    await page.screenshot({ path: info.outputPath("settings-ticket-entry.png") });
     await page.getByRole("button", { name: "Secretaría", exact: true }).click();
     if (role === "student") {
       await expect(page.getByText(/Aún no tienes solicitudes/)).toBeVisible();

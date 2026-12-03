@@ -1,10 +1,10 @@
 "use client";
 
-import { ArrowLeft, ArrowSquareOut, BookOpen } from "@phosphor-icons/react";
+import { ArrowLeft } from "@phosphor-icons/react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
-  ApiRequestError, listRegulations, publishRegulation, queryRegulations, setRegulationStatus,
-  type RegulationAnswer, type RegulationCategory, type RegulationDocument,
+  ApiRequestError, listRegulations, publishRegulation, setRegulationStatus,
+  type RegulationCategory, type RegulationDocument,
 } from "@/lib/api-client";
 import { regulationsMessages as m } from "@/lib/messages/regulations-messages";
 
@@ -114,7 +114,6 @@ function Publications({ token, isOnline, onSignIn }: { token: string; isOnline: 
   return (
     <>
       <form onSubmit={(event) => void submit(event)} className={card}>
-        <h2 className="text-ios-headline font-semibold">{m.library}</h2>
         <fieldset disabled={busy || !isOnline} className="min-w-0 space-y-3">
           <label className="block text-ios-subhead">{m.publicationTitle}
             <input name="title" className={field} required minLength={5} maxLength={180} />
@@ -158,37 +157,15 @@ function Publications({ token, isOnline, onSignIn }: { token: string; isOnline: 
 }
 
 interface RegulationsViewProps {
-  token: string | null;
-  staff: boolean;
+  token: string;
   isOnline: boolean;
   onBack: () => void;
   onSignIn: () => void;
-  onEscalate?: () => void;
 }
 
-export function RegulationsView({ token, staff, isOnline, onBack, onSignIn, onEscalate }: RegulationsViewProps) {
-  const [question, setQuestion] = useState("");
-  const [result, setResult] = useState<RegulationAnswer | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [manage, setManage] = useState(false);
+export function RegulationsView({ token, isOnline, onBack, onSignIn }: RegulationsViewProps) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
-
-  async function ask() {
-    if (!token || !isOnline || question.trim().length < 5) return;
-    setLoading(true);
-    setError(null);
-    try {
-      setResult(await queryRegulations(token, question.trim()));
-    } catch (err) {
-      const message = errorMessage(err);
-      setError(message);
-      if (message === m.expired) setResult(null);
-    } finally {
-      setLoading(false);
-    }
-  }
 
   return (
     <section className="min-h-dvh bg-canvas px-5 pt-6 pb-dock-content text-ink-primary">
@@ -196,45 +173,9 @@ export function RegulationsView({ token, staff, isOnline, onBack, onSignIn, onEs
         <button type="button" onClick={onBack} className={button + " flex items-center gap-2 pl-0"}>
           <ArrowLeft aria-hidden="true" size={18} /> {m.back}
         </button>
-        <h1 ref={heading} tabIndex={-1} className="text-ios-large-title font-extrabold tracking-tight">{m.title}</h1>
+        <h1 ref={heading} tabIndex={-1} className="text-ios-large-title font-extrabold tracking-tight">{m.library}</h1>
         {!isOnline && <p role="status" className="text-ios-footnote text-ink-secondary">{m.offline}</p>}
-        {!token ? <div className={card}>
-          <p>{m.signInRequired}</p><button type="button" className={button} disabled={!isOnline} onClick={onSignIn}>{m.signIn}</button>
-        </div> : <>
-          <form onSubmit={(event) => { event.preventDefault(); void ask(); }} className={card}>
-            <label htmlFor="regulation-question" className="block text-ios-subhead font-semibold">{m.question}</label>
-            <textarea id="regulation-question" className={field} value={question}
-              placeholder={m.placeholder} minLength={5} maxLength={500} rows={3}
-              onChange={(event) => setQuestion(event.currentTarget.value)} required />
-            <button className={primary} type="submit" disabled={loading || !isOnline || question.trim().length < 5}>{m.search}</button>
-          </form>
-          {loading && <Skeleton label={m.loading} />}
-          {error && <div role="alert" className={card}>
-            <p>{error}</p>
-            <button type="button" className={button} disabled={!isOnline || loading}
-              onClick={error === m.expired ? onSignIn : () => void ask()}>{error === m.expired ? m.signIn : m.retry}</button>
-          </div>}
-          {!result && !loading && !error && <p className="text-ios-subhead text-ink-secondary">{m.empty}</p>}
-          {result?.status === "not_found" && <div className={card}>
-            <p role="status">{m.notFound}</p>
-            {result.offer_ticket && onEscalate && <button type="button" className={button} onClick={onEscalate}>{m.ticket}</button>}
-          </div>}
-          {result?.citation && <article className={card}>
-            <h2 className="text-ios-headline font-semibold">{m.answer}</h2>
-            <blockquote className="break-words text-ios-body">{result.answer}</blockquote>
-            <p className="line-clamp-2 break-words text-ios-subhead font-semibold">{result.citation.title}</p>
-            <p className="text-ios-footnote text-ink-secondary">
-              {m.citation(result.citation.article, result.citation.resolution, result.citation.page)}
-            </p>
-            <a className={button + " inline-flex items-center gap-2"} target="_blank" rel="noreferrer"
-              href={result.citation.source_url + "#page=" + result.citation.page}>
-              <ArrowSquareOut size={18} aria-hidden="true" /> {m.officialSource}
-            </a>
-          </article>}
-          {staff && <button type="button" className={button + " flex items-center gap-2"} aria-expanded={manage}
-            onClick={() => setManage(!manage)}><BookOpen size={20} aria-hidden="true" /> {m.library}</button>}
-          {staff && manage && <Publications token={token} isOnline={isOnline} onSignIn={onSignIn} />}
-        </>}
+        <Publications token={token} isOnline={isOnline} onSignIn={onSignIn} />
       </div>
     </section>
   );

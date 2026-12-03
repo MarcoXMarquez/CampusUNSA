@@ -11,7 +11,7 @@ from typing import Dict
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, inspect
+from sqlalchemy import create_engine, event, inspect
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
@@ -419,3 +419,36 @@ def test_student_cannot_overwrite_other_groups_or_submit_overlapping_blocks(
             assert overlap.status_code == 422
     finally:
         app.dependency_overrides.clear()
+
+
+def test_schedule_update_reuses_authenticated_user_and_prefetches_catalog(
+    schedule_db_session: Session,
+) -> None:
+    _, headers = _create_student_and_enroll(
+        schedule_db_session, email="schedule.reads@unsa.edu.pe", cui="20201008",
+    )
+    queries: list[str] = []
+    engine = schedule_db_session.get_bind()
+
+    def capture_statement(
+        connection: object, cursor: object, statement: str, parameters: object,
+        context: object, executemany: bool,
+    ) -> None:
+        queries.append(" ".join(statement.lower().split()))
+
+    event.listen(engine, "before_cursor_execute", capture_statement)
+    app.dependency_overrides[get_db] = lambda: schedule_db_session
+    try:
+        with TestClient(app) as client:
+            response = client.put(
+                "/api/v1/courses/enrolled/1705275/schedule",
+                json={"theory_group": "A", "lab_group": "B", "blocks": []},
+                headers=headers,
+            )
+        assert response.status_code == 200, response.json()
+        assert response.json()["course_code"] == "1705275"
+        assert sum(" from users " in query for query in queries) == 1
+        assert not any(" from course_catalog " in query for query in queries)
+    finally:
+        app.dependency_overrides.clear()
+        event.remove(engine, "before_cursor_execute", capture_statement)

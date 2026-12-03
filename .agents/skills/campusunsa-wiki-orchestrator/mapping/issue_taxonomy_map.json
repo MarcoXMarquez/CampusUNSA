@@ -275,6 +275,11 @@
       "target_page": "Lost-and-Found.md",
       "category": "student_guidance",
       "title": "Lost and Found"
+    },
+    "135": {
+      "target_page": "Hugo-Knowledge-Assistant.md",
+      "category": "student_guidance",
+      "title": "Hugo Knowledge Assistant"
     }
   },
   "dynamic_heuristics": {
