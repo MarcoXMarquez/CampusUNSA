@@ -75,11 +75,11 @@ export function CredentialsForm({
             <EnvelopeSimple size={18} weight="bold" />
           </div>
           <input
-            type="email"
+            type="text"
             value={email}
             onChange={(e) => onEmailChange(e.target.value)}
             placeholder={AUTH_MESSAGES.emailPlaceholder}
-            autoComplete="email"
+            autoComplete="username"
             className="w-full h-[46px] pl-11 pr-4 bg-surface-inset text-ink-primary placeholder:text-ink-muted text-ios-footnote rounded-[14px] border border-control focus:ring-2 focus:ring-brand-action outline-none transition-all"
           />
         </div>
@@ -124,13 +124,9 @@ export function CredentialsForm({
             {AUTH_MESSAGES.rememberMeLabel}
           </span>
         </label>
-        <a
-          href="#"
-          onClick={(e) => e.preventDefault()}
-          className="text-brand-action font-bold hover:underline"
-        >
-          {AUTH_MESSAGES.forgotPasswordLink}
-        </a>
+        <span className="text-ink-muted font-medium">
+          Acceso Google Workspace
+        </span>
       </div>
 
       <div className="pt-2">

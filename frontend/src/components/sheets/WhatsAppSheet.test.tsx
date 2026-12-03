@@ -73,6 +73,50 @@ describe("WhatsAppSheet omnichannel OTP linking", () => {
 
     const telegramTab = screen.getByRole("tab", { name: /Telegram/i });
     expect(telegramTab.className).toContain("min-h-[44px]");
+
+    const manualInput = screen.getByLabelText(/Código OTP de 6 dígitos/i) as HTMLInputElement;
+    expect(manualInput.value).toBe("");
+  });
+
+  it("does not render hardcoded bot fallback links when deep_link_url is null and supports two-step outbound send", async () => {
+    mockGenerateMessagingOtp
+      .mockResolvedValueOnce({
+        channel: "whatsapp",
+        otp_code: "482910",
+        expires_in_seconds: 300,
+        expires_at: "2026-11-15T19:00:00Z",
+        deep_link_url: null,
+        status: "PENDING",
+      })
+      .mockResolvedValueOnce({
+        channel: "whatsapp",
+        otp_code: null,
+        expires_in_seconds: 300,
+        expires_at: "2026-11-15T19:00:00Z",
+        deep_link_url: null,
+        delivery_mode: "outbound",
+        status: "PENDING",
+      });
+
+    render(
+      <WhatsAppSheet opened={true} onClose={vi.fn()} token="jwt-student-1" />
+    );
+
+    expect(await screen.findByText("4")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /Enviar código por WhatsApp/i })).toBeNull();
+
+    const phoneInput = screen.getByLabelText(/Número de WhatsApp/i);
+    fireEvent.change(phoneInput, { target: { value: "+51951222333" } });
+    fireEvent.click(screen.getByRole("button", { name: /Enviar código a mi número/i }));
+
+    await waitFor(() => {
+      expect(mockGenerateMessagingOtp).toHaveBeenCalledWith(
+        "whatsapp",
+        "jwt-student-1",
+        "+51951222333"
+      );
+    });
+    expect(await screen.findByText(/Código enviado/i)).toBeTruthy();
   });
 
   it("switches to Telegram channel tab and generates a Telegram deep link OTP", async () => {

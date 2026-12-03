@@ -4,7 +4,8 @@ from datetime import datetime, timezone
 from typing import Dict, List, Optional, Sequence, Set, Tuple
 from uuid import UUID, uuid4
 
-from sqlalchemy import func
+from fastapi import HTTPException, status
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.core.curriculum_catalog_data import CURRICULUM_CATALOG_ENTRIES
@@ -240,8 +241,13 @@ class AcademicSyncRepository:
             external_course_id,
         )
 
-        source = (
-            db.query(CourseExternalSource)
+        existing = (
+            db.query(CourseExternalSource, UserExternalCourse)
+            .outerjoin(
+                UserExternalCourse,
+                (UserExternalCourse.source_id == CourseExternalSource.id)
+                & (UserExternalCourse.user_id == user.id),
+            )
             .filter(
                 CourseExternalSource.term == term,
                 CourseExternalSource.origin == origin,
@@ -249,6 +255,7 @@ class AcademicSyncRepository:
             )
             .first()
         )
+        source, user_ext = existing if existing is not None else (None, None)
 
         if source is None:
             resolved = CurriculumResolverService.resolve_course(
@@ -326,14 +333,6 @@ class AcademicSyncRepository:
             if enrollment_created or user.inferred_curriculum_year is None:
                 cls._refresh_inferred_curriculum_year(db, user)
 
-        user_ext = (
-            db.query(UserExternalCourse)
-            .filter(
-                UserExternalCourse.user_id == user.id,
-                UserExternalCourse.source_id == source.id,
-            )
-            .first()
-        )
         if user_ext is None:
             user_ext = UserExternalCourse(
                 user_id=user.id,
@@ -555,22 +554,33 @@ class AcademicSyncRepository:
                 raise ValueError(f"Unknown curriculum course code: {course_code}")
 
         source = caller_link.source
-        if (
-            source.mapping_status == "LINKED"
-            and source.course_code == course_code
-            and source.component_type == component_type
-            and source.mapping_source == "MANUAL"
-            and caller_link.enrollment is not None
-            and caller_link.enrollment_id == caller_link.enrollment.id
-        ):
-            caller_enrollment = caller_link.enrollment
-            current_group = (
-                caller_enrollment.lab_group
-                if component_type == "LABORATORIO"
-                else caller_enrollment.theory_group
-            )
-            if group_code is None or current_group == group_code:
-                return source
+        if source.mapping_status == "LINKED":
+            if (
+                source.course_code == course_code
+                and source.component_type == component_type
+                and source.mapping_source == "MANUAL"
+                and caller_link.enrollment is not None
+                and caller_link.enrollment_id == caller_link.enrollment.id
+            ):
+                caller_enrollment = caller_link.enrollment
+                current_group = (
+                    caller_enrollment.lab_group
+                    if component_type == "LABORATORIO"
+                    else caller_enrollment.theory_group
+                )
+                if group_code is None or current_group == group_code:
+                    return source
+            elif (
+                user.role == "student"
+                and (source.course_code != course_code or source.component_type != component_type)
+            ):
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail={
+                        "code": "SOURCE_ALREADY_LINKED",
+                        "message": "This external course is already linked to an official curriculum course.",
+                    },
+                )
 
         source.course_code = course_code
         source.component_type = component_type
@@ -628,48 +638,6 @@ class AcademicSyncRepository:
         return source
 
     @staticmethod
-    def update_enrollment_groups(
-        db: Session,
-        *,
-        user_id: UUID,
-        course_code: str,
-        theory_group: Optional[str] = None,
-        lab_group: Optional[str] = None,
-        fields_to_update: Optional[set[str]] = None,
-        term: str = DEFAULT_TERM,
-    ) -> Optional[UserCourseEnrollment]:
-        """Update caller's personal theory/lab group (A-F) on an existing enrollment."""
-        enrollment = (
-            db.query(UserCourseEnrollment)
-            .options(
-                selectinload(UserCourseEnrollment.catalog_course),
-                selectinload(UserCourseEnrollment.user_sources).selectinload(UserExternalCourse.source),
-            )
-            .filter(
-                UserCourseEnrollment.user_id == user_id,
-                UserCourseEnrollment.course_code == course_code,
-                UserCourseEnrollment.term == term,
-            )
-            .first()
-        )
-        if enrollment is None:
-            return None
-
-        update_set = fields_to_update if fields_to_update is not None else {"theory_group", "lab_group"}
-        changed = False
-        if "theory_group" in update_set and enrollment.theory_group != theory_group:
-            enrollment.theory_group = theory_group
-            changed = True
-        if "lab_group" in update_set and enrollment.lab_group != lab_group:
-            enrollment.lab_group = lab_group
-            changed = True
-        if changed:
-            enrollment.updated_at = datetime.now(timezone.utc)
-            db.commit()
-            db.refresh(enrollment)
-        return enrollment
-
-    @staticmethod
     def update_enrollment_groups_response(
         db: Session,
         *,
@@ -687,8 +655,8 @@ class AcademicSyncRepository:
         enrollment = (
             db.query(UserCourseEnrollment)
             .options(
-                selectinload(UserCourseEnrollment.catalog_course),
-                selectinload(UserCourseEnrollment.user_sources).selectinload(UserExternalCourse.source),
+                joinedload(UserCourseEnrollment.catalog_course),
+                selectinload(UserCourseEnrollment.user_sources).joinedload(UserExternalCourse.source),
             )
             .filter(
                 UserCourseEnrollment.user_id == user_id,
@@ -789,8 +757,8 @@ class AcademicSyncRepository:
         enrollment = (
             db.query(UserCourseEnrollment)
             .options(
-                selectinload(UserCourseEnrollment.catalog_course),
-                selectinload(UserCourseEnrollment.user_sources).selectinload(UserExternalCourse.source),
+                joinedload(UserCourseEnrollment.catalog_course),
+                selectinload(UserCourseEnrollment.user_sources).joinedload(UserExternalCourse.source),
             )
             .filter(
                 UserCourseEnrollment.user_id == user_id,
@@ -819,8 +787,16 @@ class AcademicSyncRepository:
             target_pairs.add(("TEORIA", enrollment.theory_group))
         if enrollment.lab_group:
             target_pairs.add(("LABORATORIO", enrollment.lab_group))
+
         for item in payload.blocks:
-            target_pairs.add((item.component_type, item.group_code))
+            if (item.component_type, item.group_code) not in target_pairs:
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    detail={
+                        "code": "SCHEDULE_GROUP_MISMATCH",
+                        "message": "Schedule blocks must match your enrolled theory or laboratory group.",
+                    },
+                )
 
         desired_by_slot: Dict[Tuple[str, str, int, str], CourseScheduleBlockInput] = {
             (item.component_type, item.group_code, item.day_of_week, item.start_time): item
@@ -840,10 +816,41 @@ class AcademicSyncRepository:
             for b in all_course_blocks
         }
 
+        caller = db.get(User, user_id)
+        caller_is_student = caller is None or caller.role == "student"
+        protected_author_ids: Set[UUID] = set()
+        if caller_is_student:
+            author_ids = {
+                b.updated_by_user_id
+                for b in all_course_blocks
+                if (b.component_type, b.group_code) in target_pairs and b.updated_by_user_id is not None
+            }
+            if author_ids:
+                protected_author_ids = {
+                    row[0]
+                    for row in db.query(User.id)
+                    .filter(User.id.in_(author_ids), User.role.in_(("secretary", "admin")))
+                    .all()
+                }
+
         surviving_blocks: List[CourseScheduleBlock] = []
+        only_group_switch = len(payload.blocks) == 0 and (
+            payload.theory_group is not None or payload.lab_group is not None
+        )
         for slot_key, existing in existing_by_slot.items():
             pair = (existing.component_type, existing.group_code)
             if pair in target_pairs and slot_key not in desired_by_slot:
+                if existing.updated_by_user_id in protected_author_ids:
+                    raise HTTPException(
+                        status_code=status.HTTP_403_FORBIDDEN,
+                        detail={
+                            "code": "STAFF_SCHEDULE_PROTECTED",
+                            "message": "Official schedules verified by academic staff cannot be modified by students.",
+                        },
+                    )
+                if only_group_switch and existing.updated_by_user_id not in (None, user_id):
+                    surviving_blocks.append(existing)
+                    continue
                 db.delete(existing)
                 changed = True
             else:
@@ -852,6 +859,14 @@ class AcademicSyncRepository:
         for slot_key, item in desired_by_slot.items():
             existing = existing_by_slot.get(slot_key)
             if existing is not None:
+                if existing.updated_by_user_id in protected_author_ids:
+                    raise HTTPException(
+                        status_code=status.HTTP_403_FORBIDDEN,
+                        detail={
+                            "code": "STAFF_SCHEDULE_PROTECTED",
+                            "message": "Official schedules verified by academic staff cannot be modified by students.",
+                        },
+                    )
                 if (
                     existing.end_time != item.end_time
                     or existing.room != item.room
@@ -919,40 +934,9 @@ class AcademicSyncRepository:
         ]
 
     @staticmethod
-    def enrollment_to_response(enrollment: UserCourseEnrollment) -> AcademicCourseResponse:
-        """Serialize a loaded UserCourseEnrollment into a unified AcademicCourseResponse."""
-        return _build_enrollment_response(enrollment)
-
-    @staticmethod
     def source_to_summary(source: CourseExternalSource) -> ExternalSourceSummaryResponse:
         """Serialize a CourseExternalSource into an ExternalSourceSummaryResponse."""
         return _build_source_summary(source)
-
-    @staticmethod
-    def list_catalog(
-        db: Session,
-        *,
-        curriculum_year: Optional[int] = None,
-        study_year: Optional[int] = None,
-        semester: Optional[int] = None,
-        q: Optional[str] = None,
-    ) -> List[CourseCatalog]:
-        """List official UNSA curriculum courses with optional filters."""
-        CurriculumResolverService.ensure_catalog_seeded(db)
-        query = db.query(CourseCatalog)
-        if curriculum_year is not None:
-            query = query.filter(CourseCatalog.curriculum_year == curriculum_year)
-        if study_year is not None:
-            query = query.filter(CourseCatalog.study_year == study_year)
-        if semester is not None:
-            query = query.filter(CourseCatalog.semester == semester)
-        if q and q.strip():
-            term_like = f"%{q.strip().upper()}%"
-            query = query.filter(
-                (CourseCatalog.code.ilike(term_like))
-                | (CourseCatalog.normalized_name.ilike(term_like))
-            )
-        return query.order_by(CourseCatalog.curriculum_year.asc(), CourseCatalog.code.asc()).all()
 
     @staticmethod
     def list_courses(
@@ -1281,32 +1265,19 @@ class AcademicSyncRepository:
         )
 
         # Clean up enrollments belonging to this student that no longer have any remaining source link.
-        active_enrollment_ids = [
-            row[0]
-            for row in db.query(UserExternalCourse.enrollment_id)
-            .filter(
-                UserExternalCourse.user_id == user_id,
-                UserExternalCourse.enrollment_id.isnot(None),
-            )
-            .distinct()
-            .all()
-        ]
-        orphan_query = db.query(UserCourseEnrollment).filter(
-            UserCourseEnrollment.user_id == user_id
+        active_enrollments = select(UserExternalCourse.enrollment_id).where(
+            UserExternalCourse.user_id == user_id,
+            UserExternalCourse.enrollment_id.is_not(None),
         )
-        detach_query = db.query(ClassroomAssignment).filter(
+        db.query(ClassroomAssignment).filter(
             ClassroomAssignment.user_id == user_id,
-            ClassroomAssignment.enrollment_id.isnot(None),
-        )
-        if active_enrollment_ids:
-            orphan_query = orphan_query.filter(
-                UserCourseEnrollment.id.notin_(active_enrollment_ids)
-            )
-            detach_query = detach_query.filter(
-                ClassroomAssignment.enrollment_id.notin_(active_enrollment_ids)
-            )
-        detach_query.update({ClassroomAssignment.enrollment_id: None}, synchronize_session=False)
-        orphan_query.delete(synchronize_session=False)
+            ClassroomAssignment.enrollment_id.is_not(None),
+            ClassroomAssignment.enrollment_id.not_in(active_enrollments),
+        ).update({ClassroomAssignment.enrollment_id: None}, synchronize_session=False)
+        db.query(UserCourseEnrollment).filter(
+            UserCourseEnrollment.user_id == user_id,
+            UserCourseEnrollment.id.not_in(active_enrollments),
+        ).delete(synchronize_session=False)
 
         db.commit()
         return deleted_count

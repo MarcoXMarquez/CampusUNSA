@@ -132,18 +132,18 @@ jobs:
       - name: Publish PR Hygiene Summary
         if: always()
         run: |
-          cat << 'EOF' >> $GITHUB_STEP_SUMMARY
+          cat << EOF >> "$GITHUB_STEP_SUMMARY"
           ### PR Hygiene & Governance Gate Summary
 
-          | Policy Invariant | Rule Description | Status |
+          | Policy Invariant | Rule Description | Job Status |
           | :--- | :--- | :---: |
-          | Conventional Commits | Primary scope prefix (`feat`, `fix`, `docs`, `test`, `ci`, `chore`) | PASS |
-          | Zero-Emoji Policy | Absolute prohibition across code, commits, and PR metadata | PASS |
-          | Branch Naming Pattern | Structured prefix (`feature/**`, `fix/**`, `docs/**`, `chore/**`) | PASS |
-          | Issue Reference | Mandatory issue closure tag (`Closes #X` or `Resolves #X`) | PASS |
+          | Conventional Commits | Primary scope prefix (feat, fix, docs, test, ci, chore) | ${{ job.status }} |
+          | Zero-Emoji Policy | Absolute prohibition across code, commits, and PR metadata | ${{ job.status }} |
+          | Branch Naming Pattern | Structured prefix (feature/**, fix/**, docs/**, chore/**) | ${{ job.status }} |
+          | Issue Reference | Mandatory issue closure tag (Closes #X or Resolves #X) | ${{ job.status }} |
 
           > [!NOTE]
-          > PR hygiene checks ensure automated CI compatibility and clean linear git history.
+          > PR hygiene checks finished with status: ${{ job.status }}.
           EOF
 
   ui-evidence:

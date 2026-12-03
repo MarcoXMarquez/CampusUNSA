@@ -2,7 +2,7 @@ import uuid
 from datetime import date, datetime
 from typing import TYPE_CHECKING, List, Optional
 
-from sqlalchemy import Date, DateTime, ForeignKey, Integer, String, UniqueConstraint, func
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, func, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
@@ -38,6 +38,13 @@ class User(Base):
         index=True,
         nullable=False,
     )
+    username: Mapped[Optional[str]] = mapped_column(
+        String(64),
+        unique=True,
+        index=True,
+        nullable=True,
+        default=None,
+    )
     cui: Mapped[Optional[str]] = mapped_column(
         String(20),
         unique=True,
@@ -61,7 +68,14 @@ class User(Base):
         default=None,
     )
     is_active: Mapped[bool] = mapped_column(
+        Boolean,
         default=True,
+        nullable=False,
+    )
+    email_verified: Mapped[bool] = mapped_column(
+        Boolean,
+        default=False,
+        server_default=text("false"),
         nullable=False,
     )
     password_hash: Mapped[Optional[str]] = mapped_column(
@@ -79,7 +93,7 @@ class User(Base):
         nullable=True,
     )
     google_refresh_token: Mapped[Optional[str]] = mapped_column(
-        String(512),
+        Text,
         nullable=True,
         default=None,
     )
@@ -155,6 +169,14 @@ class User(Base):
     @property
     def full_name(self) -> Optional[str]:
         return self.profile.full_name if self.profile else None
+
+    @property
+    def avatar_url(self) -> Optional[str]:
+        return self.profile.avatar_url if self.profile else None
+
+    @property
+    def has_password(self) -> bool:
+        return bool(self.password_hash)
 
     def __repr__(self) -> str:
         return f"<User(id={self.id}, email='{self.email}', role='{self.role}')>"

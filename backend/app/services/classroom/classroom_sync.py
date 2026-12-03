@@ -9,6 +9,7 @@ Orchestrates:
 
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
+from zoneinfo import ZoneInfo
 import httpx
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
@@ -29,63 +30,66 @@ class ClassroomApiClient:
     HTTP client for the Google Classroom REST API v1.
     """
     BASE_URL = "https://classroom.googleapis.com/v1"
+    MAX_PAGES = 10
+
+    @classmethod
+    def _fetch_paginated(
+        cls,
+        *,
+        url: str,
+        access_token: str,
+        items_key: str,
+        base_params: Optional[Dict[str, Any]] = None,
+    ) -> List[Dict[str, Any]]:
+        headers = {"Authorization": f"Bearer {access_token}"}
+        collected: List[Dict[str, Any]] = []
+        page_token: Optional[str] = None
+        try:
+            with httpx.Client(timeout=10.0) as client:
+                for _ in range(cls.MAX_PAGES):
+                    params = dict(base_params or {})
+                    params.setdefault("pageSize", 100)
+                    if page_token:
+                        params["pageToken"] = page_token
+                    response = client.get(url, headers=headers, params=params)
+                    if response.status_code == 401:
+                        raise GoogleClassroomAuthError("OAuth token expired or revoked")
+                    if response.status_code == 429:
+                        raise GoogleClassroomRateLimitError("Classroom API rate limit exceeded")
+                    response.raise_for_status()
+                    data = response.json()
+                    collected.extend(data.get(items_key, []))
+                    page_token = data.get("nextPageToken")
+                    if not page_token:
+                        break
+            return collected
+        except httpx.HTTPStatusError as exc:
+            if exc.response.status_code == 401:
+                raise GoogleClassroomAuthError("OAuth token expired or revoked") from exc
+            if exc.response.status_code == 429:
+                raise GoogleClassroomRateLimitError("Classroom API rate limit exceeded") from exc
+            raise GoogleClassroomError(f"HTTP error: {exc}") from exc
+        except httpx.RequestError as exc:
+            raise GoogleClassroomError(f"Network error communicating with Google: {exc}") from exc
 
     @classmethod
     def fetch_courses(cls, access_token: str) -> List[Dict[str, Any]]:
-        """
-        Fetches all active courses for the authenticated student.
-        """
-        headers = {"Authorization": f"Bearer {access_token}"}
-        try:
-            with httpx.Client(timeout=10.0) as client:
-                response = client.get(
-                    f"{cls.BASE_URL}/courses",
-                    headers=headers,
-                    params={"courseStates": "ACTIVE"},
-                )
-                if response.status_code == 401:
-                    raise GoogleClassroomAuthError("OAuth token expired or revoked")
-                if response.status_code == 429:
-                    raise GoogleClassroomRateLimitError("Classroom API rate limit exceeded")
-                response.raise_for_status()
-                data = response.json()
-                return data.get("courses", [])
-        except httpx.HTTPStatusError as exc:
-            if exc.response.status_code == 401:
-                raise GoogleClassroomAuthError("OAuth token expired or revoked") from exc
-            if exc.response.status_code == 429:
-                raise GoogleClassroomRateLimitError("Classroom API rate limit exceeded") from exc
-            raise GoogleClassroomError(f"HTTP error: {exc}") from exc
-        except httpx.RequestError as exc:
-            raise GoogleClassroomError(f"Network error communicating with Google: {exc}") from exc
+        """Fetches all active courses for the authenticated student across pages."""
+        return cls._fetch_paginated(
+            url=f"{cls.BASE_URL}/courses",
+            access_token=access_token,
+            items_key="courses",
+            base_params={"courseStates": "ACTIVE"},
+        )
 
     @classmethod
     def fetch_coursework(cls, access_token: str, course_id: str) -> List[Dict[str, Any]]:
-        """
-        Fetches all published coursework / assignments for a specific course.
-        """
-        headers = {"Authorization": f"Bearer {access_token}"}
-        try:
-            with httpx.Client(timeout=10.0) as client:
-                response = client.get(
-                    f"{cls.BASE_URL}/courses/{course_id}/courseWork",
-                    headers=headers,
-                )
-                if response.status_code == 401:
-                    raise GoogleClassroomAuthError("OAuth token expired or revoked")
-                if response.status_code == 429:
-                    raise GoogleClassroomRateLimitError("Classroom API rate limit exceeded")
-                response.raise_for_status()
-                data = response.json()
-                return data.get("courseWork", [])
-        except httpx.HTTPStatusError as exc:
-            if exc.response.status_code == 401:
-                raise GoogleClassroomAuthError("OAuth token expired or revoked") from exc
-            if exc.response.status_code == 429:
-                raise GoogleClassroomRateLimitError("Classroom API rate limit exceeded") from exc
-            raise GoogleClassroomError(f"HTTP error: {exc}") from exc
-        except httpx.RequestError as exc:
-            raise GoogleClassroomError(f"Network error communicating with Google: {exc}") from exc
+        """Fetches all published coursework / assignments for a specific course across pages."""
+        return cls._fetch_paginated(
+            url=f"{cls.BASE_URL}/courses/{course_id}/courseWork",
+            access_token=access_token,
+            items_key="courseWork",
+        )
 
 
 class ClassroomSyncService:
@@ -111,8 +115,12 @@ class ClassroomSyncService:
         if not (year and month and day):
             return None
 
-        hours = due_time.get("hours", 23) if due_time else 23
-        minutes = due_time.get("minutes", 59) if due_time else 59
+        if not due_time or ("hours" not in due_time and "minutes" not in due_time):
+            lima_tz = ZoneInfo("America/Lima")
+            return datetime(year, month, day, 23, 59, tzinfo=lima_tz).astimezone(timezone.utc)
+
+        hours = due_time.get("hours", 23)
+        minutes = due_time.get("minutes", 59)
 
         return datetime(year, month, day, hours, minutes, tzinfo=timezone.utc)
 
@@ -153,6 +161,11 @@ class ClassroomSyncService:
                         "message": "Google Classroom authorization expired or revoked. Reauthentication required.",
                     },
                 ) from exc
+            except GoogleClassroomError as exc:
+                raise HTTPException(
+                    status_code=status.HTTP_502_BAD_GATEWAY,
+                    detail={"code": "CLASSROOM_UPSTREAM_ERROR", "message": str(exc)},
+                ) from exc
 
         try:
             courses_data = ClassroomApiClient.fetch_courses(effective_token)
@@ -174,6 +187,11 @@ class ClassroomSyncService:
                     "code": "RATE_LIMIT_EXCEEDED",
                     "message": "Google Classroom API quota exceeded. Please retry in a few minutes.",
                 },
+            ) from exc
+        except GoogleClassroomError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail={"code": "CLASSROOM_UPSTREAM_ERROR", "message": str(exc)},
             ) from exc
 
         synced_courses_count = 0

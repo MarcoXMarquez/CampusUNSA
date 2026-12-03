@@ -187,7 +187,7 @@ describe("offline-db persistence helpers", () => {
   it("extracts token subjects deterministically and falls back safely", () => {
     expect(extractTokenSubject(null)).toBeNull();
     expect(extractTokenSubject(tokenA)).toBe("student-a");
-    expect(extractTokenSubject("raw-non-jwt-token")).toBe("anon");
+    expect(extractTokenSubject("raw-non-jwt-token")).toBeNull();
   });
 
   it("writes and reads synchronous board snapshots and IndexedDB mirror per student", async () => {

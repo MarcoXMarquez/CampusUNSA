@@ -31,13 +31,18 @@ services:
     networks: [perf]
 
   backend:
-    build: ../../backend
+    build:
+      context: ../../backend
+      dockerfile: Dockerfile
+      target: dev
     image: campusunsa-perf-backend
     environment: &perf-environment
       PERF_ISOLATED: "1"
       PERF_PROFILE: ${PERF_PROFILE:-gate}
       ENVIRONMENT: performance
       DEBUG: "False"
+      GOOGLE_CLIENT_ID: perf-google-client-id
+      MAX_INFLIGHT_REQUESTS: "8"
       POSTGRES_SERVER: perf-postgres
       POSTGRES_DB: campusunsa_perf
       POSTGRES_USER: perf

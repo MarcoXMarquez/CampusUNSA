@@ -9,16 +9,18 @@ class OtpGenerateRequest(BaseModel):
     """Request payload to generate a 5-minute channel pairing OTP."""
 
     channel: OtpChannel = "whatsapp"
+    identifier: Optional[str] = Field(default=None, max_length=64)
 
 
 class OtpGenerateResponse(BaseModel):
-    """Response containing the generated 6-digit OTP and channel metadata."""
+    """Response containing the generated 6-digit OTP (inbound mode) and channel metadata."""
 
     channel: OtpChannel
-    otp_code: str = Field(..., min_length=6, max_length=6)
+    otp_code: Optional[str] = Field(default=None, min_length=6, max_length=6)
     expires_in_seconds: int
     expires_at: datetime
     deep_link_url: Optional[str] = None
+    delivery_mode: Literal["inbound", "outbound"] = "inbound"
     status: Literal["PENDING"] = "PENDING"
 
 

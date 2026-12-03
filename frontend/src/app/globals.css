@@ -30,6 +30,14 @@
   --status-soon: 128 80 0;
   --status-success: 31 111 50;
 
+  --course-accent-1: #3b82f6;
+  --course-accent-2: #d946ef;
+  --course-accent-3: #f59e0b;
+  --course-accent-4: #10b981;
+  --course-accent-5: #06b6d4;
+  --course-accent-6: #f43f5e;
+  --course-accent-7: #8b5cf6;
+
   --effect-shadow-overlay: 0 14px 36px rgb(0 0 0 / 0.18);
   --effect-shadow-fab: 0 8px 22px rgb(0 0 0 / 0.24);
   --effect-shadow-raised: 0 1px 3px rgb(0 0 0 / 0.10);

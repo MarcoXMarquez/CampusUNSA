@@ -9,9 +9,12 @@ Orchestrates:
 
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
+from urllib.parse import urlencode
 import httpx
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
+
+from app.core.config import settings
 
 from app.core.exceptions import (  # noqa: F401
     DuticError,
@@ -28,7 +31,7 @@ class DuticApiClient:
     """
     HTTP client communicating natively with UNSA DUTIC Moodle internal AJAX service.
     """
-    BASE_URL = "https://aulavirtual.unsa.edu.pe/2026B"
+    BASE_URL = settings.DUTIC_BASE_URL.rstrip("/")
     USER_AGENT = (
         "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
         "Chrome/128.0.0.0 Safari/537.36"
@@ -44,7 +47,8 @@ class DuticApiClient:
         """
         Executes a batch call against /lib/ajax/service.php replicating the official Moodle web client.
         """
-        url = f"{cls.BASE_URL}/lib/ajax/service.php?sesskey={sesskey}"
+        query = urlencode({"sesskey": sesskey})
+        url = f"{cls.BASE_URL}/lib/ajax/service.php?{query}"
         headers = {
             "Content-Type": "application/json",
             "Cookie": f"MoodleSession={moodle_session}",
@@ -126,7 +130,7 @@ class DuticApiClient:
         sesskey: str,
     ) -> List[Dict[str, Any]]:
         """
-        Fetches timeline upcoming tasks and deep scans course modules for hidden assignments.
+        Fetches upcoming timeline assignment events via Moodle calendar action events AJAX API.
         """
         current_epoch = int(datetime.now(timezone.utc).timestamp())
         calls = [
@@ -195,6 +199,14 @@ class DuticSyncService:
                     "message": "DUTIC Moodle rate limit exceeded. Please retry later.",
                 },
             ) from exc
+        except DuticError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail={
+                    "code": "DUTIC_UPSTREAM_ERROR",
+                    "message": str(exc),
+                },
+            ) from exc
 
         synced_courses_count = 0
         synced_assignments_count = 0
@@ -223,7 +235,7 @@ class DuticSyncService:
                 external_course_id=course_ref_id,
                 name=fullname,
                 section=shortname,
-                alternate_link=f"https://aulavirtual.unsa.edu.pe/course/view.php?id={moodle_course_id}",
+                alternate_link=f"{DuticApiClient.BASE_URL}/course/view.php?id={moodle_course_id}",
                 origin="moodle",
                 task_texts=task_texts_by_course.get(moodle_course_id, ()),
             )
@@ -248,7 +260,7 @@ class DuticSyncService:
                     user=user,
                     external_course_id=placeholder_course_id,
                     name=f"Moodle Course {raw_course_id}",
-                    alternate_link=f"https://aulavirtual.unsa.edu.pe/course/view.php?id={raw_course_id}",
+                    alternate_link=f"{DuticApiClient.BASE_URL}/course/view.php?id={raw_course_id}",
                     origin="moodle",
                     task_texts=task_texts_by_course.get(raw_course_id, ()),
                 )

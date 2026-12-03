@@ -3,6 +3,7 @@ import React, { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { createSecretarialTicket, fetchTicketRouting, type SecretarialTicketDetail } from "@/lib/api-client";
 import { secretarialTicketMessages as messages } from "@/lib/messages/secretarial-ticket-messages";
+import { generateClientUuid } from "@/lib/uuid";
 import { input, label, primaryButton, ticketCard, TicketIssue, TicketSkeleton } from "./ticket-controls";
 
 export function NewSecretarialTicket({
@@ -14,7 +15,7 @@ export function NewSecretarialTicket({
   onCreated: (ticket: SecretarialTicketDetail) => void;
   onReconnect: () => void;
 }): React.JSX.Element {
-  const [requestId] = useState(() => window.crypto.randomUUID());
+  const [requestId] = useState(() => generateClientUuid());
   const [subject, setSubject] = useState("");
   const [description, setDescription] = useState("");
   const [faculty, setFaculty] = useState("");

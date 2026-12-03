@@ -7,6 +7,8 @@ from redis.asyncio import Redis
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
+from starlette.datastructures import MutableHeaders
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.core.config import settings
 from app.core.private_calendar_logs import PrivateCalendarAccessFilter
@@ -27,17 +29,45 @@ from app.services.messaging.whatsapp_worker import WhatsAppTaskQueue, run_whatsa
 from app.services.ticket_notifications import run_ticket_notice_worker
 
 
+_DEFAULT_SECURITY_HEADERS: tuple[tuple[str, str], ...] = (
+    ("X-Content-Type-Options", "nosniff"),
+    ("X-Frame-Options", "DENY"),
+    ("Referrer-Policy", "strict-origin-when-cross-origin"),
+    ("Permissions-Policy", "camera=(), microphone=(), geolocation=(self)"),
+)
+
+
+class SecurityHeadersMiddleware:
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        async def send_with_headers(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                headers = MutableHeaders(scope=message)
+                for name, value in _DEFAULT_SECURITY_HEADERS:
+                    if name not in headers:
+                        headers[name] = value
+            await send(message)
+
+        await self.app(scope, receive, send_with_headers)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     client = Redis.from_url(
         settings.REDIS_URL,
         decode_responses=True,
-        socket_connect_timeout=0.2,
-        socket_timeout=0.2,
+        socket_connect_timeout=settings.REDIS_SOCKET_TIMEOUT_SECONDS,
+        socket_timeout=settings.REDIS_SOCKET_TIMEOUT_SECONDS,
     )
     app.state.webhook_redis = client
     try:
-        # Keep startup hooks used by existing integrations and load workers.
+        # Preserve router startup/shutdown hooks for existing integrations and tests.
         await app.router.startup()
         stopping = asyncio.Event()
         workers: list[asyncio.Task[None]] = []
@@ -91,8 +121,14 @@ if settings.BACKEND_CORS_ORIGINS:
         allow_headers=["*"],
     )
 
+app.add_middleware(SecurityHeadersMiddleware)
+
 # Bound synchronous request admission below the database connection pool capacity.
-app.add_middleware(RequestCapacityMiddleware)
+app.add_middleware(
+    RequestCapacityMiddleware,
+    max_inflight=settings.MAX_INFLIGHT_REQUESTS,
+    acquire_timeout=settings.CAPACITY_ACQUIRE_TIMEOUT_SECONDS,
+)
 
 # Include API Routers
 app.include_router(health_router, prefix=settings.API_V1_STR, tags=["Health"])

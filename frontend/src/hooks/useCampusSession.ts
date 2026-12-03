@@ -17,10 +17,14 @@ import {
 import {
   ApiRequestError,
   authenticateWithGoogleToken,
+  clearStoredAccessToken,
   fetchBackendHealth,
   fetchCurrentUser,
   fetchIntegrationStatuses,
   getGoogleClientId,
+  getStoredAccessToken,
+  markOnboardingSeen,
+  setStoredAccessToken,
   type BackendHealthStatus,
   type UserProfile,
 } from "@/lib/api-client";
@@ -38,6 +42,7 @@ export interface UseCampusSessionOptions {
 export function useCampusSession(options: UseCampusSessionOptions = {}) {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [token, setToken] = useState<string | null>(null);
+  const [sessionReady, setSessionReady] = useState<boolean>(false);
   const [isOnline, setIsOnline] = useState<boolean>(true);
   const [backendHealth, setBackendHealth] = useState<BackendHealthStatus | null>(null);
   const [classroomConnected, setClassroomConnected] = useState<boolean>(false);
@@ -99,8 +104,9 @@ export function useCampusSession(options: UseCampusSessionOptions = {}) {
           await writeSessionSnapshot(authToken, nextSnapshot);
         }
       } catch (err: unknown) {
-        if (err instanceof ApiRequestError && err.status === 401) {
-          localStorage.removeItem("campusunsa_token");
+        if (err instanceof ApiRequestError && (err.status === 401 || err.status === 403)) {
+          markOnboardingSeen();
+          clearStoredAccessToken();
           void clearOfflineAccountData(authToken);
           void clearSwApiCache();
           setToken(null);
@@ -116,7 +122,7 @@ export function useCampusSession(options: UseCampusSessionOptions = {}) {
   );
 
   useEffect(() => {
-    const savedToken = localStorage.getItem("campusunsa_token");
+    const savedToken = getStoredAccessToken();
     if (savedToken) {
       setToken(savedToken);
       const syncSnapshot = readSessionSnapshotSync(savedToken);
@@ -125,6 +131,7 @@ export function useCampusSession(options: UseCampusSessionOptions = {}) {
       }
       void hydrateSession(savedToken);
     }
+    setSessionReady(true);
     void fetchBackendHealth().then(setBackendHealth);
   }, [applySessionSnapshot, hydrateSession]);
 
@@ -179,17 +186,13 @@ export function useCampusSession(options: UseCampusSessionOptions = {}) {
 
   const handleGoogleSuccess = useCallback(
     async (credential: string) => {
-      try {
-        const data = await authenticateWithGoogleToken(credential);
-        setUser(data.user);
-        setToken(data.access_token);
-        localStorage.setItem("campusunsa_token", data.access_token);
-        loginCloseRef.current?.();
-        await hydrateSession(data.access_token);
-        reconnectSyncRef.current?.();
-      } catch {
-        // Error display handled by LoginModal
-      }
+      const data = await authenticateWithGoogleToken(credential);
+      setUser(data.user);
+      setToken(data.access_token);
+      setStoredAccessToken(data.access_token, true);
+      loginCloseRef.current?.();
+      await hydrateSession(data.access_token);
+      reconnectSyncRef.current?.();
     },
     [hydrateSession]
   );
@@ -209,7 +212,8 @@ export function useCampusSession(options: UseCampusSessionOptions = {}) {
 
   const handleLogout = useCallback(() => {
     const previousToken = token;
-    localStorage.removeItem("campusunsa_token");
+    markOnboardingSeen();
+    clearStoredAccessToken();
     void clearOfflineAccountData(previousToken);
     void clearSwApiCache();
     setUser(null);
@@ -225,6 +229,7 @@ export function useCampusSession(options: UseCampusSessionOptions = {}) {
     setUser,
     token,
     setToken,
+    sessionReady,
     clientId,
     isOnline,
     backendHealth,

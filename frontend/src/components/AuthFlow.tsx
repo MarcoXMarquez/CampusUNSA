@@ -3,7 +3,13 @@
 import React, { useState } from "react";
 import { CaretLeft, WarningCircle } from "@phosphor-icons/react";
 import { AUTH_MESSAGES, ONBOARDING_SLIDES } from "@/lib/messages/auth-messages";
-import { getGoogleClientId, loginWithCredentials } from "@/lib/api-client";
+import {
+  authenticateWithGoogleToken,
+  getGoogleClientId,
+  loginWithCredentials,
+  markOnboardingSeen,
+  setStoredAccessToken,
+} from "@/lib/api-client";
 import { OnboardingCarousel } from "./auth/OnboardingCarousel";
 import { CredentialsForm } from "./auth/CredentialsForm";
 import { GoogleSignInButton } from "./auth/GoogleSignInButton";
@@ -12,8 +18,11 @@ export interface AuthFlowUser {
   id?: string | null;
   email: string;
   role: string;
+  username?: string | null;
+  has_password?: boolean;
   is_active?: boolean;
   full_name?: string | null;
+  avatar_url?: string | null;
 }
 
 export interface AuthFlowProps {
@@ -45,9 +54,14 @@ export function AuthFlow({
 
   const isLastSlide = slideIndex === ONBOARDING_SLIDES.length - 1;
 
+  const handleFinishOnboarding = () => {
+    markOnboardingSeen();
+    setCurrentStep("auth");
+  };
+
   const handleNextSlide = () => {
     if (isLastSlide) {
-      setCurrentStep("auth");
+      handleFinishOnboarding();
     } else {
       setSlideIndex((prev) => Math.min(prev + 1, ONBOARDING_SLIDES.length - 1));
     }
@@ -55,15 +69,15 @@ export function AuthFlow({
 
   const handleEmailPasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const cleanEmail = email.trim().toLowerCase();
+    const cleanIdentifier = email.trim().toLowerCase();
     const cleanPassword = password.trim();
 
-    if (!cleanEmail || !cleanPassword) {
+    if (!cleanIdentifier || !cleanPassword) {
       setErrorMessage(AUTH_MESSAGES.missingFieldsError);
       return;
     }
 
-    if (!cleanEmail.endsWith("@unsa.edu.pe")) {
+    if (cleanIdentifier.includes("@") && !cleanIdentifier.endsWith("@unsa.edu.pe")) {
       setErrorMessage(AUTH_MESSAGES.invalidDomainError);
       return;
     }
@@ -73,13 +87,13 @@ export function AuthFlow({
 
     try {
       const data = await loginWithCredentials({
-        email: cleanEmail,
+        identifier: cleanIdentifier,
+        email: cleanIdentifier.includes("@") ? cleanIdentifier : undefined,
         password: cleanPassword,
         full_name: authMode === "signup" ? fullName.trim() || undefined : undefined,
       });
-      if (typeof window !== "undefined") {
-        localStorage.setItem("campusunsa_token", data.access_token);
-      }
+      markOnboardingSeen();
+      setStoredAccessToken(data.access_token, rememberMe);
       onSuccess(data.access_token, data.user);
     } catch (err: unknown) {
       setErrorMessage(err instanceof Error ? err.message : AUTH_MESSAGES.signInError);
@@ -90,15 +104,56 @@ export function AuthFlow({
 
   const handleGoogleSignIn = () => {
     const clientId = getGoogleClientId();
-    const redirectUri = `${window.location.origin}/auth/callback`;
     if (!clientId) {
       setErrorMessage(AUTH_MESSAGES.googleUnavailable);
       return;
     }
-    const googleAuthUrl = `https://accounts.google.com/o/oauth2/v2/auth?client_id=${clientId}&redirect_uri=${encodeURIComponent(
-      redirectUri
-    )}&response_type=code&scope=openid%20email%20profile&hd=unsa.edu.pe&prompt=select_account`;
-    window.location.href = googleAuthUrl;
+    const gsi = (
+      window as Window & {
+        google?: {
+          accounts?: {
+            id?: {
+              initialize: (opts: {
+                client_id: string;
+                hd?: string;
+                callback: (resp: { credential?: string }) => void;
+              }) => void;
+              prompt: () => void;
+            };
+          };
+        };
+      }
+    ).google?.accounts?.id;
+
+    if (!gsi) {
+      setErrorMessage(AUTH_MESSAGES.googleSdkLoadingError);
+      return;
+    }
+
+    setErrorMessage(null);
+    gsi.initialize({
+      client_id: clientId,
+      hd: "unsa.edu.pe",
+      callback: async (resp: { credential?: string }) => {
+        if (!resp.credential) {
+          setErrorMessage(AUTH_MESSAGES.signInError);
+          return;
+        }
+        setLoading(true);
+        setErrorMessage(null);
+        try {
+          const data = await authenticateWithGoogleToken(resp.credential);
+          markOnboardingSeen();
+          setStoredAccessToken(data.access_token, rememberMe);
+          onSuccess(data.access_token, data.user);
+        } catch (err: unknown) {
+          setErrorMessage(err instanceof Error ? err.message : AUTH_MESSAGES.signInError);
+        } finally {
+          setLoading(false);
+        }
+      },
+    });
+    gsi.prompt();
   };
 
   if (currentStep === "welcome") {
@@ -107,7 +162,7 @@ export function AuthFlow({
         slideIndex={slideIndex}
         onSelectSlide={setSlideIndex}
         onNext={handleNextSlide}
-        onSkip={() => setCurrentStep("auth")}
+        onSkip={handleFinishOnboarding}
         onCancel={onCancel}
       />
     );
@@ -179,23 +234,43 @@ export function AuthFlow({
           </div>
         )}
 
-        <CredentialsForm
-          authMode={authMode}
-          fullName={fullName}
-          email={email}
-          password={password}
-          rememberMe={rememberMe}
-          showPassword={showPassword}
-          loading={loading}
-          onFullNameChange={setFullName}
-          onEmailChange={setEmail}
-          onPasswordChange={setPassword}
-          onRememberMeChange={setRememberMe}
-          onToggleShowPassword={() => setShowPassword((prev) => !prev)}
-          onSubmit={handleEmailPasswordSubmit}
-        />
+        {authMode === "signin" ? (
+          <>
+            <CredentialsForm
+              authMode={authMode}
+              fullName={fullName}
+              email={email}
+              password={password}
+              rememberMe={rememberMe}
+              showPassword={showPassword}
+              loading={loading}
+              onFullNameChange={setFullName}
+              onEmailChange={setEmail}
+              onPasswordChange={setPassword}
+              onRememberMeChange={setRememberMe}
+              onToggleShowPassword={() => setShowPassword((prev) => !prev)}
+              onSubmit={handleEmailPasswordSubmit}
+            />
 
-        <GoogleSignInButton onClick={handleGoogleSignIn} />
+            <GoogleSignInButton onClick={handleGoogleSignIn} />
+          </>
+        ) : (
+          <section className="space-y-4 my-2">
+            <div className="rounded-2xl bg-surface-card border border-subtle p-4 space-y-2 text-left">
+              <p className="text-ios-footnote font-bold text-ink-primary">
+                {AUTH_MESSAGES.signUpVerificationTitle}
+              </p>
+              <p className="text-ios-caption-1 text-ink-secondary leading-relaxed">
+                {AUTH_MESSAGES.signUpVerificationStep1}
+              </p>
+              <p className="text-ios-caption-1 text-ink-secondary leading-relaxed">
+                {AUTH_MESSAGES.signUpVerificationStep2}
+              </p>
+            </div>
+
+            <GoogleSignInButton onClick={handleGoogleSignIn} showDivider={false} />
+          </section>
+        )}
 
         <footer className="text-center pt-1 pb-1">
           <p className="text-ios-caption-1 font-semibold text-ink-secondary">

@@ -5,20 +5,26 @@ import { AUTH_MESSAGES } from "@/lib/messages/auth-messages";
 
 export interface GoogleSignInButtonProps {
   onClick: () => void;
+  showDivider?: boolean;
 }
 
 /**
  * Official Google Identity sign-in section restricted to @unsa.edu.pe institutional accounts.
  */
-export function GoogleSignInButton({ onClick }: GoogleSignInButtonProps): React.JSX.Element {
+export function GoogleSignInButton({
+  onClick,
+  showDivider = true,
+}: GoogleSignInButtonProps): React.JSX.Element {
   return (
     <section className="my-1.5">
-      <div className="relative flex items-center justify-center mb-3">
-        <div className="border-t border-subtle w-full" />
-        <span className="bg-canvas px-3 text-ios-caption-2 text-ink-muted font-medium absolute">
-          {AUTH_MESSAGES.dividerText}
-        </span>
-      </div>
+      {showDivider && (
+        <div className="relative flex items-center justify-center mb-3">
+          <div className="border-t border-subtle w-full" />
+          <span className="bg-canvas px-3 text-ios-caption-2 text-ink-muted font-medium absolute">
+            {AUTH_MESSAGES.dividerText}
+          </span>
+        </div>
+      )}
 
       <div className="flex justify-center items-center">
         <button

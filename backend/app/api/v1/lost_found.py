@@ -1,5 +1,6 @@
 """Campus catalog and moderated ownership handoff."""
 
+import asyncio
 from typing import Annotated
 from uuid import UUID, uuid5
 
@@ -11,6 +12,7 @@ from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
 from app.api.dependencies import get_current_user, has_role
+from app.core.config import settings
 from app.core.database import get_db
 from app.core.security import validate_institutional_email
 from app.models.lost_found import LostClaim, LostItem
@@ -34,14 +36,14 @@ from app.services.lost_found_media import (
 
 router = APIRouter()
 Database = Annotated[Session, Depends(get_db)]
-require_student_role = has_role(["student"])
+require_campus_member = has_role(["student", "secretary", "admin"])
 PageSize = Annotated[int, Query(ge=1, le=24)]
 PageOffset = Annotated[int, Query(ge=0, le=10000)]
 MAX_REPORT_BODY_BYTES = MAX_PHOTO_BASE64 + 8192
 
 
 async def institutional_student(student: Annotated[User, Depends(get_current_user)]) -> User:
-    require_student_role(student)
+    require_campus_member(student)
     validate_institutional_email(student.email)
     return student
 
@@ -67,10 +69,14 @@ async def report_item(request: Request, db: Database, student: Student) -> LostI
     if request.headers.get("content-type", "").split(";", 1)[0].strip().lower() != "application/json":
         raise HTTPException(415, detail="Expected application/json")
     body = bytearray()
-    async for chunk in request.stream():
-        if len(body) + len(chunk) > MAX_REPORT_BODY_BYTES:
-            raise HTTPException(413, detail="The report exceeds the upload limit")
-        body.extend(chunk)
+    try:
+        async with asyncio.timeout(settings.BODY_READ_TIMEOUT_SECONDS):
+            async for chunk in request.stream():
+                if len(body) + len(chunk) > MAX_REPORT_BODY_BYTES:
+                    raise HTTPException(413, detail="The report exceeds the upload limit")
+                body.extend(chunk)
+    except TimeoutError as exc:
+        raise HTTPException(408, detail="Request body read timed out") from exc
     try:
         report = LostReportCreate.model_validate_json(body)
     except ValidationError as exc:
@@ -140,7 +146,11 @@ def item_photo(item_id: UUID, db: Database, thumbnail: bool = False) -> Response
         raise HTTPException(503, detail="Lost and found photos are temporarily unavailable") from exc
     return Response(
         data, media_type="image/jpeg",
-        headers={"Cache-Control": "public, max-age=3600", "X-Content-Type-Options": "nosniff"},
+        headers={
+            "Cache-Control": "public, max-age=3600",
+            "X-Content-Type-Options": "nosniff",
+            "Referrer-Policy": "no-referrer",
+        },
     )
 
 

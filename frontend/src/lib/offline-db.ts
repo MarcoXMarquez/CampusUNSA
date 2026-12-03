@@ -17,21 +17,25 @@ export interface OfflineSessionSnapshot {
   moodleIcalSyncStatus: string;
 }
 
+function decodeBase64UrlSegment(segment: string): string {
+  const normalized = segment.replace(/-/g, "+").replace(/_/g, "/");
+  const padding = "===".slice((normalized.length + 3) % 4);
+  return atob(`${normalized}${padding}`);
+}
+
 export function extractTokenSubject(token: string | null): string | null {
   if (!token) {
     return null;
   }
   try {
     const parts = token.split(".");
-    if (parts.length < 2) {
-      return "anon";
+    if (parts.length < 2 || !parts[1]) {
+      return null;
     }
-    const payload = JSON.parse(
-      atob(parts[1].replace(/-/g, "+").replace(/_/g, "/"))
-    ) as { sub?: string };
-    return payload.sub || "anon";
+    const payload = JSON.parse(decodeBase64UrlSegment(parts[1])) as { sub?: string };
+    return payload.sub ? String(payload.sub) : null;
   } catch {
-    return "anon";
+    return null;
   }
 }
 

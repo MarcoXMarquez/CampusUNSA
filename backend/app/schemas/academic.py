@@ -126,12 +126,27 @@ class CourseScheduleUpdateRequest(BaseModel):
 
     theory_group: Optional[str] = None
     lab_group: Optional[str] = None
-    blocks: List[CourseScheduleBlockInput] = []
+    blocks: List[CourseScheduleBlockInput] = Field(default_factory=list, max_length=28)
 
     @field_validator("theory_group", "lab_group")
     @classmethod
     def validate_groups(cls, value: Optional[str]) -> Optional[str]:
         return _normalize_group_letter(value)
+
+    @model_validator(mode="after")
+    def validate_no_overlapping_blocks(self) -> "CourseScheduleUpdateRequest":
+        by_group_day: dict[tuple[str, str, int], list[tuple[str, str]]] = {}
+        for block in self.blocks:
+            key = (block.component_type, block.group_code, block.day_of_week)
+            bucket = by_group_day.setdefault(key, [])
+            for prev_start, prev_end in bucket:
+                if block.start_time < prev_end and prev_start < block.end_time:
+                    raise ValueError(
+                        f"Overlapping or duplicate schedule block on day {block.day_of_week} "
+                        f"for {block.component_type} group {block.group_code}"
+                    )
+            bucket.append((block.start_time, block.end_time))
+        return self
 
 
 class ExternalSourceSummaryResponse(BaseModel):

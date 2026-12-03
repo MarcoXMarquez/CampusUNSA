@@ -11,9 +11,12 @@ import { AjustesView } from "@/components/views/AjustesView";
 import { SecretarialTickets, SecretarialTicketsEntry, useTicketNotices } from "@/components/views/SecretarialTickets";
 import { HugoAssistantView } from "@/components/views/HugoAssistantView";
 import { BottomTabBar, type AppTab } from "@/components/navigation/BottomTabBar";
+import { AuthFlow, type AuthFlowUser } from "@/components/AuthFlow";
+import { SetupCredentialsStep } from "@/components/auth/SetupCredentialsStep";
 import { LoginModal } from "@/components/sheets/LoginModal";
 import { NewTaskSheet } from "@/components/sheets/NewTaskSheet";
 import { QueryProvider } from "@/components/providers/QueryProvider";
+import { AUTH_MESSAGES } from "@/lib/messages/auth-messages";
 import { secretarialTicketMessages as ticketMessages } from "@/lib/messages/secretarial-ticket-messages";
 import { useAcademicBoard, type AcademicCourse } from "@/hooks/useAcademicBoard";
 import { useCampusSession } from "@/hooks/useCampusSession";
@@ -24,9 +27,13 @@ import {
   exchangeClassroomCode,
   fetchCourseScheduleBlocks,
   fetchCurriculumCatalog,
+  hasSeenOnboarding,
   linkExternalCourseSource,
+  markOnboardingSeen,
   saveCourseSchedule,
   subscribeMoodleIcal,
+  syncClassroomCoursesAndTasks,
+  syncMoodleIcalFeed,
   type CourseCatalogItem,
   type CourseScheduleBlock,
   type CourseScheduleBlockInput,
@@ -45,6 +52,8 @@ function NavigationContent(): React.JSX.Element {
   const [loginModalOpened, setLoginModalOpened] = useState<boolean>(false);
   const [ticketsOpen, setTicketsOpen] = useState(false);
   const [newTaskModalOpened, setNewTaskModalOpened] = useState<boolean>(false);
+  const [setupDismissed, setSetupDismissed] = useState<boolean>(false);
+  const [integrationNotice, setIntegrationNotice] = useState<string | null>(null);
   const [newTaskInitialCourse, setNewTaskInitialCourse] =
     useState<AcademicCourse | null>(null);
   const [catalogCourses, setCatalogCourses] = useState<CourseCatalogItem[]>([]);
@@ -63,6 +72,7 @@ function NavigationContent(): React.JSX.Element {
     setUser,
     token,
     setToken,
+    sessionReady,
     clientId,
     isOnline,
     backendHealth,
@@ -113,15 +123,32 @@ function NavigationContent(): React.JSX.Element {
     await refresh();
   }, [refresh]);
 
+  const handleManualSync = useCallback(async () => {
+    if (token) {
+      const syncJobs: Promise<unknown>[] = [];
+      if (classroomConnected) {
+        syncJobs.push(syncClassroomCoursesAndTasks(token).catch(() => undefined));
+      }
+      if (moodleIcalConnected) {
+        syncJobs.push(syncMoodleIcalFeed(token).catch(() => undefined));
+      }
+      if (syncJobs.length > 0) {
+        await Promise.all(syncJobs);
+      }
+    }
+    await refresh();
+  }, [token, classroomConnected, moodleIcalConnected, refresh]);
+
   const handleLinkClassroom = useCallback(() => {
     if (!token) {
       setLoginModalOpened(true);
       return;
     }
     if (typeof window === "undefined" || !window.google?.accounts?.oauth2) {
-      alert("Servicio de Google cargando... Por favor, reintenta en un momento.");
+      setIntegrationNotice("Servicio de Google cargando... Por favor, reintenta en un momento.");
       return;
     }
+    setIntegrationNotice(null);
 
     const client = window.google.accounts.oauth2.initCodeClient({
       client_id: clientId,
@@ -134,6 +161,7 @@ function NavigationContent(): React.JSX.Element {
             await exchangeClassroomCode(token, resp.code, "postmessage");
             setClassroomConnected(true);
             setClassroomSyncStatus("CONNECTED");
+            setIntegrationNotice(null);
             void writeSessionSnapshot(token, {
               user,
               classroomConnected: true,
@@ -142,8 +170,10 @@ function NavigationContent(): React.JSX.Element {
               moodleIcalSyncStatus,
             });
             await fetchAcademicData();
-          } catch {
-            // Keep disconnected state when code exchange fails
+          } catch (err: unknown) {
+            setIntegrationNotice(
+              err instanceof Error ? err.message : "No se pudo vincular Google Classroom."
+            );
           }
         }
       },
@@ -183,7 +213,9 @@ function NavigationContent(): React.JSX.Element {
       throw new Error("Inicia sesión para borrar tareas sincronizadas");
     }
     await clearSyncedAssignments(token);
-    setAssignments([]);
+    setAssignments(
+      assignments.filter((item) => item.origin === "manual" || item.origin === "whatsapp")
+    );
   };
 
   const handleClearCourses = async (): Promise<void> => {
@@ -192,7 +224,9 @@ function NavigationContent(): React.JSX.Element {
     }
     await clearSyncedCourses(token);
     setCourses([]);
-    setAssignments([]);
+    setAssignments(
+      assignments.filter((item) => item.origin === "manual" || item.origin === "whatsapp")
+    );
   };
 
   const handleSaveCourseSchedule = useCallback(
@@ -258,7 +292,92 @@ function NavigationContent(): React.JSX.Element {
     [token, fetchAcademicData]
   );
 
+  const handleAuthSuccess = useCallback(
+    (authToken: string, authUser: AuthFlowUser) => {
+      markOnboardingSeen();
+      setToken(authToken);
+      setUser({
+        id: authUser.id ?? null,
+        email: authUser.email,
+        role: authUser.role,
+        username: authUser.username ?? null,
+        has_password: authUser.has_password,
+        full_name: authUser.full_name ?? null,
+        avatar_url: authUser.avatar_url ?? null,
+        is_active: authUser.is_active ?? true,
+      });
+      setActiveTab("tareas");
+      setSetupDismissed(false);
+      void hydrateSession(authToken);
+      void fetchAcademicData();
+    },
+    [fetchAcademicData, hydrateSession, setToken, setUser]
+  );
+
+  const handleLogoutAndReset = useCallback(() => {
+    queryClient.removeQueries({ queryKey: ["secretarial"] });
+    setTicketsOpen(false);
+    setActiveTab("tareas");
+    setSetupDismissed(false);
+    handleLogout();
+  }, [handleLogout, queryClient]);
+
   const allSourcesSynced = classroomConnected && moodleIcalConnected;
+
+  if (!sessionReady) {
+    return (
+      <Page className="bg-canvas text-ink-primary min-h-dvh w-full">
+        <Script src="https://accounts.google.com/gsi/client" strategy="lazyOnload" />
+        <main
+          className="w-full min-h-dvh flex items-center justify-center px-6"
+          role="status"
+          aria-label={AUTH_MESSAGES.sessionLoadingLabel}
+        >
+          <div className="w-full max-w-md space-y-3">
+            <div className="h-8 w-2/3 rounded-xl bg-surface-card animate-pulse" />
+            <div className="h-24 w-full rounded-2xl bg-surface-card animate-pulse" />
+            <div className="h-24 w-full rounded-2xl bg-surface-card animate-pulse" />
+          </div>
+        </main>
+      </Page>
+    );
+  }
+
+  if (!token) {
+    return (
+      <Page className="bg-canvas text-ink-primary min-h-dvh w-full">
+        <Script src="https://accounts.google.com/gsi/client" strategy="lazyOnload" />
+        <AuthFlow
+          initialStep={hasSeenOnboarding() ? "auth" : "welcome"}
+          initialMode="signin"
+          onSuccess={handleAuthSuccess}
+        />
+      </Page>
+    );
+  }
+
+  if (user && user.has_password === false) {
+    return (
+      <Page className="bg-canvas text-ink-primary min-h-dvh w-full">
+        <Script src="https://accounts.google.com/gsi/client" strategy="lazyOnload" />
+        <SetupCredentialsStep
+          token={token}
+          user={user}
+          onCompleted={(updatedUser) => {
+            setUser(updatedUser);
+            void writeSessionSnapshot(token, {
+              user: updatedUser,
+              classroomConnected,
+              classroomSyncStatus,
+              moodleIcalConnected,
+              moodleIcalSyncStatus,
+            });
+          }}
+          onLogout={handleLogoutAndReset}
+        />
+      </Page>
+    );
+  }
 
   return (
     <Page className="bg-canvas text-ink-primary min-h-dvh w-full">
@@ -278,11 +397,23 @@ function NavigationContent(): React.JSX.Element {
             </div>
           </div>
         )}
+        {integrationNotice && (
+          <div className="mx-auto max-w-2xl px-5 pt-4">
+            <div
+              role="alert"
+              className="rounded-xl border border-urgent-edge bg-surface-urgent px-3 py-2 text-ios-footnote text-status-urgent"
+            >
+              {integrationNotice}
+            </div>
+          </div>
+        )}
         {activeTab === "tareas" &&
-          (!allSourcesSynced ? (
+          (!(allSourcesSynced || setupDismissed) ? (
             <TareasSyncView
               classroomConnected={classroomConnected}
               moodleIcalConnected={moodleIcalConnected}
+              hasExistingTasks={assignments.length > 0}
+              onContinueToBoard={() => setSetupDismissed(true)}
               onLinkClassroom={handleLinkClassroom}
               onSubscribeMoodleIcal={handleSubscribeMoodleIcal}
             />
@@ -295,7 +426,7 @@ function NavigationContent(): React.JSX.Element {
               isOnline={isOnline}
               moodleSessionExpired={moodleSessionExpired}
               syncError={syncError}
-              onRefresh={fetchAcademicData}
+              onRefresh={handleManualSync}
               onOpenSettings={() => setActiveTab("ajustes")}
               onOpenSchedule={() => setActiveTab("horario")}
               onReconnectMoodle={() => setActiveTab("ajustes")}
@@ -359,11 +490,7 @@ function NavigationContent(): React.JSX.Element {
               onSubscribeMoodleIcal={handleSubscribeMoodleIcal}
               onClearTasks={handleClearTasks}
               onClearCourses={handleClearCourses}
-              onLogout={() => {
-                queryClient.removeQueries({ queryKey: ["secretarial"] });
-                setTicketsOpen(false);
-                handleLogout();
-              }}
+              onLogout={handleLogoutAndReset}
               onOpenLogin={() => setLoginModalOpened(true)}
               supportEntry={secretarialViewer && (
                 <SecretarialTicketsEntry {...secretarialViewer} onOpen={() => setTicketsOpen(true)} />
@@ -396,18 +523,7 @@ function NavigationContent(): React.JSX.Element {
       <LoginModal
         opened={loginModalOpened}
         onClose={() => setLoginModalOpened(false)}
-        onSuccess={(authToken, authUser) => {
-          setToken(authToken);
-          setUser({
-            id: authUser.id ?? null,
-            email: authUser.email,
-            role: authUser.role,
-            full_name: authUser.full_name ?? null,
-            is_active: authUser.is_active ?? true,
-          });
-          void hydrateSession(authToken);
-          void fetchAcademicData();
-        }}
+        onSuccess={handleAuthSuccess}
       />
     </Page>
   );

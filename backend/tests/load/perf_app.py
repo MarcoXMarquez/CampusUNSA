@@ -1,6 +1,8 @@
 """Test-only entrypoint: real app/DB/security, deterministic external HTTP boundaries."""
 
 import asyncio
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 import os
 import socket
 import time
@@ -14,6 +16,26 @@ from tests.load.seed_load_users import identity, require_isolation
 
 require_isolation()
 OriginalClient = httpx.Client
+_original_getaddrinfo = socket.getaddrinfo
+
+
+def _perf_getaddrinfo(
+    host: object, port: object, *args: object, **kwargs: object
+) -> list[tuple[object, ...]]:
+    if host == "aulavirtual.unsa.edu.pe":
+        return [
+            (
+                socket.AF_INET,
+                socket.SOCK_STREAM,
+                socket.IPPROTO_TCP,
+                "",
+                ("200.37.120.10", int(port) if isinstance(port, (int, str)) else 443),
+            )
+        ]
+    return _original_getaddrinfo(host, port, *args, **kwargs)  # type: ignore[arg-type]
+
+
+socket.getaddrinfo = _perf_getaddrinfo  # type: ignore[assignment]
 
 
 def upstream(request: httpx.Request) -> httpx.Response:
@@ -39,6 +61,8 @@ def upstream(request: httpx.Request) -> httpx.Response:
             json={
                 "email": f"{name}@unsa.edu.pe",
                 "email_verified": "true",
+                "aud": settings.GOOGLE_CLIENT_ID,
+                "iss": "https://accounts.google.com",
                 "hd": "unsa.edu.pe",
                 "name": name,
             },
@@ -105,12 +129,21 @@ httpx.get = fixture_get
 from app.main import app  # noqa: E402
 from app.core.config import settings  # noqa: E402
 
+_original_lifespan = app.router.lifespan_context
 
-@app.on_event("startup")
-async def announce_ready() -> None:
-    client = redis.Redis.from_url(settings.REDIS_URL)
-    client.sadd("perf:ready_workers", socket.gethostname())
-    client.close()
+
+@asynccontextmanager
+async def perf_lifespan(target_app: object) -> AsyncIterator[None]:
+    async with _original_lifespan(target_app):  # type: ignore[arg-type]
+        client = redis.Redis.from_url(settings.REDIS_URL)
+        try:
+            client.sadd("perf:ready_workers", socket.gethostname())
+        finally:
+            client.close()
+        yield
+
+
+app.router.lifespan_context = perf_lifespan
 
 
 class FixtureTelemetry:

@@ -1,18 +1,23 @@
 from __future__ import annotations
 
+import asyncio
 from datetime import datetime, timedelta, timezone
 import hashlib
 import hmac
 import json
 import re
 import secrets
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 import uuid
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models.user import User
+
+if TYPE_CHECKING:
+    from app.services.messaging.gateway import MessagingGatewayProtocol
 
 OtpChannel = Literal["whatsapp", "telegram"]
 
@@ -85,6 +90,72 @@ class ChannelIdentifierConflictError(OtpError):
             message=f"This {label} is already linked to another student account.",
             status_code=409,
         )
+
+
+class InboundOnlyOtpError(OtpError):
+    def __init__(self) -> None:
+        super().__init__(
+            code="OTP_INBOUND_ONLY",
+            message="Send this code directly from your WhatsApp or Telegram account to verify ownership.",
+            status_code=400,
+        )
+
+
+class OtpDeliveryError(OtpError):
+    def __init__(self) -> None:
+        super().__init__(
+            code="OTP_DELIVERY_UNAVAILABLE",
+            message="Outbound verification message could not be delivered. Use the bot link instead.",
+            status_code=503,
+        )
+
+
+_CHECK_AND_RECORD_OTP_LUA = """
+local raw = redis.call('GET', KEYS[1])
+if not raw then
+    return {'EXPIRED', 0}
+end
+local ok, state = pcall(cjson.decode, raw)
+if not ok or type(state) ~= 'table' then
+    redis.call('DEL', KEYS[1])
+    return {'EXPIRED', 0}
+end
+local mode = state['mode'] or 'inbound'
+if ARGV[2] == '1' and mode ~= 'outbound' then
+    return {'INBOUND_ONLY', 0}
+end
+local expected_target = state['target_identifier'] or ''
+if ARGV[2] == '1' and expected_target ~= ARGV[3] then
+    local attempts = (tonumber(state['attempts']) or 0) + 1
+    local max_attempts = tonumber(ARGV[4])
+    if attempts >= max_attempts then
+        redis.call('DEL', KEYS[1])
+        return {'MAX_ATTEMPTS', 0}
+    end
+    state['attempts'] = attempts
+    local ttl = redis.call('TTL', KEYS[1])
+    if ttl <= 0 then ttl = tonumber(ARGV[5]) end
+    redis.call('SETEX', KEYS[1], ttl, cjson.encode(state))
+    return {'INVALID', max_attempts - attempts}
+end
+if (state['code_hash'] or '') ~= ARGV[1] then
+    local attempts = (tonumber(state['attempts']) or 0) + 1
+    local max_attempts = tonumber(ARGV[4])
+    if attempts >= max_attempts then
+        redis.call('DEL', KEYS[1])
+        if state['code_hash'] and state['code_hash'] ~= '' then
+            redis.call('DEL', ARGV[6])
+        end
+        return {'MAX_ATTEMPTS', 0}
+    end
+    state['attempts'] = attempts
+    local ttl = redis.call('TTL', KEYS[1])
+    if ttl <= 0 then ttl = tonumber(ARGV[5]) end
+    redis.call('SETEX', KEYS[1], ttl, cjson.encode(state))
+    return {'INVALID', max_attempts - attempts}
+end
+return {'OK', state['code_hash']}
+"""
 
 
 class OTPService:
@@ -169,13 +240,49 @@ class OTPService:
             redis_client.delete(user_key)
 
     @classmethod
+    def _dispatch_outbound_sync(
+        cls,
+        gateway: MessagingGatewayProtocol | None,
+        identifier: str,
+        otp_code: str,
+    ) -> None:
+        if gateway is None:
+            raise OtpDeliveryError()
+        message = (
+            f"CampusUNSA verification code: {otp_code}. "
+            "It expires in 5 minutes. Do not share this code."
+        )
+        try:
+            sent = asyncio.run(gateway.send_text(identifier, message))
+        except Exception as exc:
+            raise OtpDeliveryError() from exc
+        if not sent:
+            raise OtpDeliveryError()
+
+    @classmethod
     def generate_otp(
         cls,
         redis_client: Any,
         *,
         user: User,
         channel: OtpChannel = "whatsapp",
-    ) -> tuple[str, int, datetime, str | None]:
+        identifier: str | None = None,
+        db: Session | None = None,
+        gateway: MessagingGatewayProtocol | None = None,
+    ) -> tuple[str | None, int, datetime, str | None, Literal["inbound", "outbound"]]:
+        cleaned_identifier = (identifier or "").strip()
+        mode: Literal["inbound", "outbound"] = "outbound" if cleaned_identifier else "inbound"
+        normalized_target: str | None = None
+        if mode == "outbound":
+            normalized_target = cls.normalize_identifier(channel, cleaned_identifier)
+            if db is not None:
+                if channel == "whatsapp":
+                    existing = db.query(User).filter(User.phone_number == normalized_target).first()
+                else:
+                    existing = db.query(User).filter(User.telegram_chat_id == normalized_target).first()
+                if existing is not None and existing.id != user.id:
+                    raise ChannelIdentifierConflictError(channel)
+
         rate_key = cls._rate_limit_key(user.id)
         request_count = int(redis_client.incr(rate_key))
         if request_count == 1:
@@ -199,28 +306,38 @@ class OTPService:
             otp_code = f"{secrets.randbelow(900000) + 100000}"
             code_hash = cls._hash_code(channel, otp_code)
 
-        state_payload = json.dumps(
-            {
-                "channel": channel,
-                "code_hash": code_hash,
-                "attempts": 0,
-            }
-        )
+        if mode == "outbound" and normalized_target is not None:
+            cls._dispatch_outbound_sync(gateway, normalized_target, otp_code)
+
+        state_dict: dict[str, Any] = {
+            "channel": channel,
+            "code_hash": code_hash,
+            "attempts": 0,
+            "mode": mode,
+        }
+        if normalized_target is not None:
+            state_dict["target_identifier"] = normalized_target
+        state_payload = json.dumps(state_dict)
+
         user_key = cls._user_key(user.id, channel)
         lookup_key = cls._lookup_key(channel, code_hash)
         pipeline_factory = getattr(redis_client, "pipeline", None)
         if callable(pipeline_factory):
             pipe = pipeline_factory(transaction=False)
             pipe.setex(name=user_key, time=ttl_seconds, value=state_payload)
-            pipe.setex(name=lookup_key, time=ttl_seconds, value=str(user.id))
+            if mode == "inbound":
+                pipe.setex(name=lookup_key, time=ttl_seconds, value=str(user.id))
             pipe.execute()
         else:
             redis_client.setex(name=user_key, time=ttl_seconds, value=state_payload)
-            redis_client.setex(name=lookup_key, time=ttl_seconds, value=str(user.id))
+            if mode == "inbound":
+                redis_client.setex(name=lookup_key, time=ttl_seconds, value=str(user.id))
 
         expires_at = datetime.now(timezone.utc) + timedelta(seconds=ttl_seconds)
+        if mode == "outbound":
+            return None, ttl_seconds, expires_at, None, "outbound"
         deep_link_url = cls._build_deep_link(channel, otp_code)
-        return otp_code, ttl_seconds, expires_at, deep_link_url
+        return otp_code, ttl_seconds, expires_at, deep_link_url, "inbound"
 
     @classmethod
     def verify_and_bind(
@@ -236,6 +353,7 @@ class OTPService:
         normalized_identifier = cls.normalize_identifier(channel, identifier)
         cleaned_code = (submitted_code or "").strip()
         submitted_hash = cls._hash_code(channel, cleaned_code)
+        require_outbound = user is not None
 
         target_user = user
         if target_user is None:
@@ -253,35 +371,70 @@ class OTPService:
                 raise OtpExpiredError()
 
         user_key = cls._user_key(target_user.id, channel)
-        raw_state = cls._decode_redis_value(redis_client.get(user_key))
-        if not raw_state:
-            raise OtpExpiredError()
-
-        try:
-            state = json.loads(raw_state)
-        except (ValueError, TypeError) as exc:
-            cls._clear_active_keys(redis_client, user_id=target_user.id, channel=channel)
-            raise OtpExpiredError() from exc
-
-        expected_hash = str(state.get("code_hash", ""))
-        attempts = int(state.get("attempts", 0))
-
-        if not expected_hash or not hmac.compare_digest(expected_hash, submitted_hash):
-            attempts += 1
-            if attempts >= settings.OTP_MAX_ATTEMPTS:
-                cls._clear_active_keys(
-                    redis_client,
-                    user_id=target_user.id,
-                    channel=channel,
-                    code_hash=expected_hash or None,
-                )
+        eval_fn = getattr(redis_client, "eval", None)
+        if callable(eval_fn):
+            lookup_prefix = f"otp:lookup:{channel}:"
+            result = eval_fn(
+                _CHECK_AND_RECORD_OTP_LUA,
+                1,
+                user_key,
+                submitted_hash,
+                "1" if require_outbound else "0",
+                normalized_identifier,
+                settings.OTP_MAX_ATTEMPTS,
+                settings.OTP_TTL_SECONDS,
+                f"{lookup_prefix}{submitted_hash}",
+            )
+            status_code = cls._decode_redis_value(result[0]) if result else "EXPIRED"
+            if status_code == "EXPIRED":
+                raise OtpExpiredError()
+            if status_code == "INBOUND_ONLY":
+                raise InboundOnlyOtpError()
+            if status_code == "MAX_ATTEMPTS":
                 raise OtpMaxAttemptsExceededError()
+            if status_code == "INVALID":
+                remaining = int(result[1]) if len(result) > 1 else 0
+                raise InvalidOtpError(attempts_remaining=max(0, remaining))
+            expected_hash = cls._decode_redis_value(result[1]) or submitted_hash
+        else:
+            raw_state = cls._decode_redis_value(redis_client.get(user_key))
+            if not raw_state:
+                raise OtpExpiredError()
 
-            remaining_ttl = int(redis_client.ttl(user_key))
-            ttl_to_keep = remaining_ttl if remaining_ttl > 0 else settings.OTP_TTL_SECONDS
-            state["attempts"] = attempts
-            redis_client.setex(name=user_key, time=ttl_to_keep, value=json.dumps(state))
-            raise InvalidOtpError(attempts_remaining=settings.OTP_MAX_ATTEMPTS - attempts)
+            try:
+                state = json.loads(raw_state)
+            except (ValueError, TypeError) as exc:
+                cls._clear_active_keys(redis_client, user_id=target_user.id, channel=channel)
+                raise OtpExpiredError() from exc
+
+            mode = state.get("mode", "inbound")
+            if require_outbound and mode != "outbound":
+                raise InboundOnlyOtpError()
+
+            expected_hash = str(state.get("code_hash", ""))
+            attempts = int(state.get("attempts", 0))
+            expected_target = str(state.get("target_identifier", ""))
+            target_matches = (not require_outbound) or (
+                bool(expected_target)
+                and hmac.compare_digest(normalized_identifier, expected_target)
+            )
+
+            if not expected_hash or not hmac.compare_digest(expected_hash, submitted_hash) or not target_matches:
+                attempts += 1
+                if attempts >= settings.OTP_MAX_ATTEMPTS:
+                    cls._clear_active_keys(
+                        redis_client,
+                        user_id=target_user.id,
+                        channel=channel,
+                        code_hash=expected_hash or None,
+                    )
+                    raise OtpMaxAttemptsExceededError()
+
+                remaining_ttl = int(redis_client.ttl(user_key))
+                ttl_to_keep = remaining_ttl if remaining_ttl > 0 else settings.OTP_TTL_SECONDS
+                state["attempts"] = attempts
+                redis_client.setex(name=user_key, time=ttl_to_keep, value=json.dumps(state))
+                raise InvalidOtpError(attempts_remaining=settings.OTP_MAX_ATTEMPTS - attempts)
 
         if channel == "whatsapp":
             existing = db.query(User).filter(User.phone_number == normalized_identifier).first()
@@ -296,7 +449,11 @@ class OTPService:
             target_user.telegram_chat_id = normalized_identifier
             welcome_message = "Telegram linked successfully to your CampusUNSA account."
 
-        db.commit()
+        try:
+            db.commit()
+        except IntegrityError as exc:
+            db.rollback()
+            raise ChannelIdentifierConflictError(channel) from exc
         cls._clear_active_keys(
             redis_client,
             user_id=target_user.id,

@@ -23,6 +23,12 @@ const CACHEABLE_API_SUFFIXES = [
   "/dutic/ical/status",
 ];
 
+function decodeBase64UrlSegment(segment) {
+  const normalized = segment.replace(/-/g, "+").replace(/_/g, "/");
+  const padding = "===".slice((normalized.length + 3) % 4);
+  return atob(`${normalized}${padding}`);
+}
+
 function extractSubjectFromAuth(authHeader) {
   if (!authHeader || !authHeader.startsWith("Bearer ")) {
     return null;
@@ -33,15 +39,14 @@ function extractSubjectFromAuth(authHeader) {
   }
   try {
     const parts = token.split(".");
-    if (parts.length < 2) {
-      return "anon";
+    if (parts.length < 2 || !parts[1]) {
+      return null;
     }
-    const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
-    const json = atob(base64);
+    const json = decodeBase64UrlSegment(parts[1]);
     const payload = JSON.parse(json);
-    return payload.sub ? String(payload.sub) : "anon";
+    return payload.sub ? String(payload.sub) : null;
   } catch {
-    return "anon";
+    return null;
   }
 }
 
@@ -158,7 +163,9 @@ async function handleNavigationRequest(request) {
     const networkResponse = await fetch(request, { signal: controller.signal });
     clearTimeout(timeoutId);
     if (networkResponse && networkResponse.ok) {
-      await shellCache.put("/", networkResponse.clone());
+      const requestUrl = new URL(request.url);
+      const cacheKey = requestUrl.pathname === "/" ? "/" : request.url;
+      await shellCache.put(cacheKey, networkResponse.clone());
     }
     return networkResponse;
   } catch {
@@ -225,7 +232,7 @@ async function handleApiRequest(request, requiresAuth) {
   }
 
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 2500);
+  const timeoutId = setTimeout(() => controller.abort(), 8000);
 
   try {
     const networkResponse = await fetch(request, { signal: controller.signal });

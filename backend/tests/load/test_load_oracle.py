@@ -22,6 +22,7 @@ def test_bash_oracle_propagates_performance_result(
     commands = {
         "git": "exit 0",
         "docker": 'if [ "$2" = "ps" ]; then echo backend; fi\nexit 0',
+        "node": "exit 0",
         "python3": f"echo 'controlled performance result'\nexit {load_exit}",
     }
     for name, body in commands.items():

@@ -1,8 +1,11 @@
 from unittest.mock import patch, MagicMock
 import uuid
+import pytest
 from fastapi.testclient import TestClient
 
-from app.core.security import hash_password
+from app.core.config import settings
+from app.core.security import create_access_token, hash_password
+from app.models.user import User, UserProfile
 
 
 def test_login_rejects_external_email_domain(client: TestClient):
@@ -68,6 +71,7 @@ def test_login_success_with_institutional_email(client: TestClient, mock_db_sess
     mock_user.email = "mromero@unsa.edu.pe"
     mock_user.role = "student"
     mock_user.full_name = "Marco Romero"
+    mock_user.avatar_url = None
 
     with patch("app.api.v1.auth.verify_google_id_token", return_value=mock_payload), \
          patch("app.api.v1.auth.get_or_create_user", return_value=mock_user):
@@ -97,6 +101,7 @@ def test_get_current_user_me_authenticated(client: TestClient):
     mock_user.email = "mromero@unsa.edu.pe"
     mock_user.role = "student"
     mock_user.full_name = "Marco Romero"
+    mock_user.avatar_url = None
 
     app.dependency_overrides[_resolve_authenticated_user] = lambda: mock_user
     try:
@@ -141,11 +146,12 @@ def test_login_rejects_demo_token_bypass(client: TestClient):
 
 def test_email_password_login_success_with_institutional_email(client: TestClient, mock_db_session: MagicMock):
     """
-    Valid @unsa.edu.pe credentials register a student with password_hash and authenticate subsequent logins.
+    Unprovisioned @unsa.edu.pe emails are rejected on /auth/login (preventing squatting),
+    while pre-provisioned accounts with valid PBKDF2 password hashes authenticate cleanly.
     """
     mock_db_session.query.return_value.filter.return_value.first.return_value = None
 
-    signup_response = client.post(
+    unprovisioned_response = client.post(
         "/api/v1/auth/login",
         json={
             "email": "alumnosistema@unsa.edu.pe",
@@ -154,12 +160,8 @@ def test_email_password_login_success_with_institutional_email(client: TestClien
         },
     )
 
-    assert signup_response.status_code == 200
-    signup_data = signup_response.json()
-    assert "access_token" in signup_data
-    assert signup_data["token_type"] == "bearer"
-    assert signup_data["user"]["email"] == "alumnosistema@unsa.edu.pe"
-    assert signup_data["user"]["role"] == "student"
+    assert unprovisioned_response.status_code == 401
+    assert unprovisioned_response.json()["detail"]["code"] == "INVALID_CREDENTIALS"
 
     existing_user = MagicMock()
     existing_user.id = uuid.UUID("b4f2c001-0000-0000-0000-000000000099")
@@ -167,6 +169,7 @@ def test_email_password_login_success_with_institutional_email(client: TestClien
     existing_user.role = "student"
     existing_user.is_active = True
     existing_user.full_name = "Alumno Sistema"
+    existing_user.avatar_url = None
     existing_user.password_hash = hash_password("validpassword123")
     mock_db_session.query.return_value.filter.return_value.first.return_value = existing_user
 
@@ -182,6 +185,41 @@ def test_email_password_login_success_with_institutional_email(client: TestClien
     signin_data = signin_response.json()
     assert "access_token" in signin_data
     assert signin_data["user"]["email"] == "alumnosistema@unsa.edu.pe"
+
+
+def test_google_oauth_clears_unverified_password_and_rejects_inactive_user(
+    client: TestClient,
+    mock_db_session: MagicMock,
+):
+    unverified_user = MagicMock()
+    unverified_user.id = uuid.UUID("b4f2c001-0000-0000-0000-000000000150")
+    unverified_user.email = "student@unsa.edu.pe"
+    unverified_user.role = "student"
+    unverified_user.is_active = True
+    unverified_user.email_verified = False
+    unverified_user.password_hash = "pbkdf2_sha256$1000$aa$bb"
+    unverified_user.full_name = "Student"
+    unverified_user.avatar_url = None
+    unverified_user.profile = None
+    mock_db_session.query.return_value.filter.return_value.first.return_value = unverified_user
+
+    with patch(
+        "app.api.v1.auth.verify_google_id_token",
+        return_value={"email": "Student@unsa.edu.pe", "name": "Student"},
+    ):
+        ok_resp = client.post("/api/v1/auth/google", json={"token": "valid-google-token"})
+    assert ok_resp.status_code == 200
+    assert unverified_user.email_verified is True
+    assert unverified_user.password_hash is None
+
+    unverified_user.is_active = False
+    with patch(
+        "app.api.v1.auth.verify_google_id_token",
+        return_value={"email": "student@unsa.edu.pe", "name": "Student"},
+    ):
+        inactive_resp = client.post("/api/v1/auth/google", json={"token": "valid-google-token"})
+    assert inactive_resp.status_code == 403
+    assert inactive_resp.json()["detail"]["code"] == "USER_INACTIVE"
 
 
 def test_email_password_login_rejects_wrong_password(client: TestClient, mock_db_session: MagicMock):
@@ -266,3 +304,146 @@ def test_email_password_login_rejects_empty_password(client: TestClient):
     data = response.json()
     assert data["detail"]["code"] == "INVALID_CREDENTIALS"
     assert "empty" in data["detail"]["message"].lower()
+
+
+@pytest.mark.parametrize(
+    ("environment", "iterations"), [("production", 600_000), (" Performance ", 1_000)],
+)
+def test_google_verified_user_sets_credentials_and_logs_in_by_username(
+    client: TestClient,
+    mock_db_session: MagicMock,
+    monkeypatch: pytest.MonkeyPatch,
+    environment: str,
+    iterations: int,
+) -> None:
+    """
+    A Google-verified user with no password yet receives has_password=False,
+    binds a unique username and password via POST /api/v1/auth/credentials,
+    and can subsequently sign in with username + password via POST /api/v1/auth/login.
+    """
+    monkeypatch.setattr(settings, "ENVIRONMENT", environment)
+    user = User(
+        id=uuid.UUID("b4f2c001-0000-0000-0000-000000000201"),
+        email="mamanipro@unsa.edu.pe",
+        role="student",
+        is_active=True,
+        email_verified=True,
+        password_hash=None,
+    )
+    user.profile = UserProfile(user_id=user.id, full_name="Mamani Pro")
+
+    # 1. Google OAuth sign-in reports has_password=False
+    mock_db_session.query.return_value.filter.return_value.first.return_value = user
+    with patch(
+        "app.api.v1.auth.verify_google_id_token",
+        return_value={"email": "mamanipro@unsa.edu.pe", "name": "Mamani Pro"},
+    ):
+        google_resp = client.post("/api/v1/auth/google", json={"token": "valid-google-token"})
+
+    assert google_resp.status_code == 200
+    google_data = google_resp.json()
+    assert google_data["user"]["has_password"] is False
+    assert google_data["user"]["username"] is None
+    access_token = google_data["access_token"]
+
+    # 2. Bind username + password on the verified account
+    # First query resolves current user by id, second checks username uniqueness (None = available)
+    mock_db_session.query.return_value.filter.return_value.first.side_effect = [user, None]
+    creds_resp = client.post(
+        "/api/v1/auth/credentials",
+        headers={"Authorization": f"Bearer {access_token}"},
+        json={"username": "Mamani.Pro", "password": "SecurePassword2026"},
+    )
+
+    assert creds_resp.status_code == 200
+    creds_data = creds_resp.json()
+    assert creds_data["username"] == "mamani.pro"
+    assert creds_data["has_password"] is True
+    assert user.username == "mamani.pro"
+    assert user.password_hash is not None
+    assert user.password_hash.split("$")[1] == str(iterations)
+
+    # 3. Subsequent login using username (without @unsa.edu.pe) succeeds
+    mock_db_session.query.return_value.filter.return_value.first.side_effect = None
+    mock_db_session.query.return_value.filter.return_value.first.return_value = user
+    login_resp = client.post(
+        "/api/v1/auth/login",
+        json={"identifier": "mamani.pro", "password": "SecurePassword2026"},
+    )
+
+    assert login_resp.status_code == 200
+    login_data = login_resp.json()
+    assert "access_token" in login_data
+    assert login_data["user"]["email"] == "mamanipro@unsa.edu.pe"
+    assert login_data["user"]["username"] == "mamani.pro"
+    assert login_data["user"]["has_password"] is True
+
+
+def test_set_credentials_rejects_duplicate_username_and_unverified_account(
+    client: TestClient,
+    mock_db_session: MagicMock,
+):
+    """
+    POST /api/v1/auth/credentials must reject unverified accounts (403),
+    duplicate usernames (409), invalid username formats (400), and weak passwords (400).
+    """
+    verified_user = User(
+        id=uuid.UUID("b4f2c001-0000-0000-0000-000000000202"),
+        email="alumno1@unsa.edu.pe",
+        role="student",
+        is_active=True,
+        email_verified=True,
+    )
+    other_user = User(
+        id=uuid.UUID("b4f2c001-0000-0000-0000-000000000203"),
+        email="alumno2@unsa.edu.pe",
+        role="student",
+        is_active=True,
+        email_verified=True,
+    )
+    token = create_access_token(
+        data={"sub": str(verified_user.id), "email": verified_user.email, "role": "student"}
+    )
+
+    # Duplicate username -> 409 USERNAME_TAKEN
+    mock_db_session.query.return_value.filter.return_value.first.side_effect = [
+        verified_user,
+        other_user,
+    ]
+    dup_resp = client.post(
+        "/api/v1/auth/credentials",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"username": "taken_user", "password": "ValidPassword123"},
+    )
+    assert dup_resp.status_code == 409
+    assert dup_resp.json()["detail"]["code"] == "USERNAME_TAKEN"
+
+    # Invalid username format (contains @ or spaces) -> 400 INVALID_USERNAME
+    mock_db_session.query.return_value.filter.return_value.first.side_effect = [verified_user]
+    bad_user_resp = client.post(
+        "/api/v1/auth/credentials",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"username": "bad user@name", "password": "ValidPassword123"},
+    )
+    assert bad_user_resp.status_code == 400
+    assert bad_user_resp.json()["detail"]["code"] == "INVALID_USERNAME"
+
+    # Unverified account -> 403 EMAIL_NOT_VERIFIED
+    unverified_user = User(
+        id=uuid.UUID("b4f2c001-0000-0000-0000-000000000204"),
+        email="unverified@unsa.edu.pe",
+        role="student",
+        is_active=True,
+        email_verified=False,
+    )
+    unverified_token = create_access_token(
+        data={"sub": str(unverified_user.id), "email": unverified_user.email, "role": "student"}
+    )
+    mock_db_session.query.return_value.filter.return_value.first.side_effect = [unverified_user]
+    unverified_resp = client.post(
+        "/api/v1/auth/credentials",
+        headers={"Authorization": f"Bearer {unverified_token}"},
+        json={"username": "new_user", "password": "ValidPassword123"},
+    )
+    assert unverified_resp.status_code == 403
+    assert unverified_resp.json()["detail"]["code"] == "EMAIL_NOT_VERIFIED"

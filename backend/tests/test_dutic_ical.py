@@ -791,3 +791,19 @@ def test_parse_ical_content_generates_deterministic_uid_when_uid_missing() -> No
     assert parsed_ab["Practica Calificada 1"] != parsed_ab["Examen Parcial"]
 
 
+def test_parse_ical_content_defaults_floating_and_date_only_to_america_lima() -> None:
+    """Floating and date-only iCal timestamps must resolve in America/Lima (UTC-5) before UTC conversion."""
+    from datetime import datetime, timezone
+    from app.services.dutic.dutic_ical import DuticIcalService
+
+    ics = (
+        "BEGIN:VCALENDAR\nVERSION:2.0\n"
+        "BEGIN:VEVENT\nSUMMARY:Floating Event\nDTEND:20261120T180000\nCATEGORIES:IS_1\nEND:VEVENT\n"
+        "BEGIN:VEVENT\nSUMMARY:DateOnly Event\nDTEND;VALUE=DATE:20261120\nCATEGORIES:IS_1\nEND:VEVENT\n"
+        "END:VCALENDAR\n"
+    )
+    parsed = {item["title"]: item["due_date"] for item in DuticIcalService.parse_ical_content(ics)}
+    assert parsed["Floating Event"] == datetime(2026, 11, 20, 23, 0, tzinfo=timezone.utc)
+    assert parsed["DateOnly Event"] == datetime(2026, 11, 21, 4, 59, tzinfo=timezone.utc)
+
+

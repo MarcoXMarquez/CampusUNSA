@@ -99,6 +99,15 @@ export function FocusSessionProvider({ children }: { children: ReactNode }) {
     };
   }, [session, save]);
 
+  useEffect(() => {
+    return () => {
+      if (audio.current) {
+        void audio.current.close().catch(() => undefined);
+        audio.current = null;
+      }
+    };
+  }, []);
+
   const start = () => {
     if (session.endsAt !== null) return;
     if (typeof AudioContext !== "undefined") {

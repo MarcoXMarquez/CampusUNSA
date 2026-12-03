@@ -7,7 +7,6 @@ import {
   BlockTitle,
   List,
   ListItem,
-  Toggle,
   Dialog,
   DialogButton,
 } from "konsta/react";
@@ -72,7 +71,6 @@ export function AjustesView({
   const [whatsappSheetOpened, setWhatsappSheetOpened] = useState<boolean>(false);
   const [icalDialogOpened, setIcalDialogOpened] = useState<boolean>(false);
   const [icalUrl, setIcalUrl] = useState<string>("");
-  const [showSandbox, setShowSandbox] = useState<boolean>(false);
   const [cleaningTasks, setCleaningTasks] = useState<boolean>(false);
   const [cleaningCourses, setCleaningCourses] = useState<boolean>(false);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
@@ -196,11 +194,12 @@ export function AjustesView({
               </span>
             }
             media={
-              user.profile?.avatar_url ? (
+              (user.avatar_url || user.profile?.avatar_url) ? (
                 /* eslint-disable-next-line @next/next/no-img-element */
                 <img
-                  src={user.profile.avatar_url}
+                  src={user.avatar_url || user.profile?.avatar_url || ""}
                   alt={messages.avatarAlt}
+                  referrerPolicy="no-referrer"
                   className="w-10 h-10 rounded-full object-cover"
                 />
               ) : (
@@ -242,16 +241,6 @@ export function AjustesView({
 
       <BlockTitle>Pruebas y Depuración</BlockTitle>
       <List strong inset className="my-0">
-        <ListItem
-          title={messages.sandbox}
-          subtitle={messages.sandboxHint}
-          after={
-            <Toggle
-              checked={showSandbox}
-              onChange={() => setShowSandbox(!showSandbox)}
-            />
-          }
-        />
         <ListItem
           link
           title={messages.removeTasks}

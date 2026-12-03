@@ -218,6 +218,8 @@ class StudentBrowser(FastHttpUser):
             payload = {"code": "perf-code-123"}
         elif case.path.endswith("/auth/google"):
             payload = {"token": self.account["identity"]}
+        elif case.path.endswith("/auth/credentials"):
+            payload = {"username": self.account["identity"], "password": "perfpassword123"}
         elif case.path.endswith("/auth/login"):
             payload = {
                 "email": f"{self.account['identity']}@unsa.edu.pe",
@@ -317,6 +319,8 @@ class StudentBrowser(FastHttpUser):
                         response.success()
                     else:
                         assert body["status"] == "queued"
+                elif case.path.endswith("/auth/credentials"):
+                    assert body["username"] == self.account["identity"] and body["has_password"] is True
                 elif case.path.endswith("/webhooks/telegram"):
                     assert body["ok"] is True
                 elif case.path.endswith("/calendar/subscription"):
@@ -418,7 +422,7 @@ class StudentBrowser(FastHttpUser):
                 elif case.path.endswith("/auth/otp/generate"):
                     assert len(body["otp_code"]) == 6 and body["expires_in_seconds"] == 300
                 elif case.path.endswith("/auth/otp/verify"):
-                    assert body["detail"]["code"] in ("OTP_EXPIRED", "INVALID_OTP")
+                    assert body["detail"]["code"] in ("OTP_EXPIRED", "INVALID_OTP", "OTP_INBOUND_ONLY")
                     response.success()
                 elif case.path.endswith("/auth/otp/status"):
                     assert "whatsapp_connected" in body and "telegram_connected" in body

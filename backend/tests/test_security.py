@@ -27,10 +27,11 @@ def test_validate_institutional_email_valid():
 
 
 def test_validate_institutional_email_invalid():
-    with pytest.raises(HTTPException) as exc_info:
-        validate_institutional_email("intruder@yahoo.com")
-    assert exc_info.value.status_code == 403
-    assert exc_info.value.detail["code"] == "DOMAIN_NOT_ALLOWED"
+    for bad_email in ("intruder@yahoo.com", "@unsa.edu.pe", "a b@unsa.edu.pe"):
+        with pytest.raises(HTTPException) as exc_info:
+            validate_institutional_email(bad_email)
+        assert exc_info.value.status_code == 403
+        assert exc_info.value.detail["code"] == "DOMAIN_NOT_ALLOWED"
 
 
 def test_create_and_decode_access_token():
@@ -48,17 +49,47 @@ def test_decode_invalid_token():
     assert exc_info.value.detail["code"] == "INVALID_CREDENTIALS"
 
 
-def test_verify_google_id_token_success():
+def test_verify_google_id_token_success(monkeypatch):
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "GOOGLE_CLIENT_ID", "test-google-client-id")
     mock_response = MagicMock()
     mock_response.status_code = 200
-    mock_response.json.return_value = {"email": "user@unsa.edu.pe", "name": "Test User"}
+    mock_response.json.return_value = {
+        "email": "user@unsa.edu.pe",
+        "name": "Test User",
+        "aud": "test-google-client-id",
+        "iss": "https://accounts.google.com",
+        "email_verified": "true",
+    }
 
-    with patch("httpx.get", return_value=mock_response):
+    with patch("httpx.get", return_value=mock_response) as mock_get:
         payload = verify_google_id_token("mock-token")
     assert payload["email"] == "user@unsa.edu.pe"
+    assert mock_get.call_args.kwargs["params"] == {"id_token": "mock-token"}
 
 
-def test_verify_google_id_token_failure_status():
+def test_verify_google_id_token_rejects_bad_audience_issuer_or_unverified(monkeypatch):
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "GOOGLE_CLIENT_ID", "test-google-client-id")
+    for bad_claims in (
+        {"email": "user@unsa.edu.pe", "aud": "wrong-client", "iss": "https://accounts.google.com", "email_verified": "true"},
+        {"email": "user@unsa.edu.pe", "aud": "test-google-client-id", "iss": "https://evil.example", "email_verified": "true"},
+        {"email": "user@unsa.edu.pe", "aud": "test-google-client-id", "iss": "https://accounts.google.com", "email_verified": "false"},
+    ):
+        mock_response = MagicMock()
+        mock_response.status_code = 200
+        mock_response.json.return_value = bad_claims
+        with patch("httpx.get", return_value=mock_response):
+            with pytest.raises(ValueError):
+                verify_google_id_token("mock-token")
+
+
+def test_verify_google_id_token_failure_status(monkeypatch):
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "GOOGLE_CLIENT_ID", "test-google-client-id")
     mock_response = MagicMock()
     mock_response.status_code = 400
 
@@ -67,7 +98,10 @@ def test_verify_google_id_token_failure_status():
             verify_google_id_token("invalid-token")
 
 
-def test_verify_google_id_token_missing_email():
+def test_verify_google_id_token_missing_email(monkeypatch):
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "GOOGLE_CLIENT_ID", "test-google-client-id")
     mock_response = MagicMock()
     mock_response.status_code = 200
     mock_response.json.return_value = {"name": "No Email"}
@@ -154,7 +188,7 @@ def test_get_or_create_user_new():
 
 def test_password_hash_and_verify_roundtrip():
     hashed = hash_password("unsaSecret2026")
-    assert hashed.startswith("pbkdf2_sha256$100000$")
+    assert hashed.startswith("pbkdf2_sha256$600000$")
     assert verify_password("unsaSecret2026", hashed) is True
     assert verify_password("wrongPassword", hashed) is False
     assert verify_password("unsaSecret2026", None) is False
@@ -190,6 +224,7 @@ def test_settings_fail_closed_in_production():
 
     valid_prod = Settings(
         ENVIRONMENT="production",
+        DEBUG=False,
         SECRET_KEY="prod_jwt_secret_strong_value_123456",
         ENCRYPTION_KEY="prod_enc_key_distinct_strong_value",
         POSTGRES_PASSWORD="prod_db_password_strong_value",

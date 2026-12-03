@@ -14,6 +14,7 @@ from app.models.user import User
 from app.services.messaging.gateway import MessagingGatewayProtocol
 
 logger = logging.getLogger(__name__)
+MAX_NOTIFICATION_ATTEMPTS = 8
 
 
 async def send_resolution(
@@ -30,11 +31,15 @@ async def send_resolution(
 
 
 def dispatch_ticket_notification(db: Session, gateway: MessagingGatewayProtocol) -> bool:
-    """Claim one due job without blocking concurrent workers or exposing private resolution text."""
+    """Claim one due job without blocking concurrent workers or holding DB locks during HTTP I/O."""
     now = datetime.now(timezone.utc)
     notice = db.scalar(
         select(TicketNotification)
-        .where(TicketNotification.whatsapp_sent_at.is_(None), TicketNotification.next_attempt_at <= now)
+        .where(
+            TicketNotification.whatsapp_sent_at.is_(None),
+            TicketNotification.next_attempt_at <= now,
+            TicketNotification.attempts < MAX_NOTIFICATION_ATTEMPTS,
+        )
         .order_by(TicketNotification.next_attempt_at, TicketNotification.id)
         .limit(1)
         .with_for_update(skip_locked=True)
@@ -42,17 +47,37 @@ def dispatch_ticket_notification(db: Session, gateway: MessagingGatewayProtocol)
     if notice is None:
         db.rollback()
         return False
-    phone = db.scalar(select(User.phone_number).where(
-        User.id == notice.student_id, User.role == "student", User.is_active.is_(True),
-    ).with_for_update(of=User))
+
+    notice_id = notice.id
+    tracking_code = notice.tracking_code
+    phone = db.scalar(
+        select(User.phone_number).where(
+            User.id == notice.student_id,
+            User.role == "student",
+            User.is_active.is_(True),
+        )
+    )
     if not phone:
-        notice.next_attempt_at = now + timedelta(hours=1)
-    elif asyncio.run(send_resolution(gateway, phone, notice.tracking_code)):
-        notice.whatsapp_sent_at = datetime.now(timezone.utc)
-    else:
-        notice.attempts += 1
-        notice.next_attempt_at = now + timedelta(seconds=min(3600, 2 ** min(notice.attempts, 12)))
+        notice.attempts = MAX_NOTIFICATION_ATTEMPTS
+        notice.next_attempt_at = now + timedelta(hours=24)
+        db.commit()
+        return True
+
+    # Short lease releases the row lock before external HTTP dispatch.
+    notice.next_attempt_at = now + timedelta(seconds=30)
     db.commit()
+
+    sent = asyncio.run(send_resolution(gateway, phone, tracking_code))
+    locked_notice = db.scalar(select(TicketNotification).where(TicketNotification.id == notice_id))
+    if locked_notice is not None:
+        if sent:
+            locked_notice.whatsapp_sent_at = datetime.now(timezone.utc)
+        else:
+            locked_notice.attempts += 1
+            locked_notice.next_attempt_at = datetime.now(timezone.utc) + timedelta(
+                seconds=min(3600, 2 ** min(locked_notice.attempts, 12))
+            )
+        db.commit()
     return True
 
 

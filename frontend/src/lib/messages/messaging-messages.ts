@@ -47,6 +47,8 @@ export const MESSAGING_MESSAGES = {
     telegram: "Ej. 987654321",
   } satisfies Record<MessagingChannel, string>,
   manualVerifyButton: "Verificar y vincular",
+  sendOutboundCodeButton: "Enviar código a mi número/chat",
+  outboundCodeSentNotice: "Código enviado. Revisa tus mensajes e ingrésalo debajo.",
   regenerateButton: "Generar nuevo código",
   resendCooldownPrefix: "Nuevo código en",
   authRequiredError: "Inicia sesión institucional para vincular tu canal.",

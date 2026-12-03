@@ -35,7 +35,11 @@ from app.services.messaging.webhook_queue import (
 logger = logging.getLogger(__name__)
 router = APIRouter()
 MAX_BODY_BYTES = 256 * 1024
-QUEUE_TIMEOUT_SECONDS = 0.25
+QUEUE_TIMEOUT_SECONDS = (
+    2.0
+    if settings.REDIS_URL.startswith("rediss://")
+    else settings.WEBHOOK_QUEUE_TIMEOUT_SECONDS
+)
 _SENSITIVE_FIELDS = frozenset(
     {"apikey", "api_key", "authorization", "password", "secret", "token", "headers"}
 )
@@ -93,17 +97,27 @@ async def receive_whatsapp_webhook(
 ) -> WebhookAcknowledgment:
     """Acknowledge only events persisted in Redis, without running NLP inline."""
     body = bytearray()
-    async for chunk in request.stream():
-        if len(body) + len(chunk) > MAX_BODY_BYTES:
-            raise HTTPException(
-                413,
-                detail={
-                    "code": "WEBHOOK_TOO_LARGE",
-                    "message": "Webhook exceeds the 256 KiB limit.",
-                },
-            )
+    try:
+        async with asyncio.timeout(settings.BODY_READ_TIMEOUT_SECONDS):
+            async for chunk in request.stream():
+                if len(body) + len(chunk) > MAX_BODY_BYTES:
+                    raise HTTPException(
+                        413,
+                        detail={
+                            "code": "WEBHOOK_TOO_LARGE",
+                            "message": "Webhook exceeds the 256 KiB limit.",
+                        },
+                    )
 
-        body.extend(chunk)
+                body.extend(chunk)
+    except TimeoutError as exc:
+        raise HTTPException(
+            408,
+            detail={
+                "code": "REQUEST_TIMEOUT",
+                "message": "Webhook request body read timed out.",
+            },
+        ) from exc
 
     received_at = datetime.now(timezone.utc)
     try:
@@ -149,6 +163,8 @@ async def receive_whatsapp_webhook(
     try:
         async with asyncio.timeout(QUEUE_TIMEOUT_SECONDS):
             await client.lpush(DEAD_LETTER_QUEUE, dead_letter.model_dump_json())
+            await client.ltrim(DEAD_LETTER_QUEUE, 0, 499)
+            await client.expire(DEAD_LETTER_QUEUE, 604800)
     except (RedisError, TimeoutError) as exc:
         raise queue_unavailable(exc) from None
     return WebhookAcknowledgment(status="dead_lettered")

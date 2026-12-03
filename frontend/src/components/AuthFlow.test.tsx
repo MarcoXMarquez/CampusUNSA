@@ -77,17 +77,68 @@ describe("AuthFlow Component", () => {
     render(<AuthFlow onSuccess={mockOnSuccess} initialStep="auth" />);
 
     expect(screen.getByText(AUTH_MESSAGES.signInGreeting)).toBeDefined();
-    expect(screen.queryByPlaceholderText(AUTH_MESSAGES.fullNamePlaceholder)).toBeNull();
+    expect(screen.getByPlaceholderText(AUTH_MESSAGES.emailPlaceholder)).toBeDefined();
+    expect(screen.queryByRole("button", { name: AUTH_MESSAGES.cancelButton })).toBeNull();
 
-    // Toggle to Sign Up
+    // Toggle to Sign Up (2-step Google verification flow)
     fireEvent.click(screen.getByText(AUTH_MESSAGES.switchToSignUpAction));
     expect(screen.getByText(AUTH_MESSAGES.signUpGreeting)).toBeDefined();
-    expect(screen.getByPlaceholderText(AUTH_MESSAGES.fullNamePlaceholder)).toBeDefined();
+    expect(screen.getByText(AUTH_MESSAGES.signUpVerificationTitle)).toBeDefined();
+    expect(screen.queryByPlaceholderText(AUTH_MESSAGES.passwordPlaceholder)).toBeNull();
+    expect(screen.getByText(AUTH_MESSAGES.googleButton)).toBeDefined();
 
     // Toggle back to Sign In
     fireEvent.click(screen.getByText(AUTH_MESSAGES.switchToSignInAction));
     expect(screen.getByText(AUTH_MESSAGES.signInGreeting)).toBeDefined();
-    expect(screen.queryByPlaceholderText(AUTH_MESSAGES.fullNamePlaceholder)).toBeNull();
+    expect(screen.getByPlaceholderText(AUTH_MESSAGES.emailPlaceholder)).toBeDefined();
+  });
+
+  it("omits Cancel button on onboarding slides when onCancel is omitted and persists onboarding seen", () => {
+    render(<AuthFlow onSuccess={mockOnSuccess} />);
+
+    expect(screen.queryByRole("button", { name: AUTH_MESSAGES.cancelButton })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: AUTH_MESSAGES.skipButton }));
+
+    expect(screen.getByText(AUTH_MESSAGES.signInGreeting)).toBeDefined();
+    expect(localStorage.getItem("campusunsa_onboarding_seen")).toBe("1");
+  });
+
+  it("authenticates institutional user using bound username without @unsa.edu.pe suffix", async () => {
+    const mockAuthResponse = {
+      access_token: "jwt-username-login-token",
+      token_type: "bearer",
+      user: {
+        id: "usr-mock-2",
+        email: "mamanipro@unsa.edu.pe",
+        username: "mamanipro",
+        has_password: true,
+        role: "student",
+        full_name: "Mamani Pro",
+      },
+    };
+
+    const fetchMock = vi.fn().mockResolvedValueOnce({
+      ok: true,
+      json: async () => mockAuthResponse,
+    });
+    global.fetch = fetchMock;
+
+    render(<AuthFlow onSuccess={mockOnSuccess} initialStep="auth" />);
+
+    fireEvent.change(screen.getByPlaceholderText(AUTH_MESSAGES.emailPlaceholder), {
+      target: { value: "mamanipro" },
+    });
+    fireEvent.change(screen.getByPlaceholderText(AUTH_MESSAGES.passwordPlaceholder), {
+      target: { value: "Seguridad2026!" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: AUTH_MESSAGES.signInSubmit }));
+
+    await waitFor(() => {
+      expect(mockOnSuccess).toHaveBeenCalledWith("jwt-username-login-token", mockAuthResponse.user);
+    });
+    const sentBody = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
+    expect(sentBody.identifier).toBe("mamanipro");
+    expect(localStorage.getItem("campusunsa_onboarding_seen")).toBe("1");
   });
 
   it("validates that email ends with @unsa.edu.pe", async () => {

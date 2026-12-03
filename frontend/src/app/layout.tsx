@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import Script from "next/script";
 import KonstaProvider from "@/components/providers/KonstaProvider";
 import "./globals.css";
 
@@ -21,8 +22,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#F2F2F7" },
-    { media: "(prefers-color-scheme: dark)", color: "#000000" },
+    { media: "(prefers-color-scheme: light)", color: "#F2F2F7" }, // ui-gate-ignore: HTML meta theme-color requires literal hex values
+    { media: "(prefers-color-scheme: dark)", color: "#000000" }, // ui-gate-ignore: HTML meta theme-color requires literal hex values
   ],
 };
 
@@ -34,6 +35,7 @@ export default function RootLayout({
   return (
     <html lang="es">
       <body>
+        <Script src="https://accounts.google.com/gsi/client" strategy="afterInteractive" />
         <KonstaProvider>{children}</KonstaProvider>
       </body>
     </html>

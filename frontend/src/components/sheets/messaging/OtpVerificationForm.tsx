@@ -28,9 +28,11 @@ export interface OtpVerificationFormProps {
   copied: boolean;
   identifierInput: string;
   manualCode: string;
+  outboundSent?: boolean;
   identifierInputRef: React.RefObject<HTMLInputElement>;
   onCopyCode: () => void;
   onRegenerate: () => void;
+  onSendOutboundOtp?: () => void;
   onIdentifierChange: (val: string) => void;
   onManualCodeChange: (val: string) => void;
   onManualVerify: (e: React.FormEvent) => void;
@@ -49,9 +51,11 @@ export function OtpVerificationForm({
   copied,
   identifierInput,
   manualCode,
+  outboundSent = false,
   identifierInputRef,
   onCopyCode,
   onRegenerate,
+  onSendOutboundOtp,
   onIdentifierChange,
   onManualCodeChange,
   onManualVerify,
@@ -61,13 +65,7 @@ export function OtpVerificationForm({
     .slice(0, 6)
     .split("");
 
-  const resolvedDeepLink =
-    activeOtp?.deep_link_url ||
-    (activeOtp?.otp_code
-      ? activeChannel === "whatsapp"
-        ? `https://wa.me/51954123456?text=${activeOtp.otp_code}`
-        : `https://t.me/CampusUNSABot?start=${activeOtp.otp_code}`
-      : null);
+  const resolvedDeepLink = activeOtp?.deep_link_url || null;
 
   return (
     <>
@@ -193,6 +191,23 @@ export function OtpVerificationForm({
                   className="w-full min-h-[44px] px-3 rounded-xl border border-control bg-surface-card text-ios-subhead text-ink-primary placeholder:text-ink-muted"
                 />
               </div>
+
+              {onSendOutboundOtp && (
+                <button
+                  type="button"
+                  disabled={!identifierInput.trim() || !isOnline}
+                  onClick={onSendOutboundOtp}
+                  className="w-full min-h-[44px] rounded-xl border border-control bg-surface-elevated text-ink-primary text-ios-footnote font-semibold disabled:opacity-40"
+                >
+                  {MESSAGING_MESSAGES.sendOutboundCodeButton}
+                </button>
+              )}
+
+              {outboundSent && (
+                <p role="status" className="text-ios-caption-1 text-status-success font-medium">
+                  {MESSAGING_MESSAGES.outboundCodeSentNotice}
+                </p>
+              )}
 
               <div>
                 <label
