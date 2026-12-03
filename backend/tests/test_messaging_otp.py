@@ -483,6 +483,7 @@ async def test_messaging_gateways_send_text_via_evolution_and_telegram() -> None
 
     mock_response = MagicMock()
     mock_response.status_code = 200
+    mock_response.json.return_value = {"ok": True}
 
     with patch("app.services.messaging.gateway.httpx.AsyncClient") as client_cls:
         async_client = MagicMock()

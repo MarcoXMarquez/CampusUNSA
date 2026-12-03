@@ -14,9 +14,9 @@ from app import main
 @pytest.mark.parametrize(
     ("api", "webhook", "task_enabled", "expected"),
     [
-        ("configured", "configured", True, {"tasks", "tickets"}),
-        ("configured", "", True, {"tickets"}),
-        ("configured", "configured", False, {"tickets"}),
+        ("configured", "configured", True, {"tasks", "tickets", "reminders"}),
+        ("configured", "", True, {"tickets", "reminders"}),
+        ("configured", "configured", False, {"tickets", "reminders"}),
         ("", "configured", True, set()),
     ],
 )
@@ -54,6 +54,12 @@ def test_whatsapp_workers_share_gateway_and_stop_before_resources_close(
     async def tickets(gateway: object, stop: asyncio.Event) -> None:
         await remember("tickets", gateway, stop)
 
+    async def reminders(gateway: object, channel: str, stop: asyncio.Event) -> None:
+        assert channel == "whatsapp"
+        await remember("reminders", gateway, stop)
+
+    monkeypatch.setattr(main.settings, "TASK_REMINDERS_ENABLED", True)
+    monkeypatch.setattr(main, "run_task_reminder_worker", reminders)
     monkeypatch.setattr(main, "run_whatsapp_task_worker", tasks)
     monkeypatch.setattr(main, "run_ticket_notice_worker", tickets, raising=False)
 

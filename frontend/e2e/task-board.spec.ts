@@ -12,7 +12,10 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-async function mockAcademicBoard(page: Page, includeWhatsApp = false): Promise<{ failNextSave: () => void }> {
+async function mockAcademicBoard(
+  page: Page,
+  channel?: "whatsapp" | "telegram",
+): Promise<{ failNextSave: () => void }> {
   const courses = [
     {
       id: "course-1",
@@ -95,13 +98,13 @@ async function mockAcademicBoard(page: Page, includeWhatsApp = false): Promise<{
     },
   ];
 
-  if (includeWhatsApp) {
+  if (channel) {
     assignments.push({
       ...base,
-      id: "whatsapp-task",
-      classroom_assignment_id: "whatsapp-fixture",
+      id: channel + "-task",
+      classroom_assignment_id: channel + "-fixture",
       title: "Compilers Lab",
-      origin: "whatsapp",
+      origin: channel,
       reported_course: "Compilers",
       due_date: "2026-11-16T20:00:00Z",
     });
@@ -138,7 +141,8 @@ async function mockAcademicBoard(page: Page, includeWhatsApp = false): Promise<{
     } else if (path.endsWith("/courses/enrolled") || path.endsWith("/courses")) {
       await route.fulfill({ json: courses });
     } else {
-      await route.fulfill({ json: { connected: true, sync_status: "SYNCED" } });
+      const connected = channel !== "telegram";
+      await route.fulfill({ json: { connected, sync_status: connected ? "SYNCED" : "DISCONNECTED" } });
     }
   });
 
@@ -253,21 +257,26 @@ test("fits the Moodle task detail and its long links in a narrow mobile viewport
   await page.screenshot({ path: testInfo.outputPath("moodle-detail-320.png") });
 });
 
-test("shows a WhatsApp task and retains its reported course on the board", async ({
-  page,
-}, testInfo) => {
-  await mockAcademicBoard(page, true);
-  await page.goto("/");
-  const task = page.getByRole("button", { name: /^Compilers Lab/ });
-  await expect(task).toBeVisible();
-  await expect(task.getByText("WhatsApp", { exact: true })).toBeVisible();
-  await page.screenshot({ path: testInfo.outputPath("whatsapp-board.png") });
-  await task.click();
-  const detail = page.getByRole("dialog", { name: "Compilers Lab" });
-  await expect(detail).toBeVisible();
-  await page.screenshot({ path: testInfo.outputPath("whatsapp-detail.png") });
-  await expect(detail.getByText("WhatsApp", { exact: true })).toBeVisible();
-  await expect(detail.getByText("Compilers", { exact: true })).toBeVisible();
-  await expect(detail.getByText("Tu progreso se guarda en CampusUNSA.", { exact: true })).toBeVisible();
-  await expect(detail.getByRole("link", { name: "Abrir en Classroom" })).toHaveCount(0);
-});
+for (const channel of ["whatsapp", "telegram"] as const) {
+  const channelLabel = channel === "whatsapp" ? "WhatsApp" : "Telegram";
+  test(`shows a ${channelLabel} task and retains its reported course on the board`, async ({ page }, testInfo) => {
+    await mockAcademicBoard(page, channel);
+    await page.goto("/");
+    if (channel === "telegram") {
+      await page.getByRole("button", { name: "Continuar al tablero" }).click();
+    }
+
+    const task = page.getByRole("button", { name: /^Compilers Lab/ });
+    await expect(task).toBeVisible();
+    await expect(task.getByText(channelLabel, { exact: true })).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath(channel + "-board.png") });
+    await task.click();
+    const detail = page.getByRole("dialog", { name: "Compilers Lab" });
+    await expect(detail).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath(channel + "-detail.png") });
+    await expect(detail.getByText(channelLabel, { exact: true })).toBeVisible();
+    await expect(detail.getByText("Compilers", { exact: true })).toBeVisible();
+    await expect(detail.getByText("Tu progreso se guarda en CampusUNSA.", { exact: true })).toBeVisible();
+    await expect(detail.getByRole("link", { name: "Abrir en Classroom" })).toHaveCount(0);
+  });
+}

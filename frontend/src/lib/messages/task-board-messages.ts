@@ -47,6 +47,7 @@ export const taskBoardMessages = {
     moodle: "Moodle (DUTIC)",
     classroom: "Google Classroom",
     whatsapp: "WhatsApp",
+    telegram: "Telegram",
     personal: "Tarea personal",
     instructions: "Instrucciones",
     openMoodle: "Abrir en Moodle",

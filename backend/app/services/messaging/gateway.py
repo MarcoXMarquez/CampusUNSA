@@ -55,7 +55,10 @@ class TelegramBotGateway:
         try:
             async with httpx.AsyncClient(timeout=10.0) as client:
                 response = await client.post(url, json=payload)
-            return response.status_code == 200
-        except httpx.HTTPError as exc:
+            if response.status_code != 200:
+                return False
+            body = response.json()
+            return isinstance(body, dict) and body.get("ok") is True
+        except (httpx.HTTPError, ValueError) as exc:
             logger.warning("Telegram Bot API send_text failed (%s)", type(exc).__name__)
             return False

@@ -3,7 +3,9 @@
 import asyncio
 import json
 import logging
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from typing import TypeVar
 from uuid import uuid4
 
 from pydantic import ValidationError
@@ -16,10 +18,12 @@ from app.core.database import SessionLocal
 from app.schemas.webhook import QueuedWhatsAppEvent
 from app.services.messaging.gateway import MessagingGatewayProtocol
 from app.services.messaging.otp_service import ChannelIdentifierConflictError, OTPService, OtpError
+from app.services.messaging.telegram import QueuedTelegramTask
 from app.services.tasks.task_parser import NLPTaskParserService
 from app.services.tasks.whatsapp import TaskService, direct_sender_and_otp
 
 logger = logging.getLogger(__name__)
+Event = TypeVar("Event", QueuedWhatsAppEvent, QueuedTelegramTask)
 
 _CLAIM = """
 local now = tonumber(redis.call('TIME')[1])
@@ -150,42 +154,88 @@ def _process(
         asyncio.run(TaskService(db, parser, gateway).create_from_whatsapp(event))
 
 
-async def process_one(
-    queue: WhatsAppTaskQueue, parser: NLPTaskParserService, gateway: MessagingGatewayProtocol
+def _process_telegram(
+    event: QueuedTelegramTask, parser: NLPTaskParserService, gateway: MessagingGatewayProtocol,
+) -> None:
+    with SessionLocal() as db:
+        result = asyncio.run(TaskService(db, parser, gateway).create_from_telegram(
+            event.update_id, str(event.chat_id), event.text, event.received_at,
+        ))
+    if result == "unlinked":
+        asyncio.run(gateway.send_text(
+            str(event.chat_id), "Vincula Telegram en CampusUNSA para guardar tus tareas.",
+        ))
+
+
+async def _process_claim(
+    queue: WhatsAppTaskQueue,
+    parser: NLPTaskParserService,
+    gateway: MessagingGatewayProtocol,
+    decode: Callable[[str], Event],
+    handle: Callable[[Event, NLPTaskParserService, MessagingGatewayProtocol], None],
 ) -> bool:
     """Process one claimed record and acknowledge it only after its transaction commits."""
     claim = await queue.claim()
     if claim is None:
         return False
     try:
-        event = QueuedWhatsAppEvent.model_validate_json(claim.raw)
+        event = decode(claim.raw)
     except ValidationError:
         await queue.discard_invalid(claim)
         return True
     try:
-        await asyncio.to_thread(_process, event, parser, gateway)
+        await asyncio.to_thread(handle, event, parser, gateway)
     except Exception as error:
-        logger.warning("WhatsApp task processing failed (%s)", type(error).__name__)
+        logger.warning("Messaging task processing failed (%s)", type(error).__name__)
         await queue.retry(claim, delay_seconds=2 ** claim.attempt)
     else:
         await queue.ack(claim)
     return True
 
 
-async def run_whatsapp_task_worker(
+async def process_one(
+    queue: WhatsAppTaskQueue, parser: NLPTaskParserService, gateway: MessagingGatewayProtocol,
+) -> bool:
+    return await _process_claim(queue, parser, gateway, QueuedWhatsAppEvent.model_validate_json, _process)
+
+
+async def process_telegram_one(
+    queue: WhatsAppTaskQueue, parser: NLPTaskParserService, gateway: MessagingGatewayProtocol,
+) -> bool:
+    return await _process_claim(
+        queue, parser, gateway, QueuedTelegramTask.model_validate_json, _process_telegram,
+    )
+
+
+async def _run_task_worker(
     queue: WhatsAppTaskQueue,
     parser: NLPTaskParserService,
     gateway: MessagingGatewayProtocol,
     stopping: asyncio.Event,
+    process: Callable[[WhatsAppTaskQueue, NLPTaskParserService, MessagingGatewayProtocol], Awaitable[bool]],
 ) -> None:
     """Poll for new or recoverable work until the application shuts down."""
     while not stopping.is_set():
         try:
-            if await process_one(queue, parser, gateway):
+            if await process(queue, parser, gateway):
                 continue
         except RedisError as error:
-            logger.warning("WhatsApp task queue unavailable (%s)", type(error).__name__)
+            logger.warning("Messaging task queue unavailable (%s)", type(error).__name__)
         try:
             await asyncio.wait_for(stopping.wait(), timeout=1)
         except TimeoutError:
             pass
+
+
+async def run_whatsapp_task_worker(
+    queue: WhatsAppTaskQueue, parser: NLPTaskParserService, gateway: MessagingGatewayProtocol,
+    stopping: asyncio.Event,
+) -> None:
+    await _run_task_worker(queue, parser, gateway, stopping, process_one)
+
+
+async def run_telegram_task_worker(
+    queue: WhatsAppTaskQueue, parser: NLPTaskParserService, gateway: MessagingGatewayProtocol,
+    stopping: asyncio.Event,
+) -> None:
+    await _run_task_worker(queue, parser, gateway, stopping, process_telegram_one)

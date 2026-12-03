@@ -1222,7 +1222,7 @@ class AcademicSyncRepository:
         if origin:
             query = query.filter(ClassroomAssignment.origin == origin)
         else:
-            query = query.filter(ClassroomAssignment.origin.not_in(("manual", "whatsapp")))
+            query = query.filter(ClassroomAssignment.origin.not_in(("manual", "whatsapp", "telegram")))
         count = query.delete(synchronize_session=False)
         db.commit()
         return count
@@ -1255,7 +1255,7 @@ class AcademicSyncRepository:
         db.query(ClassroomAssignment).filter(
             ClassroomAssignment.user_id == user_id,
             ClassroomAssignment.source_id.in_(source_ids),
-            ClassroomAssignment.origin.not_in(("manual", "whatsapp")),
+            ClassroomAssignment.origin.not_in(("manual", "whatsapp", "telegram")),
         ).delete(synchronize_session=False)
 
         deleted_count = (

@@ -1,4 +1,4 @@
-"""Turn one authenticated WhatsApp delivery into a student-owned assignment."""
+"""Turn an authenticated messaging delivery into a student-owned assignment."""
 
 import asyncio
 import re
@@ -13,17 +13,19 @@ from sqlalchemy.orm import Session
 
 from app.models.classroom import ClassroomAssignment, CourseCatalog, UserCourseEnrollment
 from app.models.user import User
+from app.schemas.otp import OtpChannel
 from app.schemas.task_parser import ParseTaskRequest
 from app.schemas.webhook import QueuedWhatsAppEvent
 from app.services.academic.curriculum_resolver import DEFAULT_TERM, normalize_course_text
 from app.services.messaging.gateway import MessagingGatewayProtocol
+from app.services.messaging.task_text import TASK_HELP, TASK_LIST_COMMANDS, format_pending_tasks, linked_identifier, pending_tasks
 from app.services.tasks.task_parser import NLPTaskParserService
 
 LIMA = ZoneInfo("America/Lima")
 MONTH_ABBREVIATIONS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
 PHONE_JID = re.compile(r"([1-9][0-9]{7,14})(?::[0-9]+)?@s\.whatsapp\.net")
 LID_JID = re.compile(r"[0-9]+(?::[0-9]+)?@lid")
-TaskOutcome = Literal["created", "duplicate", "clarification", "ignored"]
+TaskOutcome = Literal["created", "duplicate", "clarification", "ignored", "listed", "help", "unlinked"]
 
 
 class WhatsAppConfirmationError(RuntimeError):
@@ -85,7 +87,7 @@ def direct_sender_and_text(event: QueuedWhatsAppEvent) -> tuple[str, str] | None
 
 
 class TaskService:
-    """Persist a task only when Evolution accepts its confirmation."""
+    """Save a student-owned task and confirm it through the linked messenger."""
 
     def __init__(
         self, db: Session, parser: NLPTaskParserService, gateway: MessagingGatewayProtocol
@@ -94,9 +96,9 @@ class TaskService:
         self.parser = parser
         self.gateway = gateway
 
-    def _find_student(self, phone: str, *, lock: bool = False) -> User | None:
+    def _find_student(self, channel: OtpChannel, recipient: str, *, lock: bool = False) -> User | None:
         query = select(User).where(
-            User.phone_number == phone,
+            linked_identifier(channel) == recipient,
             User.role == "student",
             User.is_active.is_(True),
         )
@@ -124,28 +126,58 @@ class TaskService:
             )
         ) is not None
 
-    async def _confirm(self, phone: str, message: str) -> None:
+    async def _confirm(self, recipient: str, message: str) -> None:
         try:
             async with asyncio.timeout(12):
-                sent = await self.gateway.send_text(phone, message)
+                sent = await self.gateway.send_text(recipient, message)
         except Exception as error:
             raise WhatsAppConfirmationError("Outbound dispatch failed") from error
         if not sent:
             raise WhatsAppConfirmationError("Outbound dispatch was rejected")
 
     async def create_from_whatsapp(self, event: QueuedWhatsAppEvent) -> TaskOutcome:
-        """Validate ownership, parse text, and commit only after successful dispatch."""
+        """Validate the sender, persist the task and confirm delivery."""
         sender = direct_sender_and_text(event)
         if sender is None:
             return "ignored"
         phone, text = sender
         identity = "\0".join((event.payload.instance, phone, event.payload.data.key.id))
-        external_id = "whatsapp-" + sha256(identity.encode()).hexdigest()
+        return await self._create("whatsapp", phone, text, event.received_at, identity)
+
+    async def create_from_telegram(
+        self, update_id: int, chat_id: str, text: str, received_at: datetime,
+    ) -> TaskOutcome:
+        if not text.strip() or re.fullmatch(r"[0-9]{6}", text.strip()):
+            return "ignored"
+        identity = "\0".join((chat_id, str(update_id)))
+        return await self._create("telegram", chat_id, text.strip(), received_at, identity)
+
+    async def _create(
+        self, channel: OtpChannel, recipient: str, text: str, received_at: datetime, identity: str,
+    ) -> TaskOutcome:
+        external_id = channel + "-" + sha256(identity.encode()).hexdigest()
+        command = " ".join(text.casefold().split())
+        if command in TASK_LIST_COMMANDS:
+            with self.db.begin():
+                student = self._find_student(channel, recipient, lock=True)
+                if student is None:
+                    return "ignored"
+                await self._confirm(recipient, format_pending_tasks(pending_tasks(self.db, student.id)))
+                return "listed"
+        prefix, _, remainder = text.partition(" ")
+        if prefix.casefold() in ("/guardar", "/save") and remainder.strip():
+            text = remainder.strip()
+        elif command in {"hola", "ayuda", "/ayuda", "/help"} or text.startswith("/"):
+            with self.db.begin():
+                if self._find_student(channel, recipient, lock=True) is None:
+                    return "ignored"
+                await self._confirm(recipient, TASK_HELP)
+                return "help"
 
         with self.db.begin():
-            student = self._find_student(phone)
+            student = self._find_student(channel, recipient)
             if student is None:
-                return "ignored"
+                return "unlinked" if channel == "telegram" else "ignored"
             student_id = student.id
             if self._exists(student_id, external_id):
                 return "duplicate"
@@ -153,17 +185,30 @@ class TaskService:
                 name for _, name in self._enrollments(student_id) if len(name) <= 120
             ))[:50]
 
+        if len(text) > 2000:
+            await self._confirm(recipient, "Envía la tarea en 2000 caracteres o menos.")
+            return "clarification"
+
         result = await self.parser.parse(ParseTaskRequest(
             message=text,
-            reference_time=event.received_at,
+            reference_time=received_at,
             timezone=LIMA.key,
             courses=courses,
         ))
         if result.status == "needs_clarification":
-            clarification = result.clarification
+            clarification = (
+                "Reenvía la tarea con el nombre, la fecha y la hora de entrega. "
+                "Por ejemplo, «Entregar informe mañana a las 18:00»."
+                if channel == "telegram"
+                else result.clarification
+            )
             if not clarification:
                 raise ValueError("Task parser requested clarification without message")
-            await self._confirm(phone, clarification)
+            with self.db.begin():
+                current = self._find_student(channel, recipient, lock=True)
+                if current is None or current.id != student_id:
+                    return "ignored"
+                await self._confirm(recipient, clarification)
             return "clarification"
 
         task = result.task
@@ -172,7 +217,7 @@ class TaskService:
 
         assignment_id = uuid4()
         with self.db.begin():
-            current = self._find_student(phone, lock=True)
+            current = self._find_student(channel, recipient, lock=True)
             if current is None or current.id != student_id:
                 return "ignored"
             if self._exists(student_id, external_id):
@@ -192,11 +237,14 @@ class TaskService:
                 title=task.title,
                 due_date=task.due_date,
                 state="PUBLISHED",
-                origin="whatsapp",
+                origin=channel,
             ))
 
         try:
-            await self._confirm(phone, confirmation_message(task.title, task.due_date))
+            message = confirmation_message(task.title, task.due_date)
+            if channel == "telegram":
+                message = f"Tarea guardada: {task.title}. Vence el {task.due_date.astimezone(LIMA):%d/%m a las %H:%M}."
+            await self._confirm(recipient, message)
         except WhatsAppConfirmationError:
             with self.db.begin():
                 self.db.execute(delete(ClassroomAssignment).where(ClassroomAssignment.id == assignment_id))

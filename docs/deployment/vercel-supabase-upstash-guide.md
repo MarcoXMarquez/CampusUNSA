@@ -103,6 +103,14 @@ openssl rand -hex 32   # ENCRYPTION_KEY
 
 4. After deployment succeeds, verify `https://<your-backend>.onrender.com/api/v1/health` returns HTTP 200 with `"status": "healthy"`.
 
+#### Enable WhatsApp and Telegram task reminders
+
+- Apply the database migrations and keep the FastAPI service running continuously when reminders are enabled. The workers run in the backend process and cannot deliver on schedule while the host is asleep.
+- For WhatsApp, configure `EVOLUTION_API_URL`, `EVOLUTION_INSTANCE_NAME`, `EVOLUTION_API_KEY`, `EVOLUTION_WEBHOOK_API_KEY` and `WHATSAPP_BOT_NUMBER` for deep links. Enable `WHATSAPP_TASK_WORKER_ENABLED` and configure Evolution to forward direct `MESSAGES_UPSERT` updates to `/api/v1/webhooks/whatsapp`, using the backend's webhook key.
+- For Telegram, create a bot with BotFather. Configure `TELEGRAM_BOT_USERNAME`, `TELEGRAM_BOT_TOKEN` and a separate `TELEGRAM_WEBHOOK_SECRET`. Register the backend URL ending in `/api/v1/webhooks/telegram` with Telegram's `setWebhook` using that same `secret_token` and `message` updates. Keep credentials in the backend environment.
+- Set `TASK_REMINDERS_ENABLED=true` to enable reminders for pending assignments with a deadline. Workers check the 24-hour and one-hour windows for linked student accounts. Each linked channel can receive one reminder per window for the current deadline. A task first seen in its final hour qualifies for the one-hour reminder.
+- For a smoke test, pair an authorized student account with each bot, then send `Entregar informe mañana a las 18:00`. Verify the confirmation and that the task appears in **Tareas**. Send `/tareas` to verify the list. Use an isolated task due within an hour to verify a reminder and confirm that a completed task is suppressed.
+
 #### Enable the official regulations index
 
 - Make the PostgreSQL `vector` extension available to the migration user. The Docker development and CI profiles use PostgreSQL 16 with pgvector preinstalled.

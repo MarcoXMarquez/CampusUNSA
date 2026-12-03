@@ -76,9 +76,9 @@ export const TaskCardRow = memo(function TaskCardRow({
             style={{ backgroundColor: meta.dotColor }}
           />
           <span className="font-normal truncate">{meta.courseLabel}</span>
-          {item.origin === "whatsapp" && (
+          {(item.origin === "whatsapp" || item.origin === "telegram") && (
             <span className="shrink-0">
-              <span aria-hidden="true">· </span><span>{messages.detail.whatsapp}</span>
+              <span aria-hidden="true">· </span><span>{item.origin === "telegram" ? messages.detail.telegram : messages.detail.whatsapp}</span>
             </span>
           )}
         </div>

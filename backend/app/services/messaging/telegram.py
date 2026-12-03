@@ -1,17 +1,15 @@
 """Answer student task queries from an authenticated Telegram update."""
 
-import uuid
-from datetime import datetime, timezone
+from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import AwareDatetime, BaseModel, Field
 from redis import Redis
 from sqlalchemy.orm import Session
 
-from app.models.classroom import ClassroomAssignment
 from app.models.user import User
-from app.services.academic.schedule_calculator import LIMA_TIMEZONE
 from app.services.messaging.otp_service import OTPService, OtpError
+from app.services.messaging.task_text import TASK_HELP, TASK_LIST_COMMANDS, format_pending_tasks, pending_tasks
 
 
 class TelegramChat(BaseModel):
@@ -25,7 +23,7 @@ class TelegramMessage(BaseModel):
 
 
 class TelegramUpdate(BaseModel):
-    update_id: int
+    update_id: int = Field(ge=0)
     message: TelegramMessage | None = None
 
 
@@ -35,20 +33,37 @@ class TelegramReply(BaseModel):
     text: str
 
 
-def pending_tasks(db: Session, user_id: uuid.UUID) -> list[tuple[str, datetime | None]]:
-    assignments = (
-        db.query(ClassroomAssignment.title, ClassroomAssignment.due_date)
-        .filter(ClassroomAssignment.user_id == user_id, ClassroomAssignment.is_completed.is_(False))
-        .order_by(ClassroomAssignment.due_date.asc().nullslast(), ClassroomAssignment.id)
-        .limit(10)
-        .all()
+class QueuedTelegramTask(BaseModel):
+    update_id: int = Field(ge=0)
+    chat_id: int = Field(gt=0)
+    text: str = Field(min_length=1, max_length=4096)
+    received_at: AwareDatetime
+
+
+def get_telegram_task(update: TelegramUpdate, received_at: datetime) -> QueuedTelegramTask | None:
+    message = update.message
+    if message is None or message.chat.type != "private" or message.chat.id <= 0:
+        return None
+    text = (message.text or "").strip()
+    if not text or text.isdecimal():
+        return None
+    parts = text.split(maxsplit=1)
+    command = parts[0].split("@", 1)[0].casefold()
+    if command.startswith("/"):
+        if command not in ("/guardar", "/save") or len(parts) != 2:
+            return None
+        text = f"/guardar {parts[1]}"
+    normalized = " ".join(text.casefold().split())
+    if normalized in TASK_LIST_COMMANDS or normalized in {"hola", "ayuda"}:
+        return None
+    return QueuedTelegramTask(
+        update_id=update.update_id, chat_id=message.chat.id, text=text, received_at=received_at,
     )
-    return [(title, due_date) for title, due_date in assignments]
 
 
 def build_telegram_reply(update: TelegramUpdate, db: Session, redis: Redis) -> TelegramReply | None:
     message = update.message
-    if not message or message.chat.type != "private" or not message.text:
+    if not message or message.chat.type != "private" or message.chat.id <= 0 or not message.text:
         return None
     parts = message.text.strip().split(maxsplit=1)
     if not parts:
@@ -64,23 +79,16 @@ def build_telegram_reply(update: TelegramUpdate, db: Session, redis: Redis) -> T
         except OtpError:
             text = "El código es inválido o venció. Genera uno nuevo en CampusUNSA."
         else:
-            text = "Telegram vinculado a CampusUNSA. Usa /tareas para ver tus pendientes."
+            text = "Telegram vinculado a CampusUNSA. " + TASK_HELP
         return TelegramReply(chat_id=chat_id, text=text)
 
-    if command not in ("/tareas", "/tasks"):
-        return TelegramReply(chat_id=chat_id, text="Usa /tareas para ver tus pendientes.")
+    normalized = " ".join(message.text.casefold().split())
+    if command not in TASK_LIST_COMMANDS and normalized not in TASK_LIST_COMMANDS:
+        return TelegramReply(chat_id=chat_id, text=TASK_HELP)
     student = db.query(User).filter(
         User.telegram_chat_id == str(chat_id), User.is_active.is_(True), User.role == "student",
     ).first()
     if student is None:
         return TelegramReply(chat_id=chat_id, text="Vincula Telegram en CampusUNSA para consultar tus tareas.")
 
-    lines = []
-    for title, due in pending_tasks(db, student.id):
-        line = " ".join(title.split())[:180]
-        if due:
-            normalized = due if due.tzinfo else due.replace(tzinfo=timezone.utc)
-            line += " - " + normalized.astimezone(LIMA_TIMEZONE).strftime("%d/%m %H:%M")
-        lines.append(line)
-    text = "Tareas pendientes (hora de Lima):\n" + "\n".join(lines) if lines else "No tienes tareas pendientes."
-    return TelegramReply(chat_id=chat_id, text=text)
+    return TelegramReply(chat_id=chat_id, text=format_pending_tasks(pending_tasks(db, student.id)))
