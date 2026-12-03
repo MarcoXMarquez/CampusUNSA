@@ -8,7 +8,8 @@ import logging
 from datetime import datetime, timezone
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
+from fastapi.responses import PlainTextResponse
 from pydantic import JsonValue, ValidationError
 from starlette.concurrency import run_in_threadpool
 from redis import Redis as SyncRedis
@@ -25,6 +26,7 @@ from app.services.messaging.telegram import (
     build_telegram_reply,
     get_telegram_task,
 )
+from app.services.messaging.whatsapp_cloud import CloudWebhook, valid_challenge
 from app.schemas.webhook import (
     DeadLetterWebhook,
     EvolutionMessageEvent,
@@ -54,7 +56,7 @@ _SENSITIVE_FIELDS = frozenset(
 async def require_webhook_key(apikey: Annotated[str | None, Header()] = None) -> None:
     """Reject unauthenticated requests before reading or validating their body."""
     expected = settings.EVOLUTION_WEBHOOK_API_KEY.get_secret_value()
-    if not expected:
+    if settings.WHATSAPP_PROVIDER != "evolution" or not expected:
         raise HTTPException(
             503,
             detail={
@@ -186,6 +188,55 @@ def queue_unavailable(error: Exception) -> HTTPException:
             "message": "The webhook queue is unavailable. Retry the delivery.",
         },
     )
+
+
+@router.get("/whatsapp-cloud", response_class=PlainTextResponse)
+async def verify_whatsapp_cloud_webhook(
+    mode: Annotated[str, Query(alias="hub.mode")] = "",
+    challenge: Annotated[str, Query(alias="hub.challenge")] = "",
+    token: Annotated[str, Query(alias="hub.verify_token")] = "",
+) -> str:
+    expected = settings.WHATSAPP_CLOUD_VERIFY_TOKEN.get_secret_value()
+    if settings.WHATSAPP_PROVIDER != "cloud" or not expected:
+        raise HTTPException(503, detail="WhatsApp Cloud webhook is not configured.")
+    if mode != "subscribe" or not valid_challenge(challenge) or not hmac.compare_digest(token.encode(), expected.encode()):
+        raise HTTPException(403, detail="WhatsApp Cloud verification failed.")
+    return challenge
+
+
+@router.post("/whatsapp-cloud")
+async def receive_whatsapp_cloud_webhook(
+    request: Request,
+    client: Annotated[Redis, Depends(get_webhook_redis)],
+    signature: Annotated[str, Header(alias="X-Hub-Signature-256")] = "",
+) -> dict[str, bool]:
+    secret = settings.WHATSAPP_CLOUD_APP_SECRET.get_secret_value()
+    phone_id = settings.WHATSAPP_CLOUD_PHONE_ID
+    if settings.WHATSAPP_PROVIDER != "cloud" or not secret or not phone_id:
+        raise HTTPException(503, detail="WhatsApp Cloud webhook is not configured.")
+    body = bytearray()
+    try:
+        async with asyncio.timeout(settings.BODY_READ_TIMEOUT_SECONDS):
+            async for chunk in request.stream():
+                if len(body) + len(chunk) > MAX_BODY_BYTES:
+                    raise HTTPException(413, detail="WhatsApp Cloud payload exceeds the 256 KiB limit.")
+                body.extend(chunk)
+    except TimeoutError:
+        raise HTTPException(408, detail="WhatsApp Cloud request body read timed out.") from None
+    expected = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(signature.encode(), f"sha256={expected}".encode()):
+        raise HTTPException(401, detail="Invalid WhatsApp Cloud signature.")
+    try:
+        events = CloudWebhook.model_validate_json(body).inbound_events(phone_id, datetime.now(timezone.utc))
+    except ValidationError:
+        raise HTTPException(422, detail="Invalid WhatsApp Cloud payload.") from None
+    try:
+        async with asyncio.timeout(QUEUE_TIMEOUT_SECONDS):
+            for event in events:
+                await enqueue_event(client, event)
+    except (RedisError, TimeoutError) as error:
+        raise queue_unavailable(error) from None
+    return {"ok": True}
 
 
 async def require_telegram_secret(

@@ -2,28 +2,30 @@
 
 import asyncio
 import logging
+from collections.abc import Awaitable
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import case, exists, or_, select
+from sqlalchemy import case, exists, literal, or_, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.database import SessionLocal
-from app.models.classroom import ClassroomAssignment
+from app.models.classroom import ClassroomAssignment, CourseCatalog
 from app.models.task_reminder import TaskReminderDelivery
 from app.models.user import User
 from app.schemas.otp import OtpChannel
-from app.services.messaging.gateway import MessagingGatewayProtocol
+from app.services.messaging.gateway import MessagingGatewayProtocol, WhatsAppCloudGateway
+from app.services.messaging.task_queries import assignment_link
 from app.services.messaging.task_text import clean_title, deadline_in_lima, linked_identifier
 
 logger = logging.getLogger(__name__)
 MAX_ATTEMPTS = 5
 
 
-async def _send(gateway: MessagingGatewayProtocol, recipient: str, message: str) -> bool:
+async def _send(operation: Awaitable[bool]) -> bool:
     try:
         async with asyncio.timeout(12):
-            return await gateway.send_text(recipient, message)
+            return await operation
     except Exception as error:
         logger.warning("Task reminder provider failed (%s)", type(error).__name__)
         return False
@@ -35,13 +37,22 @@ def dispatch_task_reminder(
     """Lock one eligible assignment and verify the current pairing before delivery."""
     identifier = linked_identifier(channel)
     due_date = ClassroomAssignment.due_date
-    window = case((due_date <= now + timedelta(hours=1), 60), else_=1440)
+    window = (
+        literal(1440) if channel == "whatsapp"
+        else case((due_date <= now + timedelta(hours=1), 60), else_=1440)
+    )
+    window_matches = TaskReminderDelivery.minutes_before == window
+    if channel == "whatsapp":
+        # A previously delivered legacy one-hour reminder counts for the same deadline.
+        window_matches = or_(window_matches, (
+            (TaskReminderDelivery.minutes_before == 60) & TaskReminderDelivery.sent_at.is_not(None)
+        ))
     suppressed = exists(
         select(TaskReminderDelivery.assignment_id).where(
             TaskReminderDelivery.assignment_id == ClassroomAssignment.id,
             TaskReminderDelivery.due_date == due_date,
             TaskReminderDelivery.channel == channel,
-            TaskReminderDelivery.minutes_before == window,
+            window_matches,
             or_(
                 TaskReminderDelivery.sent_at.is_not(None),
                 TaskReminderDelivery.attempts >= MAX_ATTEMPTS,
@@ -96,7 +107,23 @@ def dispatch_task_reminder(
         f"Recordatorio de CampusUNSA: {clean_title(assignment.title)} "
         f"vence el {local_due:%d/%m a las %H:%M} (hora de Lima)."
     )
-    if asyncio.run(_send(gateway, recipient, message)):
+    course = db.get(CourseCatalog, assignment.course_code) if assignment.course_code else None
+    course_name = course.official_name if course else assignment.reported_course
+    if not course_name and assignment.source is not None:
+        course_name = assignment.source.raw_name
+    if course_name:
+        message += "\nCurso: " + clean_title(course_name)
+    link = assignment_link(assignment)
+    if link:
+        message += "\n" + link
+    if isinstance(gateway, WhatsAppCloudGateway):
+        operation = gateway.send_deadline(
+            recipient, clean_title(assignment.title), clean_title(course_name) if course_name else None,
+            f"{local_due:%d/%m a las %H:%M} (hora de Lima)", link,
+        )
+    else:
+        operation = gateway.send_text(recipient, message)
+    if asyncio.run(_send(operation)):
         delivery.sent_at = now
     else:
         delivery.attempts += 1

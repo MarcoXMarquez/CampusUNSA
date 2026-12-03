@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.models.user import User
 from app.services.messaging.otp_service import OTPService, OtpError
+from app.services.messaging.task_conversation import NEW_TASK
 from app.services.messaging.task_text import TASK_HELP, TASK_LIST_COMMANDS, format_pending_tasks, pending_tasks
 
 
@@ -27,10 +28,18 @@ class TelegramUpdate(BaseModel):
     message: TelegramMessage | None = None
 
 
+TELEGRAM_TASK_MENU = {
+    "keyboard": [["Pendientes", "Hoy", "Esta semana"], ["Agregar tarea", "Ver detalle"]],
+    "resize_keyboard": True,
+    "is_persistent": True,
+}
+
+
 class TelegramReply(BaseModel):
     method: Literal["sendMessage"] = "sendMessage"
     chat_id: int
     text: str
+    reply_markup: dict[str, list[list[str]] | bool] = Field(default_factory=lambda: TELEGRAM_TASK_MENU)
 
 
 class QueuedTelegramTask(BaseModel):
@@ -50,9 +59,10 @@ def get_telegram_task(update: TelegramUpdate, received_at: datetime) -> QueuedTe
     parts = text.split(maxsplit=1)
     command = parts[0].split("@", 1)[0].casefold()
     if command.startswith("/"):
-        if command not in ("/guardar", "/save") or len(parts) != 2:
+        queued_commands = NEW_TASK | {"/save", "/hoy", "/semana", "/detalle", "/confirmar", "/cancelar"}
+        if command not in queued_commands:
             return None
-        text = f"/guardar {parts[1]}"
+        text = " ".join((command, *parts[1:]))
     normalized = " ".join(text.casefold().split())
     if normalized in TASK_LIST_COMMANDS or normalized in {"hola", "ayuda"}:
         return None

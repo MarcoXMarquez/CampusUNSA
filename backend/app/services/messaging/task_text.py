@@ -13,7 +13,7 @@ from app.schemas.otp import OtpChannel
 LIMA = ZoneInfo("America/Lima")
 TASK_LIST_COMMANDS = frozenset({"/tareas", "/tasks", "tareas", "mis tareas", "pendientes"})
 TASK_HELP = (
-    "Usa /tareas para ver tus pendientes o envíame una tarea con su fecha y hora. "
+    "Usa /tareas para ver tus pendientes, /detalle para consultar una entrega y /nueva para agregar una tarea. "
     "Por ejemplo, «Entregar informe mañana a las 18:00»."
 )
 

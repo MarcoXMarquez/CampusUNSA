@@ -34,8 +34,10 @@ export const MESSAGING_MESSAGES = {
     whatsapp: "WhatsApp vinculado",
     telegram: "Telegram vinculado",
   } satisfies Record<MessagingChannel, string>,
-  linkedSubtitle:
-    "Envía una tarea con su fecha y hora o escribe /tareas. Te avisaremos 24 horas y 1 hora antes de una entrega pendiente.",
+  linkedSubtitle: {
+    whatsapp: "Escribe /nueva para agregar una tarea o /tareas para ver tus pendientes. Recibirás un aviso 24 horas antes de la entrega.",
+    telegram: "Agrega tareas desde el menú y consulta tus pendientes. Recibirás avisos 24 horas y 1 hora antes de la entrega.",
+  } satisfies Record<MessagingChannel, string>,
   unlinkButton: "Desvincular canal",
   manualSectionTitle: "Confirmación manual",
   identifierLabel: {

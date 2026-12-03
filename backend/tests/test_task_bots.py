@@ -103,9 +103,12 @@ def test_reminder_sends_once_per_channel_and_window(completion_db: Session, stud
     assert not dispatch_task_reminder(completion_db, telegram, "telegram", NOW)
     assert wa.send_text.call_args.args[0] == "+51999888777"
     assert telegram.send_text.call_args.args[0] == "321123"
-    assert dispatch_task_reminder(completion_db, wa, "whatsapp", NOW + timedelta(hours=22, minutes=15))
+    last_hour = NOW + timedelta(hours=22, minutes=15)
+    assert not dispatch_task_reminder(completion_db, wa, "whatsapp", last_hour)
+    assert dispatch_task_reminder(completion_db, telegram, "telegram", last_hour)
     assert "Deliver laboratory report" in wa.send_text.call_args.args[1]
-    assert wa.send_text.await_count == 2
+    assert wa.send_text.await_count == 1
+    assert telegram.send_text.await_count == 2
 
 
 def test_failed_delivery_retries_and_rechecks_completion_and_binding(
@@ -205,10 +208,14 @@ def test_telegram_webhook_queue_delivers_exactly_one_student_task(
         for _ in range(2):
             assert client.post(uri, json=update, headers=headers).json() == {"ok": True}
         asyncio.run(run_worker())
+        for offset, response in enumerate(("Sin curso", "Teoría", "Sin prioridad", "Sin notas", "Confirmar"), start=1):
+            answer = {**update, "update_id": update_id + offset, "message": {**update["message"], "text": response}}
+            assert client.post(uri, json=answer, headers=headers).json() == {"ok": True}
+            asyncio.run(run_worker())
 
     (assignment,) = completion_db.scalars(select(ClassroomAssignment)).all()
     assert (assignment.user_id, assignment.origin) == (student_id, "telegram")
     assert assignment.title == "Entregar informe"
     assert assignment.due_date is not None
     assert assignment.due_date.hour == 23
-    outbound.send_text.assert_awaited_once()
+    assert outbound.send_text.await_count == 6
