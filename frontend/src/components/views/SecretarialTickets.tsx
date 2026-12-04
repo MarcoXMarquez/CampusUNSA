@@ -139,6 +139,7 @@ export function SecretarialTickets({
 }): React.JSX.Element {
   const { token, staff, userId, isOnline } = viewer;
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [returningToList, setReturningToList] = useState(false);
   const [draftDescription, setDraftDescription] = useState(initialDescription);
   const [formKey, setFormKey] = useState(0);
   const [filters, setFilters] = useState<QueueFilters>({});
@@ -190,6 +191,7 @@ export function SecretarialTickets({
   const showNotices = !staff && !notices.error && Boolean(notices.data?.length);
 
   const back = () => {
+    setReturningToList(true);
     setSelectedId(null);
     markRead.reset();
   };
@@ -239,32 +241,35 @@ export function SecretarialTickets({
         )}
 
         {selectedId && !hardError && detail.data && (
-          <SecretarialTicketDetails
-            key={selectedId}
-            token={token}
-            ticket={detail.data}
-            staff={staff}
-            isOnline={isOnline}
-            onChanged={saveDetail}
-            onReconnect={onReconnect}
-            onRefresh={() => void detail.refetch()}
-          />
+          <div key={selectedId} data-motion-enter="push">
+            <SecretarialTicketDetails
+              token={token}
+              ticket={detail.data}
+              staff={staff}
+              isOnline={isOnline}
+              onChanged={saveDetail}
+              onReconnect={onReconnect}
+              onRefresh={() => void detail.refetch()}
+            />
+          </div>
         )}
 
         {markRead.error && !detail.error && <TicketIssue error={markRead.error} onReconnect={onReconnect} />}
 
         {!selectedId && !hardError && staff && (
-          <StaffFilters
-            isOnline={isOnline}
-            onApply={(value) => {
-              setFilters(value);
-              setOffset(0);
-            }}
-          />
+          <div data-motion-enter={returningToList ? "pop" : undefined}>
+            <StaffFilters
+              isOnline={isOnline}
+              onApply={(value) => {
+                setFilters(value);
+                setOffset(0);
+              }}
+            />
+          </div>
         )}
 
         {!selectedId && !staff && (
-          <h2 className="px-1 pt-2 text-ios-caption-1 font-semibold uppercase tracking-wider text-ink-secondary">
+          <h2 data-motion-enter={returningToList ? "pop" : undefined} className="px-1 pt-2 text-ios-caption-1 font-semibold uppercase tracking-wider text-ink-secondary">
             {messages.yourQueriesHeading}
           </h2>
         )}

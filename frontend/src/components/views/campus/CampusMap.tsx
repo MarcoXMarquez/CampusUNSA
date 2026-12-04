@@ -1,5 +1,6 @@
 "use client";
 
+import { prefersReducedMotion } from "@/hooks/useOverlayMotion";
 import React, { useEffect, useRef, useState } from "react";
 import { Minus, Plus } from "@phosphor-icons/react";
 import type { Map as LeafletMap } from "leaflet";
@@ -84,11 +85,13 @@ export function CampusMap({
   useEffect(() => {
     if (!readyMap) return;
     const { map, library } = readyMap;
+    const animate = map.getZoom() !== undefined && !prefersReducedMotion();
+    map.stop();
     if (!selected) {
-      map.fitBounds(campusIds.map((id) => [...CAMPUSES[id].point] as [number, number]), { padding: [28, 28] });
+      map.fitBounds(campusIds.map((id) => [...CAMPUSES[id].point] as [number, number]), { padding: [28, 28], animate });
       return;
     }
-    map.setView([...selected.point], 17, { animate: false });
+    map.setView([...selected.point], 17, { animate, duration: 0.38 });
     if (selected.campus && selected.point === CAMPUSES[selected.campus].point) return;
     const marker = addPin(library, map, selected.point, selected.label, "school");
     marker.openTooltip();
@@ -101,10 +104,10 @@ export function CampusMap({
         className="h-72 w-full sm:h-96" />
       {readyMap && status === "ready" && (
         <div className="absolute bottom-7 right-3 z-[500] grid divide-y divide-subtle overflow-hidden rounded-xl border border-control bg-surface-card text-brand-action">
-          <button type="button" aria-label={messages.zoomIn} onClick={() => readyMap.map.zoomIn()} className="interactive-surface grid h-11 w-11 place-items-center">
+          <button type="button" aria-label={messages.zoomIn} onClick={() => readyMap.map.zoomIn(1, { animate: !prefersReducedMotion() })} className="interactive-surface grid h-11 w-11 place-items-center">
             <Plus size={20} aria-hidden="true" />
           </button>
-          <button type="button" aria-label={messages.zoomOut} onClick={() => readyMap.map.zoomOut()} className="interactive-surface grid h-11 w-11 place-items-center">
+          <button type="button" aria-label={messages.zoomOut} onClick={() => readyMap.map.zoomOut(1, { animate: !prefersReducedMotion() })} className="interactive-surface grid h-11 w-11 place-items-center">
             <Minus size={20} aria-hidden="true" />
           </button>
         </div>

@@ -319,6 +319,7 @@ export function AjustesView({
       />
 
       <Dialog
+        data-motion-enter={icalDialogOpened ? "dialog" : undefined}
         opened={icalDialogOpened}
         onBackdropClick={() => setIcalDialogOpened(false)}
         title={messages.moodleSubscription}

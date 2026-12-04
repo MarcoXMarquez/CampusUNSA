@@ -45,6 +45,7 @@ export function ProcedureGuide({
     () => items.find(({ id }) => id === initialProcedureId) ?? null,
   );
   const [stepIndex, setStepIndex] = useState(0);
+  const [direction, setDirection] = useState<"push" | "pop" | undefined>();
   const heading = useRef<HTMLHeadingElement>(null);
   const stepHeadingId = useId();
   const step = selected?.steps[stepIndex];
@@ -53,7 +54,13 @@ export function ProcedureGuide({
     heading.current?.focus();
   }, [selected, stepIndex]);
 
+  function changeStep(index: number): void {
+    setDirection(index < stepIndex ? "pop" : "push");
+    setStepIndex(index);
+  }
+
   function openProcedure(procedure: AcademicProcedure | null): void {
+    setDirection(procedure ? "push" : "pop");
     setStepIndex(0);
     setSelected(procedure);
   }
@@ -84,7 +91,7 @@ export function ProcedureGuide({
 
         {!selected ? (
           items.length > 0 ? (
-            <ul className="divide-y divide-subtle overflow-hidden rounded-2xl border border-subtle bg-surface-card">
+            <ul data-motion-enter={direction} className="divide-y divide-subtle overflow-hidden rounded-2xl border border-subtle bg-surface-card">
               {items.map((item) => (
                 <li key={item.id}>
                   <button type="button" className={rowClass} onClick={() => openProcedure(item)}>
@@ -108,7 +115,7 @@ export function ProcedureGuide({
                       type="button"
                       aria-label={item.title}
                       aria-current={index === stepIndex ? "step" : undefined}
-                      onClick={() => setStepIndex(index)}
+                      onClick={() => changeStep(index)}
                       className={`interactive-surface flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border text-ios-subhead font-semibold ${index === stepIndex ? "border-control bg-surface-inset text-brand-action underline underline-offset-4" : "border-subtle bg-surface-card text-ink-secondary"}`}
                     >
                       {index + 1}
@@ -117,7 +124,7 @@ export function ProcedureGuide({
                 ))}
               </ol>
             </nav>
-            <section aria-labelledby={stepHeadingId} className="overflow-hidden rounded-2xl border border-subtle bg-surface-card">
+            <section key={step.id} data-motion-enter={direction} aria-labelledby={stepHeadingId} className="overflow-hidden rounded-2xl border border-subtle bg-surface-card">
               <div className="space-y-3 p-4">
                 <p className="text-ios-footnote font-medium text-ink-secondary">
                   {messages.progress(stepIndex + 1, selected.steps.length)}
@@ -134,12 +141,12 @@ export function ProcedureGuide({
             </section>
             <div className="flex flex-wrap gap-2">
               {stepIndex > 0 && (
-                <button type="button" className={actionClass} onClick={() => setStepIndex(stepIndex - 1)}>
+                <button type="button" className={actionClass} onClick={() => changeStep(stepIndex - 1)}>
                   {messages.previous}
                 </button>
               )}
               {stepIndex < selected.steps.length - 1 ? (
-                <button type="button" className={actionClass} onClick={() => setStepIndex(stepIndex + 1)}>
+                <button type="button" className={actionClass} onClick={() => changeStep(stepIndex + 1)}>
                   {messages.next}
                 </button>
               ) : (

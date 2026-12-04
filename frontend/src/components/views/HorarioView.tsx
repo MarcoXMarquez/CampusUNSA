@@ -84,6 +84,7 @@ export function HorarioView({
   onLinkPendingSource,
 }: HorarioViewProps): React.JSX.Element {
   const [campusOpen, setCampusOpen] = useState(false);
+  const [returningFromCampus, setReturningFromCampus] = useState(false);
   const campusButton = useRef<HTMLButtonElement>(null);
   const restoreCampusFocus = useRef(false);
   useEffect(() => {
@@ -156,14 +157,20 @@ export function HorarioView({
     : null;
 
   if (campusOpen) {
-    return <CampusDirectory isOnline={isOnline} onBack={() => {
+    return (
+      <div data-motion-enter="push">
+        <CampusDirectory isOnline={isOnline} onBack={() => {
       restoreCampusFocus.current = true;
+      setReturningFromCampus(true);
       setCampusOpen(false);
-    }} />;
+    }} />
+      </div>
+    );
   }
 
   return (
     <div
+      data-motion-enter={returningFromCampus ? "pop" : undefined}
       data-testid="horario-board"
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
@@ -173,7 +180,7 @@ export function HorarioView({
       <div className="w-full max-w-md mx-auto px-5 pt-8">
         {(pullDistance > 12 || syncing) && (
           <div
-            role="status"
+            role="status" data-motion-enter="status"
             className="mb-3 flex items-center justify-center gap-2 text-ios-caption-1 text-ink-secondary"
           >
             <ArrowClockwise
@@ -195,7 +202,7 @@ export function HorarioView({
         {/* Mandatory State Notices */}
         {!isOnline && (
           <p
-            role="status"
+            role="status" data-motion-enter="status"
             className="mb-4 rounded-2xl bg-surface-card border border-subtle px-4 py-3 text-ios-subhead text-ink-secondary"
           >
             {taskBoardMessages.offline}
@@ -212,7 +219,7 @@ export function HorarioView({
         )}
         {syncError && (
           <div
-            role="alert"
+            role="alert" data-motion-enter="status"
             className="mb-4 rounded-2xl bg-surface-card border border-subtle p-4 text-ios-subhead text-ink-primary flex items-center justify-between gap-3"
           >
             <p className="text-ink-secondary">{taskBoardMessages.syncError}</p>
@@ -246,7 +253,7 @@ export function HorarioView({
 
         {loading && courses.length === 0 ? (
           <div
-            role="status"
+            role="status" data-motion-enter="status"
             aria-label={messages.loading}
             className="animate-pulse space-y-4"
           >

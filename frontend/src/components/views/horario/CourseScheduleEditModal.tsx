@@ -190,6 +190,7 @@ export function CourseScheduleEditModal({
     >
       <div
         role="dialog"
+        data-motion-enter="reveal"
         aria-modal="true"
         aria-labelledby="schedule-editor-title"
         onClick={(e) => e.stopPropagation()}
