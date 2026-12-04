@@ -22,7 +22,7 @@ function FocusTimer() {
   const clock = [Math.floor(seconds / 60), seconds % 60].map((value) => String(value).padStart(2, "0")).join(":");
   const running = session.endsAt !== null;
   return (
-    <div className="space-y-3 px-4 pb-4">
+    <div data-motion-enter="reveal" className="space-y-3 px-4 pb-4">
       <output aria-label={messages.remaining} aria-live="off" className="block text-ios-large-title font-bold tabular-nums">
         {clock}
       </output>
@@ -44,7 +44,9 @@ function FocusTimer() {
       </label>
       <div className="flex flex-wrap gap-2">
         <button type="button" className={control} onClick={running ? focus.pause : focus.start}>
-          {running ? messages.pause : remaining > 0 && remaining < session.minutes * 60_000 ? messages.resume : messages.start}
+          <span key={running ? "running" : "idle"} data-motion-enter="fade" className="inline-block">
+            {running ? messages.pause : remaining > 0 && remaining < session.minutes * 60_000 ? messages.resume : messages.start}
+          </span>
         </button>
         <button type="button" className={control} onClick={focus.reset}>{messages.reset}</button>
         {permission === "default" && (

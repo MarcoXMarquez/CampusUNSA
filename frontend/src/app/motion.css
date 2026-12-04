@@ -1,0 +1,204 @@
+
+/* Motion is scoped to the changing surface so the dock and active controls stay stable. */
+:root {
+  --motion-fast: 160ms;
+  --motion-content: 240ms;
+  --motion-sheet: 350ms;
+  --motion-out: 220ms;
+  --motion-ease: cubic-bezier(0.2, 0.75, 0.25, 1);
+  --motion-settle: cubic-bezier(0.22, 0.85, 0.28, 1.12);
+}
+
+[data-motion-enter] {
+  animation: campus-enter var(--motion-content) var(--motion-ease) backwards;
+  --motion-x: 0px;
+  --motion-y: 0.5rem;
+  --motion-scale: 1;
+}
+
+[data-motion-enter="push"], [data-motion-enter="page-next"] {
+  --motion-x: 1.75rem;
+  --motion-y: 0px;
+  animation-duration: 320ms;
+}
+
+[data-motion-enter="pop"], [data-motion-enter="page-previous"] {
+  --motion-x: -1.5rem;
+  --motion-y: 0px;
+  animation-duration: 285ms;
+}
+
+[data-motion-enter="fade"], [data-motion-enter="status"] {
+  --motion-y: 0px;
+  animation-duration: var(--motion-fast);
+}
+
+[data-motion-menu] {
+  --motion-x: 0px;
+  --motion-y: 0.4rem;
+  --motion-scale: 0.94;
+  transform-origin: bottom left;
+}
+
+[data-motion-menu="enter"] {
+  animation: campus-enter 200ms var(--motion-ease) backwards;
+}
+
+[data-motion-menu="exit"] {
+  animation: campus-menu-out var(--motion-out) ease-in forwards;
+  pointer-events: none;
+}
+
+@keyframes campus-menu-out {
+  from { opacity: 1; translate: 0 0; scale: 1; }
+  to { opacity: 0; translate: var(--motion-x) var(--motion-y); scale: var(--motion-scale); }
+}
+
+[data-motion-enter="press-feedback"] {
+  --motion-x: 0px;
+  --motion-y: 0px;
+  --motion-scale: 0.9;
+  animation-timing-function: var(--motion-settle);
+}
+
+@keyframes campus-enter {
+  from { opacity: 0; translate: var(--motion-x) var(--motion-y); scale: var(--motion-scale); }
+  to { opacity: 1; translate: 0 0; scale: 1; }
+}
+
+.dock-tab { touch-action: pan-y; }
+
+.dock-lens-track {
+  position: absolute;
+  inset: 0 0.5rem;
+  pointer-events: none;
+}
+
+.dock-lens {
+  position: absolute;
+  inset-block: 0.4rem;
+  inset-inline-start: 0;
+  inline-size: 20%;
+  translate: calc(var(--dock-lens-preview, var(--dock-lens-column)) * 100%) 0;
+  transition: translate 350ms var(--motion-settle), scale var(--motion-fast) var(--motion-ease);
+  will-change: translate;
+}
+
+.dock-lens::before {
+  content: "";
+  position: absolute;
+  inset: 0 0.125rem;
+  border-radius: 999px;
+  background: rgb(var(--surface-card) / 0.76);
+  border: 1px solid rgb(var(--border-control) / 0.48);
+  box-shadow: 0 0.125rem 0.625rem rgb(var(--ink-primary) / 0.07);
+  backdrop-filter: blur(0.5rem);
+}
+
+[data-dock-scrubbing] .dock-lens {
+  scale: 1.30 1.16;
+  transition-property: scale;
+}
+
+.dock-tab[data-dock-preview] > svg {
+  scale: 1.12;
+}
+
+.dock-tab > svg {
+  transition: scale var(--motion-fast) var(--motion-ease);
+}
+
+[data-overlay-motion="enter"] {
+  animation: campus-overlay-in var(--motion-content) var(--motion-ease) backwards;
+}
+
+[data-overlay-motion="exit"] {
+  animation: campus-overlay-out var(--motion-out) ease-in forwards;
+  pointer-events: none;
+}
+
+[data-modal-motion="sheet"] {
+  --sheet-entry-y: 100%;
+  --sheet-entry-scale: 1;
+}
+
+[data-modal-motion="dialog"] {
+  --sheet-entry-y: 0.5rem;
+  --sheet-entry-scale: 0.96;
+}
+
+[data-overlay-motion="enter"] > [data-modal-motion],
+[data-motion-sheet="open"] {
+  animation: campus-sheet-in var(--motion-sheet) var(--motion-ease) backwards;
+}
+
+[data-overlay-motion="exit"] > [data-modal-motion],
+[data-motion-sheet="close"] {
+  animation: campus-sheet-out var(--motion-out) ease-in forwards;
+}
+
+[data-motion-sheet] { --sheet-entry-y: 100%; --sheet-entry-scale: 1; }
+
+[data-motion-photo] {
+  transform-origin: top left;
+  animation: campus-photo-in var(--motion-sheet) var(--motion-ease) backwards;
+}
+
+[data-overlay-motion="exit"] [data-motion-photo] {
+  animation: campus-photo-out var(--motion-out) ease-in forwards;
+}
+
+@keyframes campus-overlay-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes campus-overlay-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes campus-sheet-in {
+  from { translate: 0 var(--sheet-entry-y); scale: var(--sheet-entry-scale); }
+  to { translate: 0 0; scale: 1; }
+}
+@keyframes campus-sheet-out {
+  from { translate: 0 0; scale: 1; }
+  to { translate: 0 var(--sheet-entry-y); scale: var(--sheet-entry-scale); }
+}
+@keyframes campus-photo-in {
+  from { transform: var(--photo-origin); }
+  to { transform: none; }
+}
+@keyframes campus-photo-out {
+  from { transform: none; }
+  to { transform: var(--photo-origin); }
+}
+
+@media (min-width: 640px) {
+  [data-modal-motion="sheet"] {
+    --sheet-entry-y: 0.75rem;
+    --sheet-entry-scale: 0.97;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dock-lens, .dock-tab, .dock-tab > svg {
+    transition: none;
+    scale: 1;
+  }
+
+  [data-motion-enter], [data-motion-menu] {
+    --motion-x: 0px;
+    --motion-y: 0px;
+    --motion-scale: 1;
+    animation-duration: 100ms;
+  }
+
+  [data-overlay-motion] > [data-modal-motion],
+  [data-motion-sheet],
+  [data-motion-photo],
+  [data-overlay-motion="exit"] [data-motion-photo] {
+    animation: none;
+  }
+
+  [data-overlay-motion] {
+    animation-duration: 100ms;
+  }
+
+  .animate-pulse {
+    animation: none;
+  }
+}

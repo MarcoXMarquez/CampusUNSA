@@ -56,7 +56,7 @@ describe("BottomTabBar liquid glass navigation dock", () => {
     expect(onOpenNewTask).toHaveBeenCalledTimes(1);
   });
 
-  it("highlights selected tab with crimson icon and label without any circular or pill background", () => {
+  it("moves the single shared lens to the selected tab and leaves the create slot independent", () => {
     render(
       <BottomTabBar
         activeTab="horario"
@@ -71,10 +71,49 @@ describe("BottomTabBar liquid glass navigation dock", () => {
     expect(horarioBtn.getAttribute("aria-current")).toBe("page");
     expect(horarioBtn.className).toContain("text-brand-action");
     expect(horarioBtn.className).toContain("transition-colors");
+    const lens = document.querySelector("[data-dock-lens]");
+    expect(document.querySelectorAll("[data-dock-lens]")).toHaveLength(1);
+    expect(lens?.getAttribute("aria-hidden")).toBe("true");
+    expect(screen.getByRole("navigation").style.getPropertyValue("--dock-lens-column")).toBe("1");
     expect(horarioBtn.className).not.toContain("bg-brand-action");
     expect(horarioBtn.className).not.toContain("ring-");
     expect(tareasBtn.className).toContain("text-ink-secondary");
     expect(tareasBtn.className).not.toContain("bg-");
+  });
+
+  it("keeps a touch preview when implicit capture transfers from the tab to the dock", () => {
+    const selectTab = vi.fn();
+    const { container } = render(
+      <BottomTabBar activeTab="tareas" onSelectTab={selectTab} onOpenNewTask={vi.fn()} />,
+    );
+    const nav = screen.getByRole("navigation");
+    const track = container.querySelector("[data-dock-lens]");
+    if (!track) throw new Error("Missing dock lens track");
+    const bounds = new DOMRect(10, 10, 350, 70);
+    vi.spyOn(track, "getBoundingClientRect").mockReturnValue(bounds);
+    vi.spyOn(nav, "getBoundingClientRect").mockReturnValue(bounds);
+    Object.defineProperty(nav, "setPointerCapture", { value: vi.fn() });
+
+    const tareas = screen.getByRole("button", { name: "Tareas" });
+    const hugo = screen.getByRole("button", { name: "Hugo" });
+    const dispatch = (target: HTMLElement, type: string, clientX: number) => {
+      const event = new MouseEvent(type, { bubbles: true, button: 0, clientX, clientY: 40 });
+      Object.defineProperties(event, {
+        isPrimary: { value: true },
+        pointerId: { value: 1 },
+      });
+      fireEvent(target, event);
+    };
+    dispatch(tareas, "pointerdown", 45);
+    dispatch(tareas, "pointermove", 90);
+    dispatch(tareas, "lostpointercapture", 90);
+    dispatch(nav, "pointermove", 255);
+
+    expect(hugo.getAttribute("data-dock-preview")).toBe("true");
+    expect(tareas.getAttribute("aria-current")).toBe("page");
+    expect(selectTab).not.toHaveBeenCalled();
+    dispatch(nav, "pointerup", 255);
+    expect(selectTab).toHaveBeenCalledExactlyOnceWith("hugo");
   });
 
   it("disables gentle SVG turbulence animation when prefers-reduced-motion is reduce", () => {

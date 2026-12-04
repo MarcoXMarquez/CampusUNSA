@@ -17,6 +17,8 @@ export const lostFoundMessages = {
   sessionExpired: "Tu sesión venció. Vuelve a ingresar con tu cuenta UNSA.",
   photo: "Foto del objeto",
   fullPhoto: "Ver foto completa",
+  closePhoto: "Cerrar foto",
+  openOriginalPhoto: "Abrir imagen original",
   photoHint: "Puedes tomar una foto o elegirla de tu galería. Evita mostrar datos personales o detalles que prueben quién es el dueño.",
   photoError: "No pudimos leer esa imagen. Prueba con una foto JPG, PNG o WebP.",
   titleField: "Nombre del objeto",

@@ -3,6 +3,7 @@
 import React, { useEffect, useId, useMemo, useState } from "react";
 import { CaretLeft, CaretRight } from "@phosphor-icons/react";
 import { useModalOverlayLock } from "@/hooks/useModalOverlayLock";
+import { useOverlayMotion } from "@/hooks/useOverlayMotion";
 import { ModalPortal } from "./ModalPortal";
 import type { AcademicCourse } from "@/hooks/useAcademicBoard";
 import { dueDatePickerMessages as messages } from "@/lib/messages/task-board-messages";
@@ -48,6 +49,7 @@ export function DueDatePickerSheet({
   );
 
   useModalOverlayLock(opened);
+  const overlay = useOverlayMotion(opened, { focus: true });
 
   useEffect(() => {
     if (!opened) {
@@ -103,7 +105,7 @@ export function DueDatePickerSheet({
     [visibleYear, visibleMonth, nowDate]
   );
 
-  if (!opened) {
+  if (!overlay.isPresent) {
     return null;
   }
 
@@ -164,7 +166,11 @@ export function DueDatePickerSheet({
   return (
     <ModalPortal>
     <div
-      className="fixed inset-0 z-[60] flex items-end justify-center bg-black/70 backdrop-blur-[2px] touch-none sm:items-center sm:p-4"
+      ref={overlay.overlayRef}
+      data-overlay-motion={overlay.motion}
+      onKeyDown={overlay.trapTab}
+      aria-hidden={!opened || undefined}
+          className="fixed inset-0 z-[60] flex items-end justify-center bg-black/70 backdrop-blur-[2px] touch-none sm:items-center sm:p-4"
       onClick={(event) => {
         event.stopPropagation();
         onClose();
@@ -172,7 +178,8 @@ export function DueDatePickerSheet({
     >
       <section
         role="dialog"
-        aria-modal="true"
+        aria-modal={opened || undefined}
+        data-modal-motion="sheet"
         aria-labelledby={titleId}
         onClick={(event) => event.stopPropagation()}
         className="w-full max-w-[430px] max-h-[93dvh] overscroll-contain touch-pan-y bg-surface-sheet rounded-t-[34px] sm:rounded-[34px] flex flex-col shadow-layer-overlay overflow-hidden border border-subtle pb-[calc(env(safe-area-inset-bottom)+0.75rem)]"
