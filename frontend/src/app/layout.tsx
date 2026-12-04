@@ -8,10 +8,10 @@ export const metadata: Metadata = {
   title: "CampusUNSA",
   description: "Hub Académico de entregas y recordatorios para la Universidad Nacional de San Agustín",
   manifest: "/manifest.webmanifest",
-  appleWebApp: {
-    capable: true,
-    title: "CampusUNSA",
-    statusBarStyle: "default",
+  other: {
+    "mobile-web-app-capable": "yes",
+    "apple-mobile-web-app-capable": "yes",
+    "apple-mobile-web-app-title": "CampusUNSA",
   },
   icons: {
     apple: "/icons/apple-touch-icon.png",

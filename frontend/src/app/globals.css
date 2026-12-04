@@ -133,12 +133,15 @@ html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
   touch-action: pan-x pan-y;
+  background-color: rgb(var(--bg-canvas));
+  min-height: calc(100% + env(safe-area-inset-top));
 }
 
 body {
   overscroll-behavior-y: none;
   background-color: rgb(var(--bg-canvas));
   color: rgb(var(--ink-primary));
+  min-height: calc(100% + env(safe-area-inset-top));
 }
 
 html[data-modal-open="true"],
@@ -147,6 +150,11 @@ html[data-modal-open="true"] .k-page,
 html[data-modal-open="true"] [data-app-page="true"] {
   overflow: hidden !important;
   overscroll-behavior: none !important;
+}
+
+html[data-modal-tinted="true"],
+html[data-modal-tinted="true"] body {
+  background-color: var(--theme-color-backdrop) !important;
 }
 
 @media (pointer: coarse) {

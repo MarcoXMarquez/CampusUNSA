@@ -3,6 +3,7 @@
 import React, { useEffect, useId, useMemo, useState } from "react";
 import { Check, MagnifyingGlass } from "@phosphor-icons/react";
 import { useModalOverlayLock } from "@/hooks/useModalOverlayLock";
+import { ModalPortal } from "./ModalPortal";
 import type { AcademicCourse } from "@/hooks/useAcademicBoard";
 import { coursePickerMessages as messages } from "@/lib/messages/task-board-messages";
 import {
@@ -93,6 +94,7 @@ export function CoursePickerSheet({
       : messages.searchPlaceholderMany(enrolledItems.length);
 
   return (
+    <ModalPortal>
     <div
       className="fixed inset-0 z-[60] flex items-end justify-center bg-black/70 backdrop-blur-[2px] touch-none sm:items-center sm:p-4"
       onClick={(event) => {
@@ -246,5 +248,6 @@ export function CoursePickerSheet({
         </div>
       </section>
     </div>
+    </ModalPortal>
   );
 }

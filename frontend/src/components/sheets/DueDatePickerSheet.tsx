@@ -3,6 +3,7 @@
 import React, { useEffect, useId, useMemo, useState } from "react";
 import { CaretLeft, CaretRight } from "@phosphor-icons/react";
 import { useModalOverlayLock } from "@/hooks/useModalOverlayLock";
+import { ModalPortal } from "./ModalPortal";
 import type { AcademicCourse } from "@/hooks/useAcademicBoard";
 import { dueDatePickerMessages as messages } from "@/lib/messages/task-board-messages";
 import {
@@ -161,6 +162,7 @@ export function DueDatePickerSheet({
   );
 
   return (
+    <ModalPortal>
     <div
       className="fixed inset-0 z-[60] flex items-end justify-center bg-black/70 backdrop-blur-[2px] touch-none sm:items-center sm:p-4"
       onClick={(event) => {
@@ -386,5 +388,6 @@ export function DueDatePickerSheet({
         </div>
       </section>
     </div>
+    </ModalPortal>
   );
 }
