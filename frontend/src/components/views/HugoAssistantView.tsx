@@ -1,28 +1,45 @@
 "use client";
 
-import { BookOpen, CaretRight, Package } from "@phosphor-icons/react";
+import { CaretLeft } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
 import { HugoChat } from "@/components/views/HugoChat";
 import { LostFoundView } from "@/components/views/LostFoundView";
 import { ProcedureGuide } from "@/components/views/ProcedureGuide";
 import { RegulationsView } from "@/components/views/RegulationsView";
-import { lostFoundMessages as lostFound } from "@/lib/messages/lost-found-messages";
-import { procedureGuideMessages as guide } from "@/lib/messages/procedure-guide-messages";
-import { regulationsMessages as regulations } from "@/lib/messages/regulations-messages";
+import { SecretarialTickets } from "@/components/views/SecretarialTickets";
+import { hugoMessages } from "@/lib/messages/hugo-messages";
+import { secretarialTicketMessages as ticketMessages } from "@/lib/messages/secretarial-ticket-messages";
 import { taskSyncMessages as sync } from "@/lib/messages/task-board-messages";
+
+interface SecretarialViewerProp {
+  token: string;
+  userId: string;
+  staff: boolean;
+  isOnline: boolean;
+}
 
 interface HugoAssistantViewProps {
   token: string | null;
   isOnline: boolean;
   staff: boolean;
+  isKeyboardOpen?: boolean;
+  secretarialViewer?: SecretarialViewerProp | null;
   onSignIn: () => void;
 }
 
-type Subview = { kind: "guide"; procedureId?: string } | { kind: "lost-found" | "sources" };
+type Subview =
+  | { kind: "guide"; procedureId?: string }
+  | { kind: "lost-found" | "sources" }
+  | { kind: "secretarial"; initialQuestion?: string };
 
-const row = "interactive-surface flex min-h-11 w-full items-center gap-3 px-4 py-3 text-left";
-
-export function HugoAssistantView({ token, isOnline, staff, onSignIn }: HugoAssistantViewProps) {
+export function HugoAssistantView({
+  token,
+  isOnline,
+  staff,
+  isKeyboardOpen = false,
+  secretarialViewer = null,
+  onSignIn,
+}: HugoAssistantViewProps) {
   const [subview, setSubview] = useState<Subview | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const previousControl = useRef<HTMLElement | null>(null);
@@ -48,47 +65,77 @@ export function HugoAssistantView({ token, isOnline, staff, onSignIn }: HugoAssi
 
   return (
     <>
-      <section hidden={Boolean(subview)} className="min-h-dvh w-full bg-canvas px-5 pt-6 pb-dock-content text-ink-primary">
-        <div className="mx-auto w-full max-w-md space-y-4">
+      <section
+        hidden={Boolean(subview)}
+        className={subview ? "hidden" : "flex h-dvh w-full flex-col bg-canvas text-ink-primary"}
+      >
+        <header className="mx-auto w-full max-w-md shrink-0 px-5 pt-6 pb-2">
           <h1 ref={heading} tabIndex={-1} className="text-ios-large-title font-extrabold tracking-tight">
             {sync.hugoTitle}
           </h1>
-          <HugoChat token={token} isOnline={isOnline} onSignIn={onSignIn}
-            onOpenGuide={(procedureId) => openSubview({ kind: "guide", procedureId })} />
-          <div className="divide-y divide-subtle overflow-hidden rounded-2xl border border-subtle bg-surface-card">
-            <button type="button" className={row} aria-label={guide.launcher}
-              onClick={() => openSubview({ kind: "guide" })}>
-              <BookOpen aria-hidden="true" className="shrink-0 text-brand-action" size={22} />
-              <span className="min-w-0 flex-1">
-                <span className="block text-ios-subhead font-semibold">{guide.title}</span>
-                <span className="line-clamp-2 text-ios-footnote text-ink-secondary">{guide.description}</span>
-              </span>
-              <CaretRight aria-hidden="true" className="shrink-0 text-ink-muted" size={16} />
-            </button>
-            <button type="button" className={row} onClick={() => openSubview({ kind: "lost-found" })}>
-              <Package aria-hidden="true" className="shrink-0 text-brand-action" size={22} />
-              <span className="min-w-0 flex-1">
-                <span className="block text-ios-subhead font-semibold">{lostFound.title}</span>
-                <span className="line-clamp-2 text-ios-footnote text-ink-secondary">{lostFound.launcherDescription}</span>
-              </span>
-              <CaretRight aria-hidden="true" className="shrink-0 text-ink-muted" size={16} />
-            </button>
-            {staff && token && (
-              <button type="button" className={row} onClick={() => openSubview({ kind: "sources" })}>
-                <BookOpen aria-hidden="true" className="shrink-0 text-brand-action" size={22} />
-                <span className="min-w-0 flex-1 text-ios-subhead font-semibold">{regulations.library}</span>
-                <CaretRight aria-hidden="true" className="shrink-0 text-ink-muted" size={16} />
-              </button>
-            )}
-          </div>
+        </header>
+        <div className="mx-auto flex min-h-0 w-full max-w-md flex-1 flex-col px-5">
+          <HugoChat
+            token={token}
+            isOnline={isOnline}
+            isKeyboardOpen={isKeyboardOpen}
+            onSignIn={onSignIn}
+            onOpenGuide={(procedureId) => openSubview({ kind: "guide", procedureId })}
+            onOpenLostFound={() => openSubview({ kind: "lost-found" })}
+            onOpenSecretarial={(initialQuestion) => openSubview({ kind: "secretarial", initialQuestion })}
+            onOpenSources={staff && token ? () => openSubview({ kind: "sources" }) : undefined}
+          />
         </div>
       </section>
-      {subview?.kind === "guide" &&
-        <ProcedureGuide isOnline={isOnline} onBack={closeSubview} initialProcedureId={subview.procedureId} />}
-      {subview?.kind === "lost-found" &&
-        <LostFoundView token={token} isOnline={isOnline} onBack={closeSubview} onSignIn={onSignIn} />}
-      {subview?.kind === "sources" && staff && token &&
-        <RegulationsView token={token} isOnline={isOnline} onBack={closeSubview} onSignIn={onSignIn} />}
+
+      {subview?.kind === "guide" && (
+        <ProcedureGuide isOnline={isOnline} onBack={closeSubview} initialProcedureId={subview.procedureId} />
+      )}
+      {subview?.kind === "lost-found" && (
+        <LostFoundView token={token} isOnline={isOnline} onBack={closeSubview} onSignIn={onSignIn} />
+      )}
+      {subview?.kind === "sources" && staff && token && (
+        <RegulationsView token={token} isOnline={isOnline} onBack={closeSubview} onSignIn={onSignIn} />
+      )}
+      {subview?.kind === "secretarial" &&
+        (secretarialViewer ? (
+          <SecretarialTickets
+            key={secretarialViewer.userId}
+            {...secretarialViewer}
+            backLabel={ticketMessages.backToHugo}
+            initialDescription={subview.initialQuestion}
+            onExit={closeSubview}
+            onReconnect={onSignIn}
+          />
+        ) : (
+          <section className="min-h-dvh w-full bg-canvas px-5 pt-6 pb-dock-content text-ink-primary">
+            <div className="mx-auto w-full max-w-md space-y-4">
+              <button
+                type="button"
+                onClick={closeSubview}
+                className="interactive-surface -ml-2 inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-ios-subhead font-semibold text-brand-action"
+              >
+                <CaretLeft size={18} weight="bold" aria-hidden="true" />
+                <span>{ticketMessages.backToHugo}</span>
+              </button>
+              <h1 className="text-ios-large-title font-extrabold tracking-tight">
+                {ticketMessages.studentTitle}
+              </h1>
+              <div className="space-y-4 rounded-2xl border border-subtle bg-surface-card p-4">
+                <p className="text-ios-subhead text-ink-secondary">
+                  {hugoMessages.secretarialSignInPrompt}
+                </p>
+                <button
+                  type="button"
+                  onClick={onSignIn}
+                  className="interactive-cta inline-flex min-h-11 w-full items-center justify-center rounded-full bg-brand-cta px-4 py-2 text-ios-subhead font-semibold text-white"
+                >
+                  {hugoMessages.signIn}
+                </button>
+              </div>
+            </div>
+          </section>
+        ))}
     </>
   );
 }
