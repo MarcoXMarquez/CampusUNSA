@@ -1,5 +1,6 @@
 "use client";
 
+import { useOverlayMotion } from "@/hooks/useOverlayMotion";
 import {
   ArrowSquareOut,
   BookOpen,
@@ -73,6 +74,7 @@ export function HugoChat({
   const [draft, setDraft] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuMotion = useOverlayMotion(menuOpen);
   const nextId = useRef(1);
   const procedureContext = useRef<string>();
   const request = useRef<AbortController>();
@@ -210,13 +212,14 @@ export function HugoChat({
               <div
                 className="space-y-2.5"
                 key={turn.id}
+                data-motion-enter="reveal"
                 ref={turn.id === lastTurn?.id ? latestMessage : undefined}
               >
                 <p className="ml-auto w-fit max-w-[85%] break-words rounded-2xl rounded-br-md bg-brand-cta px-3.5 py-2.5 text-ios-subhead text-white">
                   <span className="sr-only">{m.student}</span>
                   <span>{turn.question}</span>
                 </p>
-                <div className="min-w-0 w-fit max-w-[88%] space-y-2.5 rounded-2xl rounded-bl-md border border-subtle bg-surface-card px-3.5 py-2.5 text-ios-subhead text-ink-primary">
+                <div key={turn.status} data-motion-enter="reveal" className="min-w-0 w-fit max-w-[88%] space-y-2.5 rounded-2xl rounded-bl-md border border-subtle bg-surface-card px-3.5 py-2.5 text-ios-subhead text-ink-primary">
                   <span className="sr-only">{m.assistant}</span>
                   {turn.status === "pending" && (
                     <div role="status" aria-label={m.thinking} className="space-y-2 py-2 motion-safe:animate-pulse">
@@ -311,9 +314,12 @@ export function HugoChat({
             : "pb-[calc(env(safe-area-inset-bottom)+5.75rem)]"
         }`}
       >
-        {hasTools && menuOpen && (
+        {hasTools && menuMotion.isPresent && (
           <div
             role="menu"
+            ref={menuMotion.overlayRef}
+            data-motion-menu={menuMotion.motion}
+            aria-hidden={!menuOpen || undefined}
             aria-label={m.toolsMenu}
             className="absolute bottom-full left-0 z-30 mb-2 w-64 divide-y divide-subtle overflow-hidden rounded-2xl border border-subtle bg-surface-sheet shadow-layer-overlay"
           >

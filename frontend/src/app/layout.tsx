@@ -3,6 +3,7 @@ import Script from "next/script";
 import KonstaProvider from "@/components/providers/KonstaProvider";
 import { MobileNativeGuard } from "@/components/providers/MobileNativeGuard";
 import "./globals.css";
+import "./motion.css";
 
 export const metadata: Metadata = {
   title: "CampusUNSA",

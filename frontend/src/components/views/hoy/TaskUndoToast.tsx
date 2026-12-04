@@ -19,7 +19,7 @@ export function TaskUndoToast({ toast, onUndo }: TaskUndoToastProps): React.JSX.
   return (
     <div className="fixed bottom-24 inset-x-0 z-40 px-4 pointer-events-none">
       <div
-        role="status"
+        role="status" data-motion-enter="reveal"
         className="w-full max-w-md mx-auto pointer-events-auto rounded-2xl bg-surface-elevated border border-control px-4 py-2.5 shadow-layer-overlay flex items-center justify-between gap-3"
       >
         <div className="min-w-0">

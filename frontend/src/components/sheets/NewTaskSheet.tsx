@@ -3,6 +3,7 @@
 import React, { useEffect, useId, useMemo, useState } from "react";
 import { CaretRight } from "@phosphor-icons/react";
 import { useModalOverlayLock } from "@/hooks/useModalOverlayLock";
+import { useOverlayMotion } from "@/hooks/useOverlayMotion";
 import type { AcademicCourse } from "@/hooks/useAcademicBoard";
 import type { CreateManualAssignmentPayload } from "@/lib/api-client";
 import { newTaskMessages } from "@/lib/messages/task-board-messages";
@@ -55,6 +56,8 @@ export function NewTaskSheet({
   const [dueDatePickerOpened, setDueDatePickerOpened] = useState(false);
 
   useModalOverlayLock(opened);
+  const pickerOpen = coursePickerOpened || dueDatePickerOpened;
+  const overlay = useOverlayMotion(opened, { blocked: pickerOpen, focus: true });
 
   useEffect(() => {
     if (!opened) {
@@ -118,7 +121,7 @@ export function NewTaskSheet({
     [opened, selectedCourse, componentType]
   );
 
-  if (!opened) {
+  if (!overlay.isPresent) {
     return null;
   }
 
@@ -164,6 +167,10 @@ export function NewTaskSheet({
     <>
       <ModalPortal>
         <div
+          ref={overlay.overlayRef}
+          data-overlay-motion={overlay.motion}
+          onKeyDown={overlay.trapTab}
+          aria-hidden={!opened || pickerOpen || undefined}
           className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-[2px] touch-none sm:items-center sm:p-4"
           onClick={() => {
             if (!isBusy) {
@@ -173,7 +180,8 @@ export function NewTaskSheet({
         >
         <div
           role="dialog"
-          aria-modal="true"
+          aria-modal={(opened && !pickerOpen) || undefined}
+          data-modal-motion="sheet"
           aria-labelledby={titleId}
           onClick={(event) => event.stopPropagation()}
           className="w-full max-w-md max-h-[90dvh] overflow-y-auto overscroll-contain touch-pan-y rounded-t-[28px] sm:rounded-[28px] bg-surface-sheet text-ink-primary shadow-layer-overlay border border-subtle pb-[calc(env(safe-area-inset-bottom)+1.25rem)]"

@@ -169,7 +169,7 @@ export function AuthFlow({
   }
 
   return (
-    <main className="w-full min-h-dvh bg-canvas text-ink-primary flex flex-col justify-between font-sans select-none safe-areas overflow-x-hidden">
+    <main data-motion-enter="fade" className="w-full min-h-dvh bg-canvas text-ink-primary flex flex-col justify-between font-sans select-none safe-areas overflow-x-hidden">
       <div className="w-full max-w-md mx-auto flex-1 flex flex-col justify-between px-6 py-6">
         <header className="w-full flex justify-between items-center z-20 mb-2">
           <button

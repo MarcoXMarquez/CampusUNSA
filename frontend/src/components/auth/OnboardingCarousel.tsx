@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { CaretRight } from "@phosphor-icons/react";
 import { AUTH_MESSAGES, ONBOARDING_SLIDES } from "@/lib/messages/auth-messages";
 
@@ -24,6 +24,10 @@ export function OnboardingCarousel({
 }: OnboardingCarouselProps): React.JSX.Element {
   const currentSlide = ONBOARDING_SLIDES[slideIndex] || ONBOARDING_SLIDES[0];
   const isLastSlide = slideIndex === ONBOARDING_SLIDES.length - 1;
+  const previousSlide = useRef(slideIndex);
+  const direction = slideIndex === previousSlide.current ? undefined :
+    slideIndex < previousSlide.current ? "page-previous" : "page-next";
+  useEffect(() => { previousSlide.current = slideIndex; }, [slideIndex]);
 
   return (
     <main className="w-full min-h-dvh bg-canvas text-ink-primary flex flex-col justify-between font-sans select-none safe-areas overflow-x-hidden">
@@ -57,7 +61,7 @@ export function OnboardingCarousel({
 
         {/* Mascot Showcase Card (Floating WebP Asset) */}
         <div className="absolute top-[82px] left-1/2 -translate-x-1/2 z-20">
-          <div className="w-64 h-64 sm:w-72 sm:h-72 rounded-[32px] overflow-hidden bg-neutral-950 border-[3px] border-subtle flex items-center justify-center">
+          <div key={currentSlide.id} data-motion-enter={direction} className="w-64 h-64 sm:w-72 sm:h-72 rounded-[32px] overflow-hidden bg-neutral-950 border-[3px] border-subtle flex items-center justify-center">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={currentSlide.imageSrc}
@@ -97,7 +101,7 @@ export function OnboardingCarousel({
         </nav>
 
         {/* Slide Title and Description */}
-        <div className="space-y-3 px-1">
+        <div key={currentSlide.id} data-motion-enter={direction} className="space-y-3 px-1">
           <h1 className="text-ios-large-title font-extrabold text-ink-primary text-center tracking-tight leading-tight mb-3">
             {currentSlide.title}
           </h1>

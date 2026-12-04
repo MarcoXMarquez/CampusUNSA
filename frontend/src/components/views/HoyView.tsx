@@ -59,6 +59,7 @@ export function HoyView({
   const [searchOpen, setSearchOpen] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [detailModalTask, setDetailModalTask] = useState<AcademicAssignment | null>(null);
+  const [detailModalOpen, setDetailModalOpen] = useState(false);
   const [optimisticHiddenIds, setOptimisticHiddenIds] = useState<Record<string, true>>({});
   const [undoToast, setUndoToast] = useState<UndoToastState | null>(null);
   const [offlineCompletionNotice, setOfflineCompletionNotice] = useState<boolean>(false);
@@ -290,7 +291,7 @@ export function HoyView({
       <div className="w-full max-w-md mx-auto px-5 pt-6">
         {(pullDistance > 12 || syncing) && (
           <div
-            role="status"
+            role="status" data-motion-enter="status"
             className="mb-3 flex items-center justify-center gap-2 text-ios-caption-1 text-ink-secondary"
           >
             <ArrowClockwise
@@ -323,7 +324,7 @@ export function HoyView({
         <div className="space-y-2.5 mt-2">
           {!isOnline && (
             <p
-              role="status"
+              role="status" data-motion-enter="status"
               className="rounded-2xl bg-surface-card border border-subtle px-4 py-3 text-ios-caption-1 text-ink-secondary"
             >
               {messages.offline}
@@ -331,7 +332,7 @@ export function HoyView({
           )}
           {offlineCompletionNotice && (
             <p
-              role="status"
+              role="status" data-motion-enter="status"
               className="rounded-2xl bg-surface-elevated border border-subtle px-4 py-2.5 text-ios-caption-1 text-ink-primary"
             >
               {messages.offlineCompletion}
@@ -339,7 +340,7 @@ export function HoyView({
           )}
           {completionError && (
             <p
-              role="alert"
+              role="alert" data-motion-enter="status"
               className="rounded-2xl bg-surface-urgent border border-urgent-edge px-4 py-3 text-ios-caption-1 text-status-urgent"
             >
               {messages.completionError}
@@ -356,7 +357,7 @@ export function HoyView({
           )}
           {syncError && (
             <div
-              role="alert"
+              role="alert" data-motion-enter="status"
               className="rounded-2xl bg-surface-card border border-subtle p-3.5 text-ios-caption-1 text-ink-primary flex items-center justify-between gap-3"
             >
               <p className="text-ink-secondary">{messages.syncError}</p>
@@ -380,7 +381,10 @@ export function HoyView({
           metadataById={metadataById}
           now={now}
           onToggleComplete={handleCompleteInline}
-          onSelectTask={setDetailModalTask}
+          onSelectTask={(task) => {
+            setDetailModalTask(task);
+            setDetailModalOpen(true);
+          }}
         />
       </div>
 
@@ -392,12 +396,12 @@ export function HoyView({
             ...detailAssignment,
             courseName: metadataById.get(detailAssignment.id)?.courseLabel,
           }}
-          opened
-          onClose={() => setDetailModalTask(null)}
+          opened={detailModalOpen}
+          onClose={() => setDetailModalOpen(false)}
           onCompletionChange={onCompletionChange && ((id, completed) => {
             if (completed) {
               handleCompleteInline(detailAssignment);
-              setDetailModalTask(null);
+              setDetailModalOpen(false);
             } else {
               onCompletionChange(id, false);
             }

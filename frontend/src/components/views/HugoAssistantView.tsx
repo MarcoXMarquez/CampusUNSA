@@ -41,6 +41,7 @@ export function HugoAssistantView({
   onSignIn,
 }: HugoAssistantViewProps) {
   const [subview, setSubview] = useState<Subview | null>(null);
+  const [hasReturned, setHasReturned] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const previousControl = useRef<HTMLElement | null>(null);
   const restoreFocus = useRef(false);
@@ -53,6 +54,7 @@ export function HugoAssistantView({
 
   function closeSubview(): void {
     restoreFocus.current = true;
+    setHasReturned(true);
     setSubview(null);
   }
 
@@ -67,6 +69,7 @@ export function HugoAssistantView({
     <>
       <section
         hidden={Boolean(subview)}
+        data-motion-enter={!subview && hasReturned ? "pop" : undefined}
         className={subview ? "hidden" : "flex h-dvh w-full flex-col bg-canvas text-ink-primary"}
       >
         <header className="mx-auto w-full max-w-md shrink-0 px-5 pt-6 pb-2">
@@ -88,54 +91,58 @@ export function HugoAssistantView({
         </div>
       </section>
 
-      {subview?.kind === "guide" && (
-        <ProcedureGuide isOnline={isOnline} onBack={closeSubview} initialProcedureId={subview.procedureId} />
+      {subview && (
+        <div key={subview.kind} data-motion-enter="push">
+          {subview?.kind === "guide" && (
+            <ProcedureGuide isOnline={isOnline} onBack={closeSubview} initialProcedureId={subview.procedureId} />
+          )}
+          {subview?.kind === "lost-found" && (
+            <LostFoundView token={token} isOnline={isOnline} onBack={closeSubview} onSignIn={onSignIn} />
+          )}
+          {subview?.kind === "sources" && staff && token && (
+            <RegulationsView token={token} isOnline={isOnline} onBack={closeSubview} onSignIn={onSignIn} />
+          )}
+          {subview?.kind === "secretarial" &&
+            (secretarialViewer ? (
+              <SecretarialTickets
+                key={secretarialViewer.userId}
+                {...secretarialViewer}
+                backLabel={ticketMessages.backToHugo}
+                initialDescription={subview.initialQuestion}
+                onExit={closeSubview}
+                onReconnect={onSignIn}
+              />
+            ) : (
+              <section className="min-h-dvh w-full bg-canvas px-5 pt-6 pb-dock-content text-ink-primary">
+                <div className="mx-auto w-full max-w-md space-y-4">
+                  <button
+                    type="button"
+                    onClick={closeSubview}
+                    className="interactive-surface -ml-2 inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-ios-subhead font-semibold text-brand-action"
+                  >
+                    <CaretLeft size={18} weight="bold" aria-hidden="true" />
+                    <span>{ticketMessages.backToHugo}</span>
+                  </button>
+                  <h1 className="text-ios-large-title font-extrabold tracking-tight">
+                    {ticketMessages.studentTitle}
+                  </h1>
+                  <div className="space-y-4 rounded-2xl border border-subtle bg-surface-card p-4">
+                    <p className="text-ios-subhead text-ink-secondary">
+                      {hugoMessages.secretarialSignInPrompt}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={onSignIn}
+                      className="interactive-cta inline-flex min-h-11 w-full items-center justify-center rounded-full bg-brand-cta px-4 py-2 text-ios-subhead font-semibold text-white"
+                    >
+                      {hugoMessages.signIn}
+                    </button>
+                  </div>
+                </div>
+              </section>
+            ))}
+        </div>
       )}
-      {subview?.kind === "lost-found" && (
-        <LostFoundView token={token} isOnline={isOnline} onBack={closeSubview} onSignIn={onSignIn} />
-      )}
-      {subview?.kind === "sources" && staff && token && (
-        <RegulationsView token={token} isOnline={isOnline} onBack={closeSubview} onSignIn={onSignIn} />
-      )}
-      {subview?.kind === "secretarial" &&
-        (secretarialViewer ? (
-          <SecretarialTickets
-            key={secretarialViewer.userId}
-            {...secretarialViewer}
-            backLabel={ticketMessages.backToHugo}
-            initialDescription={subview.initialQuestion}
-            onExit={closeSubview}
-            onReconnect={onSignIn}
-          />
-        ) : (
-          <section className="min-h-dvh w-full bg-canvas px-5 pt-6 pb-dock-content text-ink-primary">
-            <div className="mx-auto w-full max-w-md space-y-4">
-              <button
-                type="button"
-                onClick={closeSubview}
-                className="interactive-surface -ml-2 inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-ios-subhead font-semibold text-brand-action"
-              >
-                <CaretLeft size={18} weight="bold" aria-hidden="true" />
-                <span>{ticketMessages.backToHugo}</span>
-              </button>
-              <h1 className="text-ios-large-title font-extrabold tracking-tight">
-                {ticketMessages.studentTitle}
-              </h1>
-              <div className="space-y-4 rounded-2xl border border-subtle bg-surface-card p-4">
-                <p className="text-ios-subhead text-ink-secondary">
-                  {hugoMessages.secretarialSignInPrompt}
-                </p>
-                <button
-                  type="button"
-                  onClick={onSignIn}
-                  className="interactive-cta inline-flex min-h-11 w-full items-center justify-center rounded-full bg-brand-cta px-4 py-2 text-ios-subhead font-semibold text-white"
-                >
-                  {hugoMessages.signIn}
-                </button>
-              </div>
-            </div>
-          </section>
-        ))}
     </>
   );
 }

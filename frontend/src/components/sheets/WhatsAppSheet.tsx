@@ -353,7 +353,7 @@ export function WhatsAppSheet({
         }}
       />
 
-      <div className="px-6 py-4 pb-8 text-center max-h-[82vh] overflow-y-auto">
+      <div key={activeChannel} data-motion-enter="reveal" className="px-6 py-4 pb-8 text-center max-h-[82vh] overflow-y-auto">
         {phase === "error" && errorMessage && (
           <div
             role="alert"

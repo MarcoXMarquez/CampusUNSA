@@ -1,7 +1,8 @@
 "use client";
 
 import Image from "next/image";
-import { cloneElement, useEffect, useId, useRef, useState, type FormEvent, type ReactElement } from "react";
+import { LostPhotoViewer, type LostPhoto } from "./LostPhotoViewer";
+import { cloneElement, useEffect, useId, useRef, useState, type FormEvent, type MouseEvent, type ReactElement } from "react";
 import { ArrowLeft, Package } from "@phosphor-icons/react";
 import {
   ApiRequestError,
@@ -142,7 +143,7 @@ function ReportForm({
   }
 
   return (
-    <form onSubmit={submit} className={surface}>
+    <form onSubmit={submit} data-motion-enter="reveal" className={surface}>
       <h2 className="text-ios-title-3 font-bold">{m.report}</h2>
       <fieldset disabled={disabled} className="mt-4 min-w-0 space-y-4">
         <Field label={m.titleField}>
@@ -180,12 +181,23 @@ function ReportForm({
   );
 }
 
-function ItemCard({ item, onClaim, disabled }: { item: LostItem; onClaim: () => void; disabled: boolean }) {
+function ItemCard({ item, onClaim, onPhoto, disabled }: {
+  item: LostItem;
+  onClaim: () => void;
+  onPhoto: (photo: LostPhoto) => void;
+  disabled: boolean;
+}) {
+  function showPhoto(event: MouseEvent<HTMLAnchorElement>) {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    event.preventDefault();
+    onPhoto({ title: item.title, url: lostItemPhotoUrl(item.id), trigger: event.currentTarget });
+  }
   return (
     <article className={surface}>
       <div className="flex min-w-0 items-start gap-3">
         <a
           href={lostItemPhotoUrl(item.id)}
+          onClick={showPhoto}
           target="_blank"
           rel="noreferrer"
           aria-label={m.fullPhoto + " · " + item.title}
@@ -326,6 +338,8 @@ export function LostFoundView({
   onSignIn: () => void;
 }) {
   const [screen, setScreen] = useState<Screen>("catalog");
+  const [photo, setPhoto] = useState<LostPhoto | null>(null);
+  const [photoOpen, setPhotoOpen] = useState(false);
   const [selected, setSelected] = useState<LostItem | null>(null);
   const [rows, setRows] = useState<LostRow[]>([]);
   const [hasLoaded, setHasLoaded] = useState(false);
@@ -448,7 +462,7 @@ export function LostFoundView({
           ))}
         </div>
         {!isOnline && <p role="status" className="text-ios-footnote text-ink-secondary">{m.offline}</p>}
-        {notice && <p role="status" className="text-ios-subhead text-status-success">{notice}</p>}
+        {notice && <p data-motion-enter="status" role="status" className="text-ios-subhead text-status-success">{notice}</p>}
         {mutation && <p role="status" className="text-ios-footnote text-ink-secondary">{m.saving}</p>}
         {actionError && (actionError === m.sessionExpired
           ? authNotice(actionError)
@@ -458,7 +472,7 @@ export function LostFoundView({
           <ReportForm disabled={disabled} onReport={(data) => void mutate((auth) => reportLostItem(auth, data), m.successfulReport, "catalog")} />
         )}
         {selected && (
-          <div className={surface + " space-y-3"}>
+          <div data-motion-enter="push" className={surface + " space-y-3"}>
             <h2 className="line-clamp-2 break-words text-ios-headline font-semibold">{selected.title}</h2>
             {token ? (
               <ClaimTextForm
@@ -485,10 +499,16 @@ export function LostFoundView({
                 {!hasLoaded && !isOnline ? m.offlineEmpty : screen === "catalog" ? m.emptyCatalog : m.emptyClaims}
               </div>
             )}
-            <div className="space-y-3">
+            <div key={screen} data-motion-enter="reveal" className="space-y-3">
               {rows.map((row) => "proof" in row
                 ? <ClaimCard key={row.id} claim={row} disabled={disabled} onAction={(action, pickup) => claimAction(row, action, pickup)} />
-                : <ItemCard key={row.id} item={row} disabled={disabled} onClaim={() => { setSelected(row); setActionError(null); }} />)}
+                : <ItemCard
+                  key={row.id}
+                  item={row}
+                  disabled={disabled}
+                  onClaim={() => { setSelected(row); setActionError(null); }}
+                  onPhoto={(value) => { setPhoto(value); setPhotoOpen(true); }}
+                />)}
             </div>
             {hasMore && isOnline && !loadError && (
               <button type="button" className={button} disabled={disabled || pending} onClick={() => setOffset(offset + LOST_FOUND_PAGE_SIZE)}>
@@ -497,6 +517,7 @@ export function LostFoundView({
             )}
           </>
         )}
+        {photo && <LostPhotoViewer photo={photo} opened={photoOpen} onClose={() => setPhotoOpen(false)} />}
       </div>
     </section>
   );

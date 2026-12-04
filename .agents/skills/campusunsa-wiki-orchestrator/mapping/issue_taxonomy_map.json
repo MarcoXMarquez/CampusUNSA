@@ -285,6 +285,11 @@
       "target_page": "Task-Bots-and-Deadline-Reminders.md",
       "category": "messaging_and_nlp",
       "title": "Task Bots and Deadline Reminders"
+    },
+    "158": {
+      "target_page": "Interface-Motion-and-Dock-Navigation.md",
+      "category": "architecture_and_core",
+      "title": "Interface Motion and Dock Navigation"
     }
   },
   "dynamic_heuristics": {
