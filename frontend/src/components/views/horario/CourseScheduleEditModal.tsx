@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { useModalOverlayLock } from "@/hooks/useModalOverlayLock";
+import { ModalPortal } from "@/components/sheets/ModalPortal";
 import type { AcademicCourse } from "@/hooks/useAcademicBoard";
 import type {
   CourseScheduleBlock,
@@ -182,6 +183,7 @@ export function CourseScheduleEditModal({
   };
 
   return (
+    <ModalPortal>
     <div
       className="fixed inset-0 z-50 bg-black/50 dark:bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-4"
       onClick={() => !editorSaving && onClose()}
@@ -389,5 +391,6 @@ export function CourseScheduleEditModal({
         </form>
       </div>
     </div>
+    </ModalPortal>
   );
 }

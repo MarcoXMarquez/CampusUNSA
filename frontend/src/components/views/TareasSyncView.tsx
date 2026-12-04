@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { ChalkboardTeacher, GraduationCap } from "@phosphor-icons/react";
 import { useModalOverlayLock } from "@/hooks/useModalOverlayLock";
+import { ModalPortal } from "@/components/sheets/ModalPortal";
 import { taskSyncMessages as messages } from "@/lib/messages/task-board-messages";
 
 export interface TareasSyncViewProps {
@@ -235,6 +236,7 @@ export function TareasSyncView({
 
       {/* DUTIC Moodle iCal Subscription Modal */}
       {icalModalOpen && (
+        <ModalPortal>
         <div
           className="fixed inset-0 z-50 bg-black/50 dark:bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-4"
           onClick={closeIcalModal}
@@ -305,10 +307,12 @@ export function TareasSyncView({
             </form>
           </div>
         </div>
+        </ModalPortal>
       )}
 
       {/* Temporary Tutorial Modal */}
       {tutorialModalOpen && (
+        <ModalPortal>
         <div
           className="fixed inset-0 z-50 bg-black/50 dark:bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-4"
           onClick={() => setTutorialModalOpen(false)}
@@ -343,6 +347,7 @@ export function TareasSyncView({
             </div>
           </div>
         </div>
+        </ModalPortal>
       )}
     </div>
   );
