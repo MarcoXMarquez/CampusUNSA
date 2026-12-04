@@ -466,6 +466,8 @@ function NavigationContent(): React.JSX.Element {
             token={token}
             isOnline={isOnline}
             staff={secretarialViewer?.staff ?? false}
+            isKeyboardOpen={isKeyboardOpen}
+            secretarialViewer={secretarialViewer}
             onSignIn={() => setLoginModalOpened(true)}
           />
         )}
@@ -474,6 +476,7 @@ function NavigationContent(): React.JSX.Element {
           <SecretarialTickets
             key={secretarialViewer.userId}
             {...secretarialViewer}
+            backLabel={ticketMessages.backToSettingsShort}
             onExit={() => setTicketsOpen(false)}
             onReconnect={() => setLoginModalOpened(true)}
           />
