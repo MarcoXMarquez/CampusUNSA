@@ -47,6 +47,7 @@ describe("HugoAssistantView", () => {
 
     fireEvent.click(screen.getByRole("menuitem", { name: "Guía de trámites" }));
     expect(screen.getByRole("heading", { name: "Guía de trámites" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Hugo", hidden: true }).closest("section")).toHaveClass("hidden");
   });
 
   it("shows Gestionar resoluciones in the + menu only when staff and authenticated", () => {

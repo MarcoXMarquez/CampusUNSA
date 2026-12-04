@@ -67,7 +67,7 @@ export function HugoAssistantView({
     <>
       <section
         hidden={Boolean(subview)}
-        className="flex h-dvh w-full flex-col bg-canvas text-ink-primary"
+        className={subview ? "hidden" : "flex h-dvh w-full flex-col bg-canvas text-ink-primary"}
       >
         <header className="mx-auto w-full max-w-md shrink-0 px-5 pt-6 pb-2">
           <h1 ref={heading} tabIndex={-1} className="text-ios-large-title font-extrabold tracking-tight">
