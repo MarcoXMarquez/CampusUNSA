@@ -2,6 +2,7 @@
 
 import React, { useEffect, useId, useMemo, useState } from "react";
 import { Check, MagnifyingGlass } from "@phosphor-icons/react";
+import { useModalOverlayLock } from "@/hooks/useModalOverlayLock";
 import type { AcademicCourse } from "@/hooks/useAcademicBoard";
 import { coursePickerMessages as messages } from "@/lib/messages/task-board-messages";
 import {
@@ -28,6 +29,8 @@ export function CoursePickerSheet({
   const titleId = useId();
   const searchInputId = useId();
   const [query, setQuery] = useState("");
+
+  useModalOverlayLock(opened);
 
   useEffect(() => {
     if (opened) {
@@ -91,7 +94,7 @@ export function CoursePickerSheet({
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-end justify-center bg-black/70 backdrop-blur-[2px] sm:items-center sm:p-4"
+      className="fixed inset-0 z-[60] flex items-end justify-center bg-black/70 backdrop-blur-[2px] touch-none sm:items-center sm:p-4"
       onClick={(event) => {
         event.stopPropagation();
         onClose();
@@ -102,7 +105,7 @@ export function CoursePickerSheet({
         aria-modal="true"
         aria-labelledby={titleId}
         onClick={(event) => event.stopPropagation()}
-        className="w-full max-w-[430px] max-h-[88dvh] flex flex-col bg-surface-sheet rounded-t-[24px] sm:rounded-[24px] pt-2.5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] px-4 text-ink-primary shadow-layer-overlay border border-subtle"
+        className="w-full max-w-[430px] max-h-[88dvh] flex flex-col overscroll-contain touch-pan-y bg-surface-sheet rounded-t-[24px] sm:rounded-[24px] pt-2.5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] px-4 text-ink-primary shadow-layer-overlay border border-subtle"
       >
         <div
           aria-hidden="true"
@@ -140,7 +143,7 @@ export function CoursePickerSheet({
             placeholder={searchPlaceholder}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            className="w-full min-h-[44px] bg-surface-card border border-subtle text-ink-primary placeholder:text-ink-muted text-ios-subhead rounded-xl pl-9 pr-4 py-2.5 outline-none focus:ring-1 focus:ring-brand-action/60"
+            className="w-full min-h-[44px] bg-surface-card border border-subtle text-ink-primary placeholder:text-ink-muted text-ios-callout rounded-xl pl-9 pr-4 py-2.5 outline-none focus:ring-1 focus:ring-brand-action/60"
           />
         </div>
 

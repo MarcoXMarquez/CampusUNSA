@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import { useModalOverlayLock } from "@/hooks/useModalOverlayLock";
 import type { AcademicCourse } from "@/hooks/useAcademicBoard";
 import type { CourseCatalogItem } from "@/lib/api-client";
 import { formatAcademicTitle } from "@/lib/text-format";
@@ -36,6 +37,7 @@ export function LinkCourseSourceModal({
   onLinkPendingSource,
 }: LinkCourseSourceModalProps): React.JSX.Element {
   const primarySource = course.sources?.[0];
+  useModalOverlayLock(true);
   const [catalogItems, setCatalogItems] = useState<CourseCatalogItem[]>(catalogCourses);
   const [catalogLoading, setCatalogLoading] = useState<boolean>(false);
   const [catalogQuery, setCatalogQuery] = useState<string>("");

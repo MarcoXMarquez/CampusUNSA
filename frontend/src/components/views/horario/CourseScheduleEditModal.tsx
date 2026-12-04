@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { useModalOverlayLock } from "@/hooks/useModalOverlayLock";
 import type { AcademicCourse } from "@/hooks/useAcademicBoard";
 import type {
   CourseScheduleBlock,
@@ -68,6 +69,8 @@ export function CourseScheduleEditModal({
   const [editBlocks, setEditBlocks] = useState<EditableBlock[]>(() =>
     toEditableBlocks(course.schedule_blocks)
   );
+
+  useModalOverlayLock(true);
   const [editorError, setEditorError] = useState<string | null>(null);
   const [editorSaving, setEditorSaving] = useState<boolean>(false);
 

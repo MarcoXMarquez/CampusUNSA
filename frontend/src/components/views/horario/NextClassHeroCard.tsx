@@ -2,6 +2,7 @@
 
 import React from "react";
 import { BookOpen, Flask } from "@phosphor-icons/react";
+import { useModalOverlayLock } from "@/hooks/useModalOverlayLock";
 import type { NextClassSummary } from "@/lib/schedule-calculator";
 import { horarioMessages as messages, taskBoardMessages } from "@/lib/messages/task-board-messages";
 
@@ -23,6 +24,8 @@ export function NextClassHeroCard({
   onOpenVerAula,
   onCloseVerAula,
 }: NextClassHeroCardProps): React.JSX.Element {
+  useModalOverlayLock(verAulaOpen);
+
   return (
     <>
       <section
