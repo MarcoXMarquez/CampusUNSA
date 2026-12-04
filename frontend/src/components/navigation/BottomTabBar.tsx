@@ -16,6 +16,7 @@ export interface BottomTabBarProps {
   activeTab: AppTab;
   onSelectTab: (tab: AppTab) => void;
   onOpenNewTask: () => void;
+  hiddenByKeyboard?: boolean;
 }
 
 /**
@@ -25,6 +26,7 @@ export function BottomTabBar({
   activeTab,
   onSelectTab,
   onOpenNewTask,
+  hiddenByKeyboard = false,
 }: BottomTabBarProps): React.JSX.Element {
   useEffect(() => {
     const syncDockIntensity = () => {
@@ -58,7 +60,15 @@ export function BottomTabBar({
     }`;
 
   return (
-    <footer className="fixed bottom-0 inset-x-0 z-40 pointer-events-none px-4 pb-[calc(env(safe-area-inset-bottom)+10px)] flex justify-center safe-areas">
+    <footer
+      data-keyboard-hidden={hiddenByKeyboard ? "true" : "false"}
+      aria-hidden={hiddenByKeyboard || undefined}
+      className={`fixed bottom-0 inset-x-0 z-40 px-4 pb-[calc(env(safe-area-inset-bottom)+10px)] justify-center safe-areas ${
+        hiddenByKeyboard
+          ? "hidden pointer-events-none opacity-0 translate-y-full"
+          : "flex pointer-events-none"
+      }`}
+    >
       <LiquidGlassDockFilter />
 
       <div className="relative pointer-events-auto w-full max-w-md h-[66px]">
