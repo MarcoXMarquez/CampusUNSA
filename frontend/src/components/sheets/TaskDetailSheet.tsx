@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useId, useRef } from "react";
+import { useModalOverlayLock } from "@/hooks/useModalOverlayLock";
 import { Sheet } from "konsta/react";
 import { ArrowSquareOut, Clock, BookOpen } from "@phosphor-icons/react";
 import { parseISO } from "date-fns";
@@ -51,6 +52,7 @@ export function TaskDetailSheet({
 }: TaskDetailSheetProps): React.JSX.Element {
   const titleId = useId();
   const closeButton = useRef<HTMLButtonElement>(null);
+  useModalOverlayLock(opened && Boolean(assignment));
   useEffect(() => {
     if (!opened || !assignment?.id) return;
     const previousFocus = document.activeElement;

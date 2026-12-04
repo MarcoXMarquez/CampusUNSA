@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { useModalOverlayLock } from "@/hooks/useModalOverlayLock";
 import { AuthFlow, type AuthFlowUser } from "@/components/AuthFlow";
 
 interface LoginModalProps {
@@ -17,6 +18,8 @@ export function LoginModal({
   onClose,
   onSuccess,
 }: LoginModalProps): React.JSX.Element | null {
+  useModalOverlayLock(opened);
+
   if (!opened) {
     return null;
   }

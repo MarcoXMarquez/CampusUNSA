@@ -56,6 +56,9 @@
   --lg-dock-highlight: 255 255 255 / 0.92;
   --lg-dock-edge: 0 0 0 / 0.1;
   --lg-dock-shadow: 0 12px 32px rgb(0 0 0 / 0.14);
+
+  --theme-color-canvas: #F2F2F7;
+  --theme-color-backdrop: #616163;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -103,7 +106,23 @@
     --lg-dock-highlight: 255 255 255 / 0.24;
     --lg-dock-edge: 255 255 255 / 0.08;
     --lg-dock-shadow: 0 16px 40px rgb(0 0 0 / 0.65);
+
+    --theme-color-canvas: #000000;
+    --theme-color-backdrop: #000000;
   }
+}
+
+*,
+*::before,
+*::after {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+*::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 html {
@@ -111,12 +130,31 @@ html {
     system-ui, "Segoe UI", Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  touch-action: pan-x pan-y;
 }
 
 body {
   overscroll-behavior-y: none;
   background-color: rgb(var(--bg-canvas));
   color: rgb(var(--ink-primary));
+}
+
+html[data-modal-open="true"],
+html[data-modal-open="true"] body,
+html[data-modal-open="true"] .k-page,
+html[data-modal-open="true"] [data-app-page="true"] {
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+}
+
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="button"]):not([type="submit"]),
+  textarea,
+  select {
+    font-size: max(1rem, 16px);
+  }
 }
 
 /* Floating Liquid Glass Capsule Dock */

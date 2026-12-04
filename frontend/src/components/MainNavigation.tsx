@@ -20,6 +20,7 @@ import { AUTH_MESSAGES } from "@/lib/messages/auth-messages";
 import { secretarialTicketMessages as ticketMessages } from "@/lib/messages/secretarial-ticket-messages";
 import { useAcademicBoard, type AcademicCourse } from "@/hooks/useAcademicBoard";
 import { useCampusSession } from "@/hooks/useCampusSession";
+import { useVirtualKeyboard } from "@/hooks/useVirtualKeyboard";
 import { writeSessionSnapshot } from "@/lib/offline-db";
 import {
   clearSyncedAssignments,
@@ -57,6 +58,7 @@ function NavigationContent(): React.JSX.Element {
   const [newTaskInitialCourse, setNewTaskInitialCourse] =
     useState<AcademicCourse | null>(null);
   const [catalogCourses, setCatalogCourses] = useState<CourseCatalogItem[]>([]);
+  const isKeyboardOpen = useVirtualKeyboard();
 
   const refreshRef = useRef<() => Promise<unknown>>(async () => undefined);
 
@@ -326,7 +328,7 @@ function NavigationContent(): React.JSX.Element {
 
   if (!sessionReady) {
     return (
-      <Page className="bg-canvas text-ink-primary min-h-dvh w-full">
+      <Page data-app-page="true" className="bg-canvas text-ink-primary min-h-dvh w-full">
         <Script src="https://accounts.google.com/gsi/client" strategy="lazyOnload" />
         <main
           className="w-full min-h-dvh flex items-center justify-center px-6"
@@ -345,7 +347,7 @@ function NavigationContent(): React.JSX.Element {
 
   if (!token) {
     return (
-      <Page className="bg-canvas text-ink-primary min-h-dvh w-full">
+      <Page data-app-page="true" className="bg-canvas text-ink-primary min-h-dvh w-full">
         <Script src="https://accounts.google.com/gsi/client" strategy="lazyOnload" />
         <AuthFlow
           initialStep={hasSeenOnboarding() ? "auth" : "welcome"}
@@ -358,7 +360,7 @@ function NavigationContent(): React.JSX.Element {
 
   if (user && user.has_password === false) {
     return (
-      <Page className="bg-canvas text-ink-primary min-h-dvh w-full">
+      <Page data-app-page="true" className="bg-canvas text-ink-primary min-h-dvh w-full">
         <Script src="https://accounts.google.com/gsi/client" strategy="lazyOnload" />
         <SetupCredentialsStep
           token={token}
@@ -380,7 +382,7 @@ function NavigationContent(): React.JSX.Element {
   }
 
   return (
-    <Page className="bg-canvas text-ink-primary min-h-dvh w-full">
+    <Page data-app-page="true" className="bg-canvas text-ink-primary min-h-dvh w-full">
       <Script src="https://accounts.google.com/gsi/client" strategy="lazyOnload" />
 
       <main className="w-full min-h-dvh">
@@ -504,6 +506,7 @@ function NavigationContent(): React.JSX.Element {
         activeTab={activeTab}
         onSelectTab={setActiveTab}
         onOpenNewTask={() => handleOpenNewTask()}
+        hiddenByKeyboard={isKeyboardOpen}
       />
 
       <NewTaskSheet
