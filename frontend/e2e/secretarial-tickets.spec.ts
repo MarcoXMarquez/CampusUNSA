@@ -70,13 +70,12 @@ for (const role of ["student", "secretary"] as const) {
     await page.screenshot({ path: info.outputPath("settings-ticket-entry.png") });
     await page.getByRole("button", { name: "Secretaría", exact: true }).click();
     if (role === "student") {
-      await expect(page.getByText(/Aún no tienes solicitudes/)).toBeVisible();
-      await page.getByRole("button", { name: "Nueva solicitud" }).click();
-      await page.getByLabel("Asunto").fill("Rectificación de matrícula");
-      await page.getByLabel("Describe tu consulta").fill("La matrícula muestra una asignatura incorrecta.");
-      await expect(page.getByRole("button", { name: "Enviar a secretaría" })).toBeDisabled();
+      await expect(page.getByText(/Aún no tienes consultas/)).toBeVisible();
+      await page.getByLabel("Tema").selectOption("Matrícula y grupos");
+      await page.getByLabel("Tu consulta").fill("La matrícula muestra una asignatura incorrecta.");
+      await expect(page.getByRole("button", { name: "Enviar consulta" })).toBeDisabled();
       await page.getByRole("checkbox", { name: /confirmo/i }).check();
-      await page.getByRole("button", { name: "Enviar a secretaría" }).click();
+      await page.getByRole("button", { name: "Enviar consulta" }).click();
     } else {
       await page.getByRole("button", { name: /TICK-2026-ABCD/ }).click();
       await page.getByRole("button", { name: "Iniciar revisión" }).click();

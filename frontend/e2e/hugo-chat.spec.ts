@@ -37,13 +37,14 @@ test("answers with official sources in Hugo and keeps the conversation after ope
   ]);
   await page.getByRole("button", { name: "Hugo", exact: true }).click();
   const conversation = page.getByRole("log", { name: "Conversación con Hugo" });
-  await expect(page.getByRole("heading", { name: "Pregúntale a Hugo" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "¿En qué te ayudo?" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Enviar pregunta" })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Secretaría", exact: true })).toHaveCount(0);
   await page.screenshot({ path: info.outputPath("hugo-chat.png") });
 
   const question = page.getByRole("textbox", { name: "Pregunta para Hugo" });
-  await page.getByRole("button", { name: "¿Qué pasa si jalo un curso tres veces?" }).click();
+  await question.fill("¿Qué pasa si jalo un curso tres veces?");
+  await question.press("Enter");
   await expect(conversation.getByRole("link", { name: /Art\. 14/ })).toHaveAttribute("href", /#page=4$/);
   await expect(conversation.getByText(/separa temporalmente por un año/)).toBeVisible();
   await page.screenshot({ path: info.outputPath("hugo-regulation-answer.png") });
