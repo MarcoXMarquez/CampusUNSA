@@ -15,6 +15,7 @@ import {
 } from "@/lib/schedule-calculator";
 import { CoursePickerSheet } from "./CoursePickerSheet";
 import { DueDatePickerSheet } from "./DueDatePickerSheet";
+import { ModalPortal } from "./ModalPortal";
 
 interface NewTaskSheetProps {
   opened: boolean;
@@ -161,21 +162,22 @@ export function NewTaskSheet({
 
   return (
     <>
-      <div
-        className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-[2px] touch-none sm:items-center sm:p-4"
-        onClick={() => {
-          if (!isBusy) {
-            onClose();
-          }
-        }}
-      >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        onClick={(event) => event.stopPropagation()}
-        className="w-full max-w-md max-h-[90dvh] overflow-y-auto overscroll-contain touch-pan-y rounded-t-[28px] sm:rounded-[28px] bg-surface-sheet text-ink-primary shadow-layer-overlay border border-subtle pb-[calc(env(safe-area-inset-bottom)+1.25rem)]"
-      >
+      <ModalPortal>
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-[2px] touch-none sm:items-center sm:p-4"
+          onClick={() => {
+            if (!isBusy) {
+              onClose();
+            }
+          }}
+        >
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={titleId}
+          onClick={(event) => event.stopPropagation()}
+          className="w-full max-w-md max-h-[90dvh] overflow-y-auto overscroll-contain touch-pan-y rounded-t-[28px] sm:rounded-[28px] bg-surface-sheet text-ink-primary shadow-layer-overlay border border-subtle pb-[calc(env(safe-area-inset-bottom)+1.25rem)]"
+        >
         <div
           aria-hidden="true"
           className="w-10 h-1.5 bg-control rounded-full mx-auto mt-3 mb-1"
@@ -410,6 +412,7 @@ export function NewTaskSheet({
         </form>
       </div>
     </div>
+      </ModalPortal>
 
       <CoursePickerSheet
         opened={coursePickerOpened}

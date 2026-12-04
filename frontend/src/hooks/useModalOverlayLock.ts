@@ -2,15 +2,23 @@
 
 import { useEffect } from "react";
 
-let activeLockCount = 0;
+export interface ModalOverlayLockOptions {
+  tintStatusBar?: boolean;
+}
 
 interface SavedStyle {
   overflow: string;
   overscrollBehavior: string;
 }
 
+let activeLockCount = 0;
+let activeTintCount = 0;
+
 const savedElementStyles = new Map<HTMLElement, SavedStyle>();
-const savedMetaContents = new Map<HTMLMetaElement, string>();
+const detachedThemeMetas: HTMLMetaElement[] = [];
+let savedRootBackground = "";
+let savedBodyBackground = "";
+let hasSavedBackground = false;
 
 function getBackdropThemeColor(): string {
   const styles = getComputedStyle(document.documentElement);
@@ -29,19 +37,64 @@ function getLockTargets(): HTMLElement[] {
   return Array.from(targets);
 }
 
-function applyThemeColor(): void {
+function applyBackdropTheme(): void {
   const backdropColor = getBackdropThemeColor();
   if (!backdropColor) {
     return;
   }
+
+  document.documentElement.dataset.modalTinted = "true";
+
+  if (!hasSavedBackground) {
+    savedRootBackground = document.documentElement.style.backgroundColor;
+    savedBodyBackground = document.body?.style.backgroundColor ?? "";
+    hasSavedBackground = true;
+  }
+
+  document.documentElement.style.backgroundColor = backdropColor;
+  if (document.body) {
+    document.body.style.backgroundColor = backdropColor;
+  }
+
   document
-    .querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')
+    .querySelectorAll<HTMLMetaElement>(
+      'meta[name="theme-color"]:not([data-modal-theme-color="true"])'
+    )
     .forEach((meta) => {
-      if (!savedMetaContents.has(meta)) {
-        savedMetaContents.set(meta, meta.getAttribute("content") ?? "");
-      }
-      meta.setAttribute("content", backdropColor);
+      detachedThemeMetas.push(meta);
+      meta.remove();
     });
+
+  document
+    .querySelectorAll<HTMLMetaElement>('meta[name="theme-color"][data-modal-theme-color="true"]')
+    .forEach((meta) => meta.remove());
+
+  const freshMeta = document.createElement("meta");
+  freshMeta.name = "theme-color";
+  freshMeta.content = backdropColor;
+  freshMeta.dataset.modalThemeColor = "true";
+  document.head.appendChild(freshMeta);
+}
+
+function restoreBackdropTheme(): void {
+  delete document.documentElement.dataset.modalTinted;
+
+  if (hasSavedBackground) {
+    document.documentElement.style.backgroundColor = savedRootBackground;
+    if (document.body) {
+      document.body.style.backgroundColor = savedBodyBackground;
+    }
+    hasSavedBackground = false;
+  }
+
+  document
+    .querySelectorAll<HTMLMetaElement>('meta[name="theme-color"][data-modal-theme-color="true"]')
+    .forEach((meta) => meta.remove());
+
+  for (const meta of detachedThemeMetas) {
+    document.head.appendChild(meta);
+  }
+  detachedThemeMetas.length = 0;
 }
 
 function lockBackground(): void {
@@ -56,7 +109,6 @@ function lockBackground(): void {
     el.style.overflow = "hidden";
     el.style.overscrollBehavior = "none";
   }
-  applyThemeColor();
 }
 
 function unlockBackground(): void {
@@ -66,18 +118,18 @@ function unlockBackground(): void {
     el.style.overscrollBehavior = prev.overscrollBehavior;
   });
   savedElementStyles.clear();
-
-  savedMetaContents.forEach((prevContent, meta) => {
-    meta.setAttribute("content", prevContent);
-  });
-  savedMetaContents.clear();
 }
 
 /**
  * Ref-counted background scroll lock and status-bar theme-color synchronization
  * for sheets and modals across iOS Safari/PWA and Android browsers.
  */
-export function useModalOverlayLock(opened: boolean): void {
+export function useModalOverlayLock(
+  opened: boolean,
+  options?: ModalOverlayLockOptions
+): void {
+  const tintStatusBar = options?.tintStatusBar ?? true;
+
   useEffect(() => {
     if (!opened) {
       return;
@@ -88,13 +140,20 @@ export function useModalOverlayLock(opened: boolean): void {
       lockBackground();
     }
 
+    if (tintStatusBar) {
+      activeTintCount += 1;
+      if (activeTintCount === 1) {
+        applyBackdropTheme();
+      }
+    }
+
     const mq =
       typeof window !== "undefined" && typeof window.matchMedia === "function"
         ? window.matchMedia("(prefers-color-scheme: dark)")
         : null;
     const handleSchemeChange = () => {
-      if (activeLockCount > 0) {
-        applyThemeColor();
+      if (activeTintCount > 0) {
+        applyBackdropTheme();
       }
     };
     mq?.addEventListener?.("change", handleSchemeChange);
@@ -105,6 +164,12 @@ export function useModalOverlayLock(opened: boolean): void {
       if (activeLockCount === 0) {
         unlockBackground();
       }
+      if (tintStatusBar) {
+        activeTintCount = Math.max(0, activeTintCount - 1);
+        if (activeTintCount === 0) {
+          restoreBackdropTheme();
+        }
+      }
     };
-  }, [opened]);
+  }, [opened, tintStatusBar]);
 }
