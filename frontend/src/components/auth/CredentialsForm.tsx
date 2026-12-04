@@ -60,7 +60,7 @@ export function CredentialsForm({
               value={fullName}
               onChange={(e) => onFullNameChange(e.target.value)}
               placeholder={AUTH_MESSAGES.fullNamePlaceholder}
-              className="w-full h-[46px] pl-11 pr-4 bg-surface-inset text-ink-primary placeholder:text-ink-muted text-ios-footnote rounded-[14px] border border-control focus:ring-2 focus:ring-brand-action outline-none transition-all"
+              className="w-full h-[46px] pl-11 pr-4 bg-surface-inset text-ink-primary placeholder:text-ink-muted text-ios-callout rounded-[14px] border border-control focus:ring-2 focus:ring-brand-action outline-none transition-all"
             />
           </div>
         </div>
@@ -80,7 +80,7 @@ export function CredentialsForm({
             onChange={(e) => onEmailChange(e.target.value)}
             placeholder={AUTH_MESSAGES.emailPlaceholder}
             autoComplete="username"
-            className="w-full h-[46px] pl-11 pr-4 bg-surface-inset text-ink-primary placeholder:text-ink-muted text-ios-footnote rounded-[14px] border border-control focus:ring-2 focus:ring-brand-action outline-none transition-all"
+            className="w-full h-[46px] pl-11 pr-4 bg-surface-inset text-ink-primary placeholder:text-ink-muted text-ios-callout rounded-[14px] border border-control focus:ring-2 focus:ring-brand-action outline-none transition-all"
           />
         </div>
       </div>
@@ -99,7 +99,7 @@ export function CredentialsForm({
             onChange={(e) => onPasswordChange(e.target.value)}
             placeholder={AUTH_MESSAGES.passwordPlaceholder}
             autoComplete={authMode === "signup" ? "new-password" : "current-password"}
-            className="w-full h-[46px] pl-11 pr-11 bg-surface-inset text-ink-primary placeholder:text-ink-muted text-ios-footnote rounded-[14px] border border-control focus:ring-2 focus:ring-brand-action outline-none transition-all"
+            className="w-full h-[46px] pl-11 pr-11 bg-surface-inset text-ink-primary placeholder:text-ink-muted text-ios-callout rounded-[14px] border border-control focus:ring-2 focus:ring-brand-action outline-none transition-all"
           />
           <button
             type="button"
