@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { Sheet } from "konsta/react";
 import { WarningCircle, WifiSlash } from "@phosphor-icons/react";
+import { useModalOverlayLock } from "@/hooks/useModalOverlayLock";
 import {
   fetchMessagingOtpStatus,
   generateMessagingOtp,
@@ -57,6 +58,8 @@ export function WhatsAppSheet({
   >("idle");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const identifierInputRef = useRef<HTMLInputElement>(null);
+
+  useModalOverlayLock(opened);
 
   const isChannelLinked =
     activeChannel === "whatsapp"

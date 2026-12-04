@@ -188,7 +188,7 @@ export function OtpVerificationForm({
                   value={identifierInput}
                   onChange={(e) => onIdentifierChange(e.target.value)}
                   placeholder={MESSAGING_MESSAGES.identifierPlaceholder[activeChannel]}
-                  className="w-full min-h-[44px] px-3 rounded-xl border border-control bg-surface-card text-ios-subhead text-ink-primary placeholder:text-ink-muted"
+                  className="w-full min-h-[44px] px-3 rounded-xl border border-control bg-surface-card text-ios-callout text-ink-primary placeholder:text-ink-muted"
                 />
               </div>
 

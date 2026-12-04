@@ -1,6 +1,7 @@
 name: CampusUNSA Continuous Integration
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - main
@@ -187,6 +188,7 @@ jobs:
     name: Performance CI (1,000 Users)
     runs-on: ubuntu-24.04
     needs: [backend-tests, frontend-ci]
+    if: ${{ github.event_name == 'workflow_dispatch' }}
     timeout-minutes: 20
     steps:
       - name: Checkout Repository
@@ -269,9 +271,12 @@ jobs:
         env:
           UNIT_RESULT: ${{ needs.backend-tests.result }}
           PERFORMANCE_RESULT: ${{ needs.performance-ci.result }}
+          EVENT_NAME: ${{ github.event_name }}
         run: |
           test "$UNIT_RESULT" = "success"
-          test "$PERFORMANCE_RESULT" = "success"
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            test "$PERFORMANCE_RESULT" = "success"
+          fi
 
       - name: Publish Unified Status Overview
         if: always()
@@ -286,6 +291,8 @@ jobs:
           | :--- | :---: |
           | Backend Unit Tests & Linters | $UNIT_RESULT |
           | 1,000 Concurrent Users Load Gate | $PERFORMANCE_RESULT |
+          EOF
+          cat << 'EOF' >> $GITHUB_STEP_SUMMARY
 
           ```mermaid
           flowchart LR

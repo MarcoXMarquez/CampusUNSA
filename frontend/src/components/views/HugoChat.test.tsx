@@ -80,4 +80,10 @@ describe("HugoChat", () => {
     expect(screen.queryByRole("button", { name: /secretaría/i })).toBeNull();
     expect(query).toHaveBeenCalledTimes(3);
   });
+
+  it("marks the send button with data-keep-keyboard so tapping send does not dismiss before submit", () => {
+    render(<HugoChat token="institutional" isOnline onSignIn={vi.fn()} />);
+    const sendButton = screen.getByRole("button", { name: /Enviar/i });
+    expect(sendButton.getAttribute("data-keep-keyboard")).toBe("true");
+  });
 });

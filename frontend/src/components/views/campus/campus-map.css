@@ -1,5 +1,6 @@
 .campus-map .leaflet-container {
   @apply bg-surface-inset;
+  touch-action: none;
 }
 
 .campus-map .leaflet-bar,

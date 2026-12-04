@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { ChalkboardTeacher, GraduationCap } from "@phosphor-icons/react";
+import { useModalOverlayLock } from "@/hooks/useModalOverlayLock";
 import { taskSyncMessages as messages } from "@/lib/messages/task-board-messages";
 
 export interface TareasSyncViewProps {
@@ -30,6 +31,8 @@ export function TareasSyncView({
   const [icalUrl, setIcalUrl] = useState<string>("");
   const [icalSubmitting, setIcalSubmitting] = useState<boolean>(false);
   const [icalError, setIcalError] = useState<string | null>(null);
+
+  useModalOverlayLock(icalModalOpen || tutorialModalOpen);
 
   const syncedCount =
     (classroomConnected ? 1 : 0) + (moodleIcalConnected ? 1 : 0);

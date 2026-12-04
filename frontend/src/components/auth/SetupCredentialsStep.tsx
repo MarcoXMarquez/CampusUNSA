@@ -149,7 +149,7 @@ export function SetupCredentialsStep({
                   onChange={(e) => setUsername(e.target.value)}
                   placeholder={AUTH_MESSAGES.usernamePlaceholder}
                   autoComplete="username"
-                  className="w-full h-[46px] pl-11 pr-4 bg-surface-inset text-ink-primary placeholder:text-ink-muted text-ios-footnote rounded-[14px] border border-control focus:ring-2 focus:ring-brand-action outline-none transition-all"
+                  className="w-full h-[46px] pl-11 pr-4 bg-surface-inset text-ink-primary placeholder:text-ink-muted text-ios-callout rounded-[14px] border border-control focus:ring-2 focus:ring-brand-action outline-none transition-all"
                 />
               </div>
               <p className="text-ios-caption-2 text-ink-muted">
@@ -175,7 +175,7 @@ export function SetupCredentialsStep({
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder={AUTH_MESSAGES.passwordPlaceholder}
                   autoComplete="new-password"
-                  className="w-full h-[46px] pl-11 pr-11 bg-surface-inset text-ink-primary placeholder:text-ink-muted text-ios-footnote rounded-[14px] border border-control focus:ring-2 focus:ring-brand-action outline-none transition-all"
+                  className="w-full h-[46px] pl-11 pr-11 bg-surface-inset text-ink-primary placeholder:text-ink-muted text-ios-callout rounded-[14px] border border-control focus:ring-2 focus:ring-brand-action outline-none transition-all"
                 />
                 <button
                   type="button"
@@ -206,7 +206,7 @@ export function SetupCredentialsStep({
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder={AUTH_MESSAGES.confirmPasswordPlaceholder}
                   autoComplete="new-password"
-                  className="w-full h-[46px] pl-11 pr-4 bg-surface-inset text-ink-primary placeholder:text-ink-muted text-ios-footnote rounded-[14px] border border-control focus:ring-2 focus:ring-brand-action outline-none transition-all"
+                  className="w-full h-[46px] pl-11 pr-4 bg-surface-inset text-ink-primary placeholder:text-ink-muted text-ios-callout rounded-[14px] border border-control focus:ring-2 focus:ring-brand-action outline-none transition-all"
                 />
               </div>
             </div>

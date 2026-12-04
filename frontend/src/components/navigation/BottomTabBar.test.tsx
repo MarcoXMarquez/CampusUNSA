@@ -112,4 +112,32 @@ describe("BottomTabBar liquid glass navigation dock", () => {
       vi.unstubAllGlobals();
     }
   });
+
+  it("hides the dock cleanly when hiddenByKeyboard is true", () => {
+    const { container, rerender } = render(
+      <BottomTabBar
+        activeTab="hugo"
+        onSelectTab={vi.fn()}
+        onOpenNewTask={vi.fn()}
+        hiddenByKeyboard={false}
+      />
+    );
+
+    const footer = container.querySelector("footer") as HTMLElement;
+    expect(footer.getAttribute("data-keyboard-hidden")).toBe("false");
+    expect(footer.className).not.toContain("hidden");
+
+    rerender(
+      <BottomTabBar
+        activeTab="hugo"
+        onSelectTab={vi.fn()}
+        onOpenNewTask={vi.fn()}
+        hiddenByKeyboard={true}
+      />
+    );
+
+    expect(footer.getAttribute("data-keyboard-hidden")).toBe("true");
+    expect(footer.getAttribute("aria-hidden")).toBe("true");
+    expect(footer.className).toContain("hidden");
+  });
 });

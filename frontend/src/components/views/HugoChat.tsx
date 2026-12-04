@@ -193,7 +193,7 @@ export function HugoChat({ token, isOnline, onSignIn, onOpenGuide }: HugoChatPro
               send(draft);
             }
           }} />
-        <button type="submit" aria-label={m.send} disabled={pending || draft.trim().length < 5}
+        <button type="submit" aria-label={m.send} data-keep-keyboard="true" disabled={pending || draft.trim().length < 5}
           className="interactive-cta flex size-11 shrink-0 items-center justify-center rounded-xl bg-brand-cta text-white disabled:opacity-50">
           <PaperPlaneTilt size={21} weight="fill" aria-hidden="true" />
         </button>
