@@ -9,6 +9,7 @@ const FLICK_MIN_DISTANCE_PX = 36;
 const DEFAULT_VELOCITY_THRESHOLD = 0.55;
 
 const IGNORED_INPUT_SELECTOR = "input, textarea, select, [contenteditable='true']";
+const IGNORED_CLICKABLE_SELECTOR = "button, a, [role='button']";
 const HANDLE_SELECTOR = "[data-sheet-handle]";
 
 export interface UseSheetSwipeDismissOptions {
@@ -27,6 +28,10 @@ export interface UseSheetSwipeDismissResult {
 
 function isIgnoredInteractiveTarget(target: EventTarget | null): boolean {
   return target instanceof Element && Boolean(target.closest(IGNORED_INPUT_SELECTOR));
+}
+
+function isClickableControlTarget(target: EventTarget | null): boolean {
+  return target instanceof Element && Boolean(target.closest(IGNORED_CLICKABLE_SELECTOR));
 }
 
 function isHandleTarget(target: EventTarget | null): boolean {
@@ -200,7 +205,11 @@ export function useSheetSwipeDismiss({
       if (event.pointerType === "touch" || event.button !== 0) {
         return;
       }
-      if (!isHandleTarget(event.target) || isIgnoredInteractiveTarget(event.target)) {
+      if (
+        !isHandleTarget(event.target) ||
+        isIgnoredInteractiveTarget(event.target) ||
+        isClickableControlTarget(event.target)
+      ) {
         return;
       }
       active = true;
@@ -211,13 +220,6 @@ export function useSheetSwipeDismiss({
       startY = event.clientY;
       startTime = performance.now();
       currentY = 0;
-      if (typeof sheetNode.setPointerCapture === "function") {
-        try {
-          sheetNode.setPointerCapture(event.pointerId);
-        } catch {
-          // ignore synthetic pointer capture errors in tests
-        }
-      }
     };
 
     const handlePointerMove = (event: PointerEvent) => {
@@ -231,6 +233,13 @@ export function useSheetSwipeDismiss({
         }
         locked = true;
         setIsDragging(true);
+        if (typeof sheetNode.setPointerCapture === "function") {
+          try {
+            sheetNode.setPointerCapture(event.pointerId);
+          } catch {
+            // ignore synthetic pointer capture errors in tests
+          }
+        }
       }
       currentY = Math.max(0, dy);
       setDragY(Math.round(currentY));

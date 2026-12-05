@@ -20,6 +20,9 @@ function SheetHarness({ open = true, disabled = false, onClose }: HarnessProps) 
       data-sheet-dragging={swipe.isDragging ? "true" : undefined}
     >
       <div data-testid="handle" data-sheet-handle="true">
+        <button type="button" data-testid="cancel-btn" onClick={onClose}>
+          Cancelar
+        </button>
         Header
       </div>
       <div data-testid="scroll-body" style={{ overflowY: "auto" }}>
@@ -140,5 +143,22 @@ describe("useSheetSwipeDismiss", () => {
     fireEvent.touchEnd(handle, { changedTouches: touchPoint(180, 280) });
 
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("never captures mouse pointer on header buttons so Cancelar clicks always fire", () => {
+    const onClose = vi.fn();
+    render(<SheetHarness onClose={onClose} />);
+
+    const sheet = screen.getByTestId("sheet");
+    const captureSpy = vi.fn();
+    sheet.setPointerCapture = captureSpy;
+
+    const cancelBtn = screen.getByTestId("cancel-btn");
+    fireEvent.pointerDown(cancelBtn, { pointerId: 1, pointerType: "mouse", button: 0, clientY: 100 });
+    fireEvent.pointerUp(cancelBtn, { pointerId: 1, pointerType: "mouse", button: 0, clientY: 100 });
+    fireEvent.click(cancelBtn);
+
+    expect(captureSpy).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
