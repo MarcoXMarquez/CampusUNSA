@@ -121,6 +121,20 @@ openssl rand -hex 32   # INTERNAL_CRON_SECRET
 - **Telegram:** Set `TELEGRAM_BOT_USERNAME`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, and `TASK_REMINDERS_ENABLED=true` in Vercel Backend, then register `https://<your-backend>.vercel.app/api/v1/webhooks/telegram` via Telegram `setWebhook` (`allowed_updates: ["message"]`).
 - **WhatsApp:** Use `WHATSAPP_PROVIDER=cloud` for pure serverless operation, or point `EVOLUTION_API_URL` to an externally hosted HTTPS Evolution API instance.
 
+#### Enable Native PWA Web Push Notifications (iOS 16.4+ Home Screen PWA and Android)
+
+Native Web Push runs independently of Telegram/WhatsApp bots and reuses the existing 2-minute `campusunsa-job-dispatch` `pg_cron` job (`POST /api/v1/internal/jobs/dispatch`) to send 24h, 1h, and 15m deadline alerts directly to subscribed devices via RFC 8291 (`aes128gcm`) and RFC 8292 (VAPID ES256).
+
+1. Generate a P-256 VAPID key pair locally (never commit or paste `VAPID_PRIVATE_KEY` into git or chat):
+   ```bash
+   python3 -c "from app.services.messaging.web_push import generate_vapid_keypair; pub, priv = generate_vapid_keypair(); print('VAPID_PUBLIC_KEY=' + pub); print('VAPID_PRIVATE_KEY=' + priv)"
+   ```
+2. Add the following Production Environment Variables in Vercel Backend (`backend/`):
+   - `VAPID_PUBLIC_KEY`: base64url-encoded 65-byte uncompressed P-256 public key
+   - `VAPID_PRIVATE_KEY`: base64url-encoded 32-byte P-256 private scalar
+   - `VAPID_SUBJECT`: `mailto:soporte@campusunsa.edu.pe` (or another valid `mailto:` / `https:` contact URI)
+3. Redeploy Vercel Backend. On iOS, students must install CampusUNSA via **Share -> Add to Home Screen** and open the installed icon before activating notifications in **Ajustes**.
+
 ### Step 5: Deploy Frontend (`frontend/`) on Vercel
 
 1. In Vercel, import `MarcoXMarquez/CampusUNSA` with **Root Directory** `frontend` and **Production Branch** `deploy`.
