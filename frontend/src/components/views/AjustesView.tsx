@@ -26,6 +26,7 @@ import {
   type UserProfile,
 } from "@/lib/api-client";
 import { ServicesIntegrationsSection } from "./ajustes/ServicesIntegrationsSection";
+import { PushNotificationSection } from "./ajustes/PushNotificationSection";
 import { AppearanceSettingsSection } from "./ajustes/AppearanceSettingsSection";
 import { CampusLocationsSection } from "./ajustes/CampusLocationsSection";
 import { SystemDiagnosticsSection } from "./ajustes/SystemDiagnosticsSection";
@@ -222,6 +223,8 @@ export function AjustesView({
           />
         )}
       </List>
+
+      <PushNotificationSection token={token} isOnline={isOnline} />
 
       <ServicesIntegrationsSection
         anyMessagingConnected={anyMessagingConnected}

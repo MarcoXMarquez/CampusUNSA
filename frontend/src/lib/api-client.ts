@@ -784,3 +784,75 @@ export function publishRegulation(token: string, metadata: RegulationMetadata, p
 export function setRegulationStatus(token: string, id: string, active: boolean): Promise<RegulationDocument> {
   return requestRegulations(token, `/documents/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify({ active }) });
 }
+
+export interface PushConfigPayload {
+  configured: boolean;
+  public_key: string | null;
+  subscription_count: number;
+}
+
+export interface PushSubscriptionPayload {
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+}
+
+export interface PushSubscriptionResponsePayload {
+  subscribed: boolean;
+  subscription_count: number;
+}
+
+export interface PushTestPayload {
+  sent: number;
+  removed: number;
+  failed: number;
+}
+
+async function requestPush<T>(token: string, path: string, options: RequestInit = {}): Promise<T> {
+  const response = await fetch(`${getApiBaseUrl()}/push${path}`, {
+    ...options,
+    cache: "no-store",
+    headers: buildHeaders(token, Boolean(options.body)),
+  });
+  if (!response.ok) {
+    let detail = "Web push request failed";
+    try {
+      const errBody = await response.json();
+      if (typeof errBody?.detail === "string") {
+        detail = errBody.detail;
+      }
+    } catch {
+      // keep fallback detail
+    }
+    throw new ApiRequestError(detail, response.status);
+  }
+  return response.json();
+}
+
+export function fetchPushConfig(token: string): Promise<PushConfigPayload> {
+  return requestPush(token, "/config");
+}
+
+export function registerPushSubscription(
+  token: string,
+  payload: PushSubscriptionPayload,
+): Promise<PushSubscriptionResponsePayload> {
+  return requestPush(token, "/subscriptions", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function unregisterPushSubscription(
+  token: string,
+  endpoint: string,
+): Promise<PushSubscriptionResponsePayload> {
+  return requestPush(token, "/subscriptions", {
+    method: "DELETE",
+    body: JSON.stringify({ endpoint }),
+  });
+}
+
+export function sendTestPushNotification(token: string): Promise<PushTestPayload> {
+  return requestPush(token, "/test", { method: "POST" });
+}
