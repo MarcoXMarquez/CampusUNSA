@@ -57,7 +57,7 @@ const PRECACHE_URLS = [
   "/icons/icon-maskable-192.png",
   "/icons/icon-maskable-512.png",
   "/icons/apple-touch-icon.png",
-  "/images/onboarding/penguin-logo-minimal.svg",
+  "/images/onboarding/penguin-hero.png",
 ];
 
 const CACHEABLE_API_SUFFIXES = [

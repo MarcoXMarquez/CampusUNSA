@@ -9,8 +9,8 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: "/",
     scope: "/",
     display: "standalone",
-    background_color: "#1A1F2A", // ui-gate-ignore: Web App Manifest JSON requires literal hex colors
-    theme_color: "#CD112E", // ui-gate-ignore: Web App Manifest JSON requires literal hex colors
+    background_color: "#8F0F24", // ui-gate-ignore: Web App Manifest JSON requires literal hex colors
+    theme_color: "#8F0F24", // ui-gate-ignore: Web App Manifest JSON requires literal hex colors
     icons: [
       {
         src: "/icons/icon-192.png",
