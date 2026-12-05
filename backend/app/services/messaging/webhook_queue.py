@@ -1,10 +1,13 @@
 """Asynchronous Redis producer with atomic 24-hour delivery deduplication."""
 
+from collections.abc import AsyncIterator
 from hashlib import sha256
 
 from fastapi import Request
 from redis.asyncio import Redis
 
+from app.core.config import settings
+from app.core.redis import create_async_redis
 from app.schemas.webhook import QueuedWhatsAppEvent
 from app.services.messaging.telegram import QueuedTelegramTask
 
@@ -25,9 +28,16 @@ return 1
 """
 
 
-async def get_webhook_redis(request: Request) -> Redis:
-    """Use the app-scoped async pool, independent of the synchronous OTP client."""
-    return request.app.state.webhook_redis
+async def get_webhook_redis(request: Request) -> AsyncIterator[Redis]:
+    """Yield the app-scoped async pool in server mode or a loop-safe client in serverless mode."""
+    if not settings.is_serverless and hasattr(request.app.state, "webhook_redis"):
+        yield request.app.state.webhook_redis
+        return
+    client = create_async_redis(settings)
+    try:
+        yield client
+    finally:
+        await client.aclose()
 
 
 async def enqueue_event(client: Redis, event: QueuedWhatsAppEvent) -> bool:
@@ -47,9 +57,9 @@ async def enqueue_event(client: Redis, event: QueuedWhatsAppEvent) -> bool:
     return result == 1
 
 
-async def enqueue_telegram_task(client: Redis, event: QueuedTelegramTask) -> None:
+async def enqueue_telegram_task(client: Redis, event: QueuedTelegramTask) -> bool:
     """Persist a private task message before acknowledging its Telegram update."""
-    await client.eval(
+    result = await client.eval(
         ENQUEUE_EVENT,
         2,
         f"{TELEGRAM_QUEUE_NAMESPACE}:pending",
@@ -57,3 +67,4 @@ async def enqueue_telegram_task(client: Redis, event: QueuedTelegramTask) -> Non
         event.model_dump_json(),
         DEDUPLICATION_TTL_SECONDS,
     )
+    return result == 1
