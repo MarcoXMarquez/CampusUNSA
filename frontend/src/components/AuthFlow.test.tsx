@@ -16,16 +16,17 @@ describe("AuthFlow Component", () => {
     cleanup();
   });
 
-  it("renders Onboarding step 1 initially with CampusUNSA title and SIGUIENTE button", () => {
+  it("renders Onboarding step 1 initially with CampusUNSA title, penguin hero, and SIGUIENTE button", () => {
     render(<AuthFlow onSuccess={mockOnSuccess} onCancel={mockOnCancel} />);
 
     expect(screen.getByRole("heading", { name: ONBOARDING_SLIDES[0].title, level: 1 })).toBeDefined();
     expect(screen.getByText(ONBOARDING_SLIDES[0].description)).toBeDefined();
-    expect(screen.getByAltText(ONBOARDING_SLIDES[0].imageAlt)).toBeDefined();
+    expect(screen.getByAltText("Pingüino de Campus UNSA")).toBeDefined();
     expect(screen.getByRole("button", { name: /siguiente/i })).toBeDefined();
+    expect(screen.getByRole("button", { name: AUTH_MESSAGES.skipButton })).toBeDefined();
   });
 
-  it("advances sequentially through all 4 onboarding steps and navigates to login on step 4 CTA", () => {
+  it("advances sequentially through all 4 onboarding steps and routes welcome CTAs to signup and signin", () => {
     render(<AuthFlow onSuccess={mockOnSuccess} onCancel={mockOnCancel} />);
 
     // Step 1 -> Step 2
@@ -38,17 +39,38 @@ describe("AuthFlow Component", () => {
     expect(screen.getByRole("heading", { name: ONBOARDING_SLIDES[2].title, level: 1 })).toBeDefined();
     expect(screen.getByText(ONBOARDING_SLIDES[2].description)).toBeDefined();
 
-    // Step 3 -> Step 4
+    // Step 3 -> Step 4 (Welcome screen without Saltar)
     fireEvent.click(screen.getByRole("button", { name: /siguiente/i }));
     expect(screen.getByRole("heading", { name: ONBOARDING_SLIDES[3].title, level: 1 })).toBeDefined();
-    expect(screen.getByRole("button", { name: /comenzar/i })).toBeDefined();
+    expect(screen.queryByRole("button", { name: AUTH_MESSAGES.skipButton })).toBeNull();
+    expect(screen.getByRole("button", { name: AUTH_MESSAGES.welcomeCreateAccountButton })).toBeDefined();
+    expect(screen.getByRole("button", { name: AUTH_MESSAGES.welcomeHaveAccountButton })).toBeDefined();
 
-    // Step 4 -> Login card
-    fireEvent.click(screen.getByRole("button", { name: /comenzar/i }));
+    // "Crear mi cuenta" opens Sign Up
+    fireEvent.click(screen.getByRole("button", { name: AUTH_MESSAGES.welcomeCreateAccountButton }));
+    expect(screen.getByText(AUTH_MESSAGES.signUpGreeting)).toBeDefined();
+    expect(localStorage.getItem("campusunsa_onboarding_seen")).toBe("1");
+
+    // Back -> Welcome -> "Ya tengo una cuenta" opens Sign In
+    fireEvent.click(screen.getByText(AUTH_MESSAGES.backButton));
+    fireEvent.click(screen.getByRole("button", { name: AUTH_MESSAGES.welcomeHaveAccountButton }));
     expect(screen.getByText(AUTH_MESSAGES.signInGreeting)).toBeDefined();
     expect(screen.getByPlaceholderText(AUTH_MESSAGES.emailPlaceholder)).toBeDefined();
     expect(screen.getByPlaceholderText(AUTH_MESSAGES.passwordPlaceholder)).toBeDefined();
     expect(screen.getByText(AUTH_MESSAGES.googleButton)).toBeDefined();
+  });
+
+  it("supports horizontal touch swipe gestures between onboarding slides", () => {
+    render(<AuthFlow onSuccess={mockOnSuccess} />);
+    const main = screen.getByRole("main");
+
+    fireEvent.touchStart(main, { touches: [{ clientX: 280, clientY: 300 }] });
+    fireEvent.touchEnd(main, { changedTouches: [{ clientX: 120, clientY: 305 }] });
+    expect(screen.getByRole("heading", { name: ONBOARDING_SLIDES[1].title, level: 1 })).toBeDefined();
+
+    fireEvent.touchStart(main, { touches: [{ clientX: 120, clientY: 300 }] });
+    fireEvent.touchEnd(main, { changedTouches: [{ clientX: 280, clientY: 304 }] });
+    expect(screen.getByRole("heading", { name: ONBOARDING_SLIDES[0].title, level: 1 })).toBeDefined();
   });
 
   it("navigates directly between onboarding steps via pagination dots and supports skip button", () => {
@@ -333,11 +355,11 @@ describe("AuthFlow Component", () => {
     fireEvent.click(rememberSwitch);
     expect(rememberSwitch.getAttribute("aria-checked")).toBe("false");
 
-    // Sign-in Google button uses secondary surface-card styling
+    // Sign-in Google button uses secondary auth-card styling
     const signInGoogleBtn = screen.getByRole("button", {
       name: AUTH_MESSAGES.googleButton,
     });
-    expect(signInGoogleBtn.className).toContain("bg-surface-card");
+    expect(signInGoogleBtn.className).toContain("bg-auth-card");
 
     // Switch to Sign Up: numbered steps 1 and 2 + primary crimson Google CTA
     fireEvent.click(screen.getByText(AUTH_MESSAGES.switchToSignUpAction));
@@ -349,7 +371,7 @@ describe("AuthFlow Component", () => {
     const signUpGoogleBtn = screen.getByRole("button", {
       name: AUTH_MESSAGES.googleButton,
     });
-    expect(signUpGoogleBtn.className).toContain("bg-brand-cta");
+    expect(signUpGoogleBtn.className).toContain("bg-auth-primary");
     expect(signUpGoogleBtn.className).toContain("text-white");
   });
 });

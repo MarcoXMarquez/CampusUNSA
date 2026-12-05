@@ -1,48 +1,48 @@
 export interface OnboardingSlide {
   readonly id: number;
+  readonly numberLabel: string;
+  readonly icon: "heart" | "book" | "bell" | "welcome";
   readonly title: string;
   readonly description: string;
-  readonly imageSrc: string;
-  readonly imageAlt: string;
   readonly ctaLabel: string;
 }
 
 export const ONBOARDING_SLIDES: readonly OnboardingSlide[] = [
   {
     id: 1,
+    numberLabel: "01",
+    icon: "heart",
     title: "CampusUNSA",
     description:
       "Tu espacio integral de bienestar universitario: gestiona tus cursos, salud estudiantil, actividades extracurriculares y vida en el campus en un solo lugar.",
-    imageSrc: "/images/onboarding/step-1-welcome.webp",
-    imageAlt: "Mascota pingüino estudiante UNSA dando la bienvenida",
     ctaLabel: "SIGUIENTE",
   },
   {
     id: 2,
+    numberLabel: "02",
+    icon: "book",
     title: "Centraliza tus cursos y apuntes",
     description:
       "Accede al instante a Classroom, Aula Virtual y tus materiales académicos en una sola plataforma.",
-    imageSrc: "/images/onboarding/step-2-courses.webp",
-    imageAlt: "Estudiante pingüino repasando apuntes y libros universitarios",
     ctaLabel: "SIGUIENTE",
   },
   {
     id: 3,
+    numberLabel: "03",
+    icon: "bell",
     title: "Recordatorios y horarios al día",
     description:
       "No te pierdas ninguna entrega de tarea ni fecha de examen con notificaciones inteligentes sincronizadas.",
-    imageSrc: "/images/onboarding/step-3-schedule.webp",
-    imageAlt: "Mascota pingüino con campana de notificaciones y calendario",
     ctaLabel: "SIGUIENTE",
   },
   {
     id: 4,
-    title: "¡Todo listo para empezar!",
+    numberLabel: "04",
+    icon: "welcome",
+    title: "¡Bienvenido a Campus UNSA!",
     description:
-      "Conéctate con tu cuenta institucional y lleva el control total de tu vida universitaria.",
-    imageSrc: "/images/onboarding/step-4-ready.webp",
-    imageAlt: "Mascota pingüino universitario listo para comenzar con su diploma",
-    ctaLabel: "COMENZAR",
+      "Tu portal académico en un solo lugar. Crea tu cuenta con tu correo @unsa.edu.pe para empezar.",
+    ctaLabel: "Crear mi cuenta",
   },
 ] as const;
 
@@ -59,11 +59,13 @@ export const AUTH_MESSAGES = {
     "Tu espacio integral de bienestar universitario: gestiona tus cursos, salud estudiantil, actividades extracurriculares y vida en el campus en un solo lugar.",
   welcomeNextButton: "SIGUIENTE",
   welcomeStartButton: "COMENZAR",
+  welcomeCreateAccountButton: "Crear mi cuenta",
+  welcomeHaveAccountButton: "Ya tengo una cuenta",
   skipButton: "Saltar",
   backButton: "Atrás",
   cancelButton: "Cancelar",
   signInGreeting: "¡Bienvenido de nuevo!",
-  signUpGreeting: "Crea tu cuenta agustina",
+  signUpGreeting: "Crea tu cuenta",
   signInTitle: "Iniciar sesión",
   signUpTitle: "Crear cuenta",
   signInSubtitle: "Ingresa a tu portal académico para continuar",
