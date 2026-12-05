@@ -2,8 +2,10 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowClockwise } from "@phosphor-icons/react";
+import { CoursePickerSheet } from "@/components/sheets/CoursePickerSheet";
 import { TaskDetailSheet, type AcademicAssignment } from "@/components/sheets/TaskDetailSheet";
 import type { AcademicCourse } from "@/hooks/useAcademicBoard";
+import { formatCourseDisplayName } from "@/lib/schedule-calculator";
 import { groupTasksBySchedule } from "@/lib/task-urgency";
 import { formatAcademicTitle } from "@/lib/text-format";
 import { taskBoardMessages as messages } from "@/lib/messages/task-board-messages";
@@ -55,7 +57,8 @@ export function HoyView({
   completionError = null,
 }: HoyViewProps): React.JSX.Element {
   const [componentFilter, setComponentFilter] = useState<ComponentFilter>("all");
-  const [selectedCourseId, setSelectedCourseId] = useState<string>("all");
+  const [selectedCourseKey, setSelectedCourseKey] = useState<string>("");
+  const [coursePickerOpen, setCoursePickerOpen] = useState<boolean>(false);
   const [searchOpen, setSearchOpen] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [detailModalTask, setDetailModalTask] = useState<AcademicAssignment | null>(null);
@@ -114,23 +117,46 @@ export function HoyView({
     return map;
   }, [courses]);
 
-  const courseOptions = useMemo(() => {
-    const seen = new Map<string, string>();
+  const pickerCourses = useMemo(() => {
+    const existingKeys = new Set<string>();
+    const list: AcademicCourse[] = [];
     for (const course of courses) {
-      seen.set(course.id, formatAcademicTitle(course.name) || course.name);
-    }
-    for (const task of assignments) {
-      if (task.course_id && !seen.has(task.course_id) && task.courseName) {
-        seen.set(
-          task.course_id,
-          formatAcademicTitle(task.courseName) || task.courseName
-        );
+      const key = course.course_code || course.id;
+      if (!existingKeys.has(key)) {
+        existingKeys.add(key);
+        list.push(course);
       }
     }
-    return Array.from(seen.entries())
-      .map(([id, name]) => ({ id, name }))
-      .sort((a, b) => a.name.localeCompare(b.name, "es"));
+    for (const task of assignments) {
+      const key = task.course_code || task.course_id || "";
+      if (key && !existingKeys.has(key) && task.courseName) {
+        existingKeys.add(key);
+        list.push({
+          id: task.course_id ?? key,
+          classroom_course_id: task.course_code ?? key,
+          course_code: task.course_code ?? null,
+          name: task.courseName,
+          mapping_status: "LINKED",
+          created_at: task.created_at,
+        });
+      }
+    }
+    return list;
   }, [courses, assignments]);
+
+  const selectedCourse = useMemo(() => {
+    if (!selectedCourseKey) return null;
+    return (
+      pickerCourses.find(
+        (course) =>
+          course.course_code === selectedCourseKey || course.id === selectedCourseKey
+      ) ?? null
+    );
+  }, [pickerCourses, selectedCourseKey]);
+
+  const selectedCourseLabel = selectedCourse
+    ? formatCourseDisplayName(selectedCourse)
+    : messages.filters.allCourses;
 
   const metadataById = useMemo(() => {
     const map = new Map<string, ResolvedTaskMeta>();
@@ -159,15 +185,15 @@ export function HoyView({
         return false;
       }
 
-      if (selectedCourseId !== "all") {
-        const selectedCourse = coursesById.get(selectedCourseId);
-        const matchesDirectId =
-          Boolean(item.course_id) && item.course_id === selectedCourseId;
+      if (selectedCourseKey) {
+        const matchesId =
+          Boolean(item.course_id) &&
+          (item.course_id === selectedCourseKey || item.course_id === selectedCourse?.id);
         const matchesCode =
-          !(item.course_id && coursesById.has(item.course_id)) &&
-          Boolean(selectedCourse?.course_code) &&
-          item.course_code === selectedCourse?.course_code;
-        if (!matchesDirectId && !matchesCode) {
+          Boolean(item.course_code) &&
+          (item.course_code === selectedCourseKey ||
+            item.course_code === selectedCourse?.course_code);
+        if (!matchesId && !matchesCode) {
           return false;
         }
       }
@@ -187,8 +213,8 @@ export function HoyView({
     optimisticHiddenIds,
     metadataById,
     componentFilter,
-    selectedCourseId,
-    coursesById,
+    selectedCourseKey,
+    selectedCourse,
     searchQuery,
   ]);
 
@@ -304,28 +330,26 @@ export function HoyView({
 
         <TaskFilterBar
           componentFilter={componentFilter}
-          selectedCourseId={selectedCourseId}
-          courseOptions={courseOptions}
+          selectedCourseLabel={selectedCourseLabel}
+          coursePickerOpen={coursePickerOpen}
           searchOpen={searchOpen}
           searchQuery={searchQuery}
           onComponentFilterChange={setComponentFilter}
-          onCourseChange={setSelectedCourseId}
-          onToggleSearch={() => {
-            setSearchOpen((prev) => {
-              const next = !prev;
-              if (!next) setSearchQuery("");
-              return next;
-            });
+          onOpenCoursePicker={() => setCoursePickerOpen(true)}
+          onOpenSearch={() => setSearchOpen(true)}
+          onCancelSearch={() => {
+            setSearchOpen(false);
+            setSearchQuery("");
           }}
           onSearchQueryChange={setSearchQuery}
         />
 
         {/* Mandatory Functional States */}
-        <div className="space-y-2.5 mt-2">
+        <div className="space-y-2.5">
           {!isOnline && (
             <p
               role="status" data-motion-enter="status"
-              className="rounded-2xl bg-surface-card border border-subtle px-4 py-3 text-ios-caption-1 text-ink-secondary"
+              className="rounded-[13px] bg-surface-card px-4 py-3 text-ios-footnote text-ink-secondary"
             >
               {messages.offline}
             </p>
@@ -333,7 +357,7 @@ export function HoyView({
           {offlineCompletionNotice && (
             <p
               role="status" data-motion-enter="status"
-              className="rounded-2xl bg-surface-elevated border border-subtle px-4 py-2.5 text-ios-caption-1 text-ink-primary"
+              className="rounded-[13px] bg-surface-elevated px-4 py-2.5 text-ios-footnote text-ink-primary"
             >
               {messages.offlineCompletion}
             </p>
@@ -341,7 +365,7 @@ export function HoyView({
           {completionError && (
             <p
               role="alert" data-motion-enter="status"
-              className="rounded-2xl bg-surface-urgent border border-urgent-edge px-4 py-3 text-ios-caption-1 text-status-urgent"
+              className="rounded-[13px] bg-surface-urgent border border-urgent-edge px-4 py-3 text-ios-footnote text-status-urgent"
             >
               {messages.completionError}
             </p>
@@ -350,7 +374,7 @@ export function HoyView({
             <button
               type="button"
               onClick={onReconnectMoodle}
-              className="min-h-[44px] w-full rounded-2xl bg-surface-urgent border border-urgent-edge px-4 py-3 text-left text-ios-caption-1 text-status-urgent cursor-pointer"
+              className="min-h-[44px] w-full rounded-[13px] bg-surface-urgent border border-urgent-edge px-4 py-3 text-left text-ios-footnote text-status-urgent cursor-pointer"
             >
               {messages.expired}
             </button>
@@ -358,14 +382,14 @@ export function HoyView({
           {syncError && (
             <div
               role="alert" data-motion-enter="status"
-              className="rounded-2xl bg-surface-card border border-subtle p-3.5 text-ios-caption-1 text-ink-primary flex items-center justify-between gap-3"
+              className="rounded-[13px] bg-surface-card p-3.5 text-ios-footnote text-ink-primary flex items-center justify-between gap-3"
             >
               <p className="text-ink-secondary">{messages.syncError}</p>
               <button
                 type="button"
                 onClick={onRefresh}
                 disabled={syncing}
-                className="min-h-[44px] px-3 rounded-xl bg-brand-cta hover:bg-brand-cta-hover text-ios-caption-1 font-semibold text-white shrink-0 cursor-pointer"
+                className="min-h-[44px] px-3 rounded-xl bg-brand-cta hover:bg-brand-cta-hover text-ios-footnote font-semibold text-white shrink-0 cursor-pointer"
               >
                 {messages.retry}
               </button>
@@ -389,6 +413,17 @@ export function HoyView({
       </div>
 
       <TaskUndoToast toast={undoToast} onUndo={handleUndoComplete} />
+
+      <CoursePickerSheet
+        opened={coursePickerOpen}
+        courses={pickerCourses}
+        selectedCourseCode={selectedCourseKey}
+        onSelect={setSelectedCourseKey}
+        onClose={() => setCoursePickerOpen(false)}
+        emptyOptionTitle={messages.filters.allCourses}
+        emptyOptionSubtitle={messages.filters.allCoursesSubtitle}
+        allowCoursesWithoutCode
+      />
 
       {detailAssignment && (
         <TaskDetailSheet
