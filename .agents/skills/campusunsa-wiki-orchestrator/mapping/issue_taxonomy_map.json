@@ -305,6 +305,11 @@
       "target_page": "DUTIC-Moodle-Extraction-Service.md",
       "category": "academic_hub",
       "title": "Current-Year Filter and Periodic Academic Sync"
+    },
+    "167": {
+      "target_page": "Offline-Resilience-and-IndexedDB.md",
+      "category": "architecture_and_core",
+      "title": "Native PWA Web Push Reminders"
     }
   },
   "dynamic_heuristics": {

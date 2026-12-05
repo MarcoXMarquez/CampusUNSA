@@ -274,6 +274,16 @@ class StudentBrowser(FastHttpUser):
             payload = {"decision": "approved", "pickup": "Synthetic private handoff"}
         elif case.path == "/api/v1/lost-found/{item_id}":
             payload = {"status": "returned"}
+        elif case.path == "/api/v1/push/subscriptions" and case.method == "POST":
+            payload = {
+                "endpoint": f"https://fcm.googleapis.com/fcm/send/perf-{self.account['identity']}",
+                "p256dh": "B" * 87,
+                "auth": "A" * 22,
+            }
+        elif case.path == "/api/v1/push/subscriptions" and case.method == "DELETE":
+            payload = {
+                "endpoint": f"https://fcm.googleapis.com/fcm/send/perf-{self.account['identity']}",
+            }
         with self.client.request(
             case.method,
             request_path,
@@ -325,6 +335,13 @@ class StudentBrowser(FastHttpUser):
                     assert body["ok"] is True
                 elif case.path.endswith("/webhooks/whatsapp-cloud"):
                     assert body["detail"] == "WhatsApp Cloud webhook is not configured."
+                    response.success()
+                elif case.path == "/api/v1/push/config":
+                    assert body["configured"] is False and body["public_key"] is None
+                elif case.path == "/api/v1/push/subscriptions":
+                    assert body["subscribed"] is True and body["subscription_count"] >= 1
+                elif case.path == "/api/v1/push/test":
+                    assert "not configured" in body["detail"]
                     response.success()
                 elif case.path.endswith("/calendar/subscription"):
                     assert body["path"].startswith("/courses/calendar/") and body["path"].endswith(".ics")

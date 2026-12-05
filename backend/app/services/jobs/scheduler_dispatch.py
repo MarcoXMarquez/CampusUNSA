@@ -20,6 +20,8 @@ from app.services.messaging.factory import (
 )
 from app.services.messaging.gateway import EvolutionWhatsAppGateway
 from app.services.messaging.task_reminders import _delivery_cycle as run_reminder_once
+from app.services.messaging.web_push import build_web_push_sender
+from app.services.messaging.web_push_reminders import run_web_push_reminder_once
 from app.services.messaging.webhook_queue import TELEGRAM_QUEUE_NAMESPACE
 from app.services.messaging.whatsapp_worker import (
     WhatsAppTaskQueue,
@@ -46,6 +48,7 @@ class DispatchSummary(BaseModel):
     whatsapp_tasks: int = 0
     telegram_reminders: int = 0
     whatsapp_reminders: int = 0
+    web_push_reminders: int = 0
     ticket_notices: int = 0
     elapsed_ms: int = 0
 
@@ -92,6 +95,7 @@ async def run_scheduled_dispatch(client: Redis) -> DispatchSummary:
             + summary.whatsapp_tasks
             + summary.telegram_reminders
             + summary.whatsapp_reminders
+            + summary.web_push_reminders
             + summary.ticket_notices
         )
         return max(0, max_items - total)
@@ -141,6 +145,15 @@ async def run_scheduled_dispatch(client: Redis) -> DispatchSummary:
                 remaining(),
                 deadline,
                 "ticket_notices",
+            )
+
+        web_push_sender = build_web_push_sender(settings)
+        if web_push_sender is not None and settings.TASK_REMINDERS_ENABLED:
+            summary.web_push_reminders = await _drain_step(
+                lambda: asyncio.to_thread(run_web_push_reminder_once, web_push_sender),
+                remaining(),
+                deadline,
+                "web_push_reminders",
             )
     finally:
         try:

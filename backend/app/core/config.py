@@ -95,6 +95,9 @@ class Settings(BaseSettings):
     TASK_REMINDERS_ENABLED: bool = True
     TELEGRAM_BOT_TOKEN: SecretStr = SecretStr("")
     TELEGRAM_WEBHOOK_SECRET: SecretStr = SecretStr("")
+    VAPID_PUBLIC_KEY: str = ""
+    VAPID_PRIVATE_KEY: SecretStr = SecretStr("")
+    VAPID_SUBJECT: str = "mailto:soporte@campusunsa.edu.pe"
 
     # Lost and found media
     LOST_FOUND_STORAGE_URL: str = ""
