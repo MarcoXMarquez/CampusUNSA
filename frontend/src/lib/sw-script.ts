@@ -51,8 +51,10 @@ const API_TIMEOUT_MS = 8000;
 const PRECACHE_URLS = [
   "/",
   "/manifest.webmanifest",
+  "/icons/favicon.ico",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
+  "/icons/icon-maskable-192.png",
   "/icons/icon-maskable-512.png",
   "/icons/apple-touch-icon.png",
   "/images/onboarding/penguin-logo-minimal.svg",
