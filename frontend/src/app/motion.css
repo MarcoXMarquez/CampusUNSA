@@ -120,6 +120,13 @@
 [data-modal-motion="sheet"] {
   --sheet-entry-y: 100%;
   --sheet-entry-scale: 1;
+  --sheet-drag-y: 0px;
+  translate: 0 var(--sheet-drag-y);
+  transition: translate var(--motion-fast) var(--motion-ease);
+}
+
+[data-modal-motion="sheet"][data-sheet-dragging="true"] {
+  transition: none;
 }
 
 [data-modal-motion="dialog"] {
@@ -155,7 +162,7 @@
   to { translate: 0 0; scale: 1; }
 }
 @keyframes campus-sheet-out {
-  from { translate: 0 0; scale: 1; }
+  from { translate: 0 var(--sheet-drag-y, 0px); scale: 1; }
   to { translate: 0 var(--sheet-entry-y); scale: var(--sheet-entry-scale); }
 }
 @keyframes campus-photo-in {
@@ -192,6 +199,7 @@
   [data-motion-photo],
   [data-overlay-motion="exit"] [data-motion-photo] {
     animation: none;
+    transition: none;
   }
 
   [data-overlay-motion] {

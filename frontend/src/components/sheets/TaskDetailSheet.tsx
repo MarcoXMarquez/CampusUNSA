@@ -4,6 +4,7 @@ import React, { useEffect, useId, useRef } from "react";
 import { useModalOverlayLock } from "@/hooks/useModalOverlayLock";
 import { ModalPortal } from "./ModalPortal";
 import { useOverlayMotion } from "@/hooks/useOverlayMotion";
+import { useSheetSwipeDismiss } from "@/hooks/useSheetSwipeDismiss";
 import { ArrowSquareOut, Clock, BookOpen } from "@phosphor-icons/react";
 import { parseISO } from "date-fns";
 import { getTaskDetailLinks } from "@/lib/task-detail-links";
@@ -56,6 +57,7 @@ export function TaskDetailSheet({
   const open = opened && Boolean(assignment);
   useModalOverlayLock(open);
   const overlay = useOverlayMotion(open);
+  const swipe = useSheetSwipeDismiss({ open, onClose });
   useEffect(() => {
     if (!opened || !assignment?.id) return;
     const previousFocus = document.activeElement;
@@ -113,6 +115,9 @@ export function TaskDetailSheet({
         }}
       >
         <section
+          ref={swipe.sheetRef}
+          style={swipe.style}
+          data-sheet-dragging={swipe.isDragging ? "true" : undefined}
           data-modal-motion="sheet"
           role="dialog"
           aria-modal={open || undefined}
@@ -137,10 +142,12 @@ export function TaskDetailSheet({
           className="mx-auto flex w-full min-w-0 max-w-md flex-col overflow-hidden rounded-t-2xl bg-surface-sheet max-h-[calc(100dvh_-_max(env(safe-area-inset-top),0.75rem))] shadow-layer-overlay"
         >
           {/* Top Grabber */}
-          <div className="w-10 h-1 bg-control rounded-full mx-auto my-2 shrink-0" />
+          <div data-sheet-handle="true" className="py-2 shrink-0 cursor-grab active:cursor-grabbing">
+            <div aria-hidden="true" className="w-10 h-1 bg-control rounded-full mx-auto" />
+          </div>
 
           {/* Header */}
-          <div className="grid grid-cols-[1fr_minmax(0,auto)_1fr] shrink-0 items-center gap-2 px-3 pb-1 border-b border-subtle">
+          <div data-sheet-handle="true" className="grid grid-cols-[1fr_minmax(0,auto)_1fr] shrink-0 items-center gap-2 px-3 pb-1 border-b border-subtle">
             <button
               type="button"
               ref={closeButton}

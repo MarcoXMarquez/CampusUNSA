@@ -4,6 +4,7 @@ import React, { useEffect, useId, useMemo, useState } from "react";
 import { CaretLeft, CaretRight } from "@phosphor-icons/react";
 import { useModalOverlayLock } from "@/hooks/useModalOverlayLock";
 import { useOverlayMotion } from "@/hooks/useOverlayMotion";
+import { useSheetSwipeDismiss } from "@/hooks/useSheetSwipeDismiss";
 import { ModalPortal } from "./ModalPortal";
 import type { AcademicCourse } from "@/hooks/useAcademicBoard";
 import { dueDatePickerMessages as messages } from "@/lib/messages/task-board-messages";
@@ -50,6 +51,7 @@ export function DueDatePickerSheet({
 
   useModalOverlayLock(opened);
   const overlay = useOverlayMotion(opened, { focus: true });
+  const swipe = useSheetSwipeDismiss({ open: opened, onClose });
 
   useEffect(() => {
     if (!opened) {
@@ -177,6 +179,9 @@ export function DueDatePickerSheet({
       }}
     >
       <section
+        ref={swipe.sheetRef}
+        style={swipe.style}
+        data-sheet-dragging={swipe.isDragging ? "true" : undefined}
         role="dialog"
         aria-modal={opened || undefined}
         data-modal-motion="sheet"
@@ -184,11 +189,11 @@ export function DueDatePickerSheet({
         onClick={(event) => event.stopPropagation()}
         className="w-full max-w-[430px] max-h-[93dvh] overscroll-contain touch-pan-y bg-surface-sheet rounded-t-[34px] sm:rounded-[34px] flex flex-col shadow-layer-overlay overflow-hidden border border-subtle pb-[calc(env(safe-area-inset-bottom)+0.75rem)]"
       >
-        <div className="w-full pt-3 pb-1 flex justify-center items-center" aria-hidden="true">
-          <div className="w-9 h-[5px] bg-control rounded-full" />
+        <div data-sheet-handle="true" className="w-full pt-3 pb-1 flex justify-center items-center cursor-grab active:cursor-grabbing">
+          <div aria-hidden="true" className="w-9 h-[5px] bg-control rounded-full" />
         </div>
 
-        <header className="px-5 py-2 flex items-center justify-between">
+        <header data-sheet-handle="true" className="px-5 py-2 flex items-center justify-between">
           <button
             type="button"
             onClick={onClose}

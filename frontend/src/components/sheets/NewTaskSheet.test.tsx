@@ -267,4 +267,25 @@ describe("NewTaskSheet modal", () => {
     });
     expect(onClose).not.toHaveBeenCalled();
   });
+
+  it("dismisses when swiped downward past threshold from the sheet header", () => {
+    const onClose = vi.fn();
+    render(
+      <NewTaskSheet
+        opened
+        courses={[makeCourse()]}
+        allSourcesSynced
+        isOnline
+        onClose={onClose}
+        onSubmit={vi.fn()}
+      />
+    );
+
+    const heading = screen.getByRole("heading", { name: newTaskMessages.sheetTitle });
+    fireEvent.touchStart(heading, { touches: [{ clientX: 180, clientY: 100 }] });
+    fireEvent.touchMove(heading, { touches: [{ clientX: 180, clientY: 250 }] });
+    fireEvent.touchEnd(heading, { changedTouches: [{ clientX: 180, clientY: 250 }] });
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
 });

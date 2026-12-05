@@ -4,6 +4,7 @@ import React, { useEffect, useId, useMemo, useState } from "react";
 import { Check, MagnifyingGlass } from "@phosphor-icons/react";
 import { useModalOverlayLock } from "@/hooks/useModalOverlayLock";
 import { useOverlayMotion } from "@/hooks/useOverlayMotion";
+import { useSheetSwipeDismiss } from "@/hooks/useSheetSwipeDismiss";
 import { ModalPortal } from "./ModalPortal";
 import type { AcademicCourse } from "@/hooks/useAcademicBoard";
 import { coursePickerMessages as messages } from "@/lib/messages/task-board-messages";
@@ -34,6 +35,7 @@ export function CoursePickerSheet({
 
   useModalOverlayLock(opened);
   const overlay = useOverlayMotion(opened, { focus: true });
+  const swipe = useSheetSwipeDismiss({ open: opened, onClose });
 
   useEffect(() => {
     if (opened) {
@@ -109,6 +111,9 @@ export function CoursePickerSheet({
       }}
     >
       <section
+        ref={swipe.sheetRef}
+        style={swipe.style}
+        data-sheet-dragging={swipe.isDragging ? "true" : undefined}
         role="dialog"
         aria-modal={opened || undefined}
         data-modal-motion="sheet"
@@ -117,11 +122,16 @@ export function CoursePickerSheet({
         className="w-full max-w-[430px] max-h-[88dvh] flex flex-col overscroll-contain touch-pan-y bg-surface-sheet rounded-t-[24px] sm:rounded-[24px] pt-2.5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] px-4 text-ink-primary shadow-layer-overlay border border-subtle"
       >
         <div
-          aria-hidden="true"
-          className="w-9 h-1.5 bg-control rounded-full mx-auto mb-2.5"
-        />
+          data-sheet-handle="true"
+          className="pb-2.5 cursor-grab active:cursor-grabbing"
+        >
+          <div
+            aria-hidden="true"
+            className="w-9 h-1.5 bg-control rounded-full mx-auto"
+          />
+        </div>
 
-        <header className="relative flex items-center justify-between min-h-[44px] mb-3 px-1">
+        <header data-sheet-handle="true" className="relative flex items-center justify-between min-h-[44px] mb-3 px-1">
           <button
             type="button"
             onClick={onClose}
