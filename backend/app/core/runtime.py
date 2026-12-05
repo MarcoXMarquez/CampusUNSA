@@ -109,9 +109,10 @@ def build_lifespan(app_settings: Settings = settings) -> LifespanFactory:
 
                 telegram_gateway = build_telegram_gateway(app_settings)
                 if telegram_gateway is not None:
+                    tg_worker_fn = _resolve_hook("run_telegram_task_worker", run_telegram_task_worker)
                     workers.append(
                         asyncio.create_task(
-                            run_telegram_task_worker(
+                            tg_worker_fn(
                                 WhatsAppTaskQueue(client, namespace=TELEGRAM_QUEUE_NAMESPACE),
                                 task_parser_fn(),
                                 telegram_gateway,

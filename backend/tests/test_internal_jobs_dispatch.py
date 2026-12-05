@@ -95,7 +95,9 @@ def test_run_scheduled_dispatch_respects_max_items_and_releases_owned_lock(
     monkeypatch.setattr(settings, "INTERNAL_DISPATCH_TIME_BUDGET_SECONDS", 20.0)
     monkeypatch.setattr(settings, "TASK_REMINDERS_ENABLED", True)
     monkeypatch.setattr(settings, "WHATSAPP_PROVIDER", "evolution")
+    monkeypatch.setattr(settings, "WHATSAPP_TASK_WORKER_ENABLED", True)
     monkeypatch.setattr(settings, "EVOLUTION_API_KEY", SecretStr("evo-key"))
+    monkeypatch.setattr(settings, "EVOLUTION_WEBHOOK_API_KEY", SecretStr("evo-webhook-secret"))
     monkeypatch.setattr(settings, "TELEGRAM_BOT_TOKEN", SecretStr("tg-token"))
     monkeypatch.setattr(settings, "TELEGRAM_WEBHOOK_SECRET", SecretStr("tg-secret"))
 

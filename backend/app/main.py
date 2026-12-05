@@ -22,10 +22,13 @@ from app.api.v1.lost_found import router as lost_found_router
 from app.api.v1.internal_jobs import router as internal_jobs_router
 from app.api.v1.nlp import get_task_parser, router as nlp_router  # noqa: F401
 from app.api.v1.webhooks import router as webhooks_router
-from app.services.messaging.gateway import EvolutionWhatsAppGateway  # noqa: F401
+from app.services.messaging.gateway import EvolutionWhatsAppGateway, TelegramBotGateway  # noqa: F401
 from app.services.messaging.task_reminders import run_task_reminder_worker  # noqa: F401
 from app.services.messaging.whatsapp_cloud import CloudVerificationAccessFilter
-from app.services.messaging.whatsapp_worker import run_whatsapp_task_worker  # noqa: F401
+from app.services.messaging.whatsapp_worker import (  # noqa: F401
+    run_telegram_task_worker,
+    run_whatsapp_task_worker,
+)
 from app.services.ticket_notifications import run_ticket_notice_worker  # noqa: F401
 
 
