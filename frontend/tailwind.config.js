@@ -10,7 +10,7 @@ module.exports = konstaConfig({
   theme: {
     extend: {
       boxShadow: {
-        "layer-segment": "var(--effect-shadow-segment)",
+        "layer-raised": "var(--effect-shadow-raised)",
         "layer-overlay": "var(--effect-shadow-overlay)",
         "layer-fab": "var(--effect-shadow-fab)",
       },

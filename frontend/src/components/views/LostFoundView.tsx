@@ -455,7 +455,7 @@ export function LostFoundView({
               disabled={mutation}
               aria-pressed={screen === tab}
               onClick={() => { setNotice(null); changeScreen(tab); }}
-              className={button + " flex-1 " + (screen === tab ? "bg-surface-card shadow-layer-segment" : "")}
+              className={button + " flex-1 " + (screen === tab ? "bg-surface-card text-brand-action font-semibold" : "")}
             >
               {m[tab]}
             </button>
