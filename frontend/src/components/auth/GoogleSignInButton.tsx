@@ -7,6 +7,7 @@ export interface GoogleSignInButtonProps {
   onClick: () => void;
   showDivider?: boolean;
   disabled?: boolean;
+  variant?: "secondary" | "primary";
 }
 
 /**
@@ -16,13 +17,19 @@ export function GoogleSignInButton({
   onClick,
   showDivider = true,
   disabled = false,
+  variant = "secondary",
 }: GoogleSignInButtonProps): React.JSX.Element {
+  const buttonClasses =
+    variant === "primary"
+      ? "w-full min-h-[50px] rounded-[14px] bg-brand-cta hover:bg-brand-cta-hover text-white font-semibold text-ios-headline flex items-center justify-center gap-3 active:scale-[0.99] transition-all cursor-pointer disabled:opacity-60"
+      : "w-full min-h-[50px] rounded-[14px] bg-surface-card border border-control text-ink-primary font-semibold text-ios-subhead flex items-center justify-center gap-3 hover:bg-surface-elevated active:scale-[0.99] transition-all cursor-pointer disabled:opacity-60";
+
   return (
-    <section className="my-1.5">
+    <section className={showDivider ? "mt-5 mb-2" : "my-2"}>
       {showDivider && (
-        <div className="relative flex items-center justify-center mb-3">
+        <div className="relative flex items-center justify-center mb-5">
           <div className="border-t border-subtle w-full" />
-          <span className="bg-canvas px-3 text-ios-caption-2 text-ink-muted font-medium absolute">
+          <span className="bg-canvas px-3 text-ios-footnote text-ink-secondary font-normal absolute">
             {AUTH_MESSAGES.dividerText}
           </span>
         </div>
@@ -33,7 +40,7 @@ export function GoogleSignInButton({
           type="button"
           onClick={onClick}
           disabled={disabled}
-          className="w-full h-[46px] rounded-[14px] bg-surface-card border border-control text-ink-primary font-medium text-ios-subhead flex items-center justify-center space-x-3 hover:bg-surface-elevated active:scale-[0.99] transition-all disabled:opacity-60"
+          className={buttonClasses}
         >
           <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24">
             <path
