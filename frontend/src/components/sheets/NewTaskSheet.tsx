@@ -4,6 +4,7 @@ import React, { useEffect, useId, useMemo, useState } from "react";
 import { CaretRight } from "@phosphor-icons/react";
 import { useModalOverlayLock } from "@/hooks/useModalOverlayLock";
 import { useOverlayMotion } from "@/hooks/useOverlayMotion";
+import { useSheetSwipeDismiss } from "@/hooks/useSheetSwipeDismiss";
 import type { AcademicCourse } from "@/hooks/useAcademicBoard";
 import type { CreateManualAssignmentPayload } from "@/lib/api-client";
 import { newTaskMessages } from "@/lib/messages/task-board-messages";
@@ -58,6 +59,11 @@ export function NewTaskSheet({
   useModalOverlayLock(opened);
   const pickerOpen = coursePickerOpened || dueDatePickerOpened;
   const overlay = useOverlayMotion(opened, { blocked: pickerOpen, focus: true });
+  const swipe = useSheetSwipeDismiss({
+    open: opened,
+    disabled: submitting || localSubmitting || pickerOpen,
+    onClose,
+  });
 
   useEffect(() => {
     if (!opened) {
@@ -179,6 +185,9 @@ export function NewTaskSheet({
           }}
         >
         <div
+          ref={swipe.sheetRef}
+          style={swipe.style}
+          data-sheet-dragging={swipe.isDragging ? "true" : undefined}
           role="dialog"
           aria-modal={(opened && !pickerOpen) || undefined}
           data-modal-motion="sheet"
@@ -187,12 +196,17 @@ export function NewTaskSheet({
           className="w-full max-w-md max-h-[90dvh] overflow-y-auto overscroll-contain touch-pan-y rounded-t-[28px] sm:rounded-[28px] bg-surface-sheet text-ink-primary shadow-layer-overlay border border-subtle pb-[calc(env(safe-area-inset-bottom)+1.25rem)]"
         >
         <div
-          aria-hidden="true"
-          className="w-10 h-1.5 bg-control rounded-full mx-auto mt-3 mb-1"
-        />
+          data-sheet-handle="true"
+          className="pt-3 pb-1 cursor-grab active:cursor-grabbing"
+        >
+          <div
+            aria-hidden="true"
+            className="w-10 h-1.5 bg-control rounded-full mx-auto"
+          />
+        </div>
 
         <form onSubmit={handleFormSubmit} className="px-4 pt-1 space-y-3">
-          <div className="flex items-center justify-between">
+          <div data-sheet-handle="true" className="flex items-center justify-between">
             <button
               type="button"
               disabled={isBusy}
