@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { onlineManager } from "@tanstack/react-query";
+import { useAutoAcademicSync } from "@/hooks/useAutoAcademicSync";
 import {
   clearOfflineAccountData,
   readSessionFromIndexedDb,
@@ -209,6 +210,25 @@ export function useCampusSession(options: UseCampusSessionOptions = {}) {
       });
     }
   }, [clientId, handleGoogleSuccess]);
+
+  useAutoAcademicSync({
+    token,
+    userId: user?.id,
+    isOnline,
+    classroomConnected,
+    moodleIcalConnected,
+    onSynced: () => {
+      reconnectSyncRef.current?.();
+    },
+    onAuthExpired: (platform) => {
+      if (platform === "classroom") {
+        setClassroomSyncStatus("NEEDS_REAUTH");
+      } else {
+        setMoodleIcalSyncStatus("NEEDS_REAUTH");
+      }
+      reconnectSyncRef.current?.();
+    },
+  });
 
   const handleLogout = useCallback(() => {
     const previousToken = token;

@@ -7,6 +7,10 @@ from fastapi import APIRouter, Depends, Header, HTTPException
 from redis.asyncio import Redis
 
 from app.core.config import settings
+from app.services.jobs.academic_sync_dispatch import (
+    AcademicSyncSummary,
+    run_periodic_academic_sync,
+)
 from app.services.jobs.scheduler_dispatch import DispatchSummary, run_scheduled_dispatch
 from app.services.messaging.webhook_queue import get_webhook_redis
 
@@ -38,3 +42,16 @@ async def dispatch_internal_jobs(
 ) -> DispatchSummary:
     """Execute one bounded sweep of due reminders, ticket notices, and queued webhook retries."""
     return await run_scheduled_dispatch(client)
+
+
+@router.post(
+    "/jobs/sync-academic",
+    response_model=AcademicSyncSummary,
+    include_in_schema=False,
+    dependencies=[Depends(require_internal_cron_secret)],
+)
+async def dispatch_periodic_academic_sync(
+    client: Annotated[Redis, Depends(get_webhook_redis)],
+) -> AcademicSyncSummary:
+    """Execute one bounded sweep refreshing stale Classroom and DUTIC Moodle iCal feeds."""
+    return await run_periodic_academic_sync(client)
