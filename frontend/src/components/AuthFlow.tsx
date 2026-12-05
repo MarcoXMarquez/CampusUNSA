@@ -54,14 +54,16 @@ export function AuthFlow({
 
   const isLastSlide = slideIndex === ONBOARDING_SLIDES.length - 1;
 
-  const handleFinishOnboarding = () => {
+  const handleFinishOnboarding = (targetMode: "signin" | "signup" = "signin") => {
     markOnboardingSeen();
+    setAuthMode(targetMode);
+    setErrorMessage(null);
     setCurrentStep("auth");
   };
 
   const handleNextSlide = () => {
     if (isLastSlide) {
-      handleFinishOnboarding();
+      handleFinishOnboarding("signin");
     } else {
       setSlideIndex((prev) => Math.min(prev + 1, ONBOARDING_SLIDES.length - 1));
     }
@@ -168,7 +170,9 @@ export function AuthFlow({
         slideIndex={slideIndex}
         onSelectSlide={setSlideIndex}
         onNext={handleNextSlide}
-        onSkip={handleFinishOnboarding}
+        onSkip={() => handleFinishOnboarding("signin")}
+        onStartSignUp={() => handleFinishOnboarding("signup")}
+        onStartSignIn={() => handleFinishOnboarding("signin")}
         onCancel={onCancel}
       />
     );

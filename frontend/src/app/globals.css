@@ -57,6 +57,18 @@
 
   --theme-color-canvas: #F2F2F7;
   --theme-color-backdrop: #616163;
+
+  /* Scoped Auth / Onboarding Redesign Tokens (Light) */
+  --auth-bg: 247 244 245;
+  --auth-ink: 28 18 20;
+  --auth-muted: 106 96 99;
+  --auth-field: 237 232 234;
+  --auth-primary: 143 15 36;
+  --auth-accent: 143 15 36;
+  --auth-line: 217 208 211;
+  --auth-card: 255 255 255;
+  --auth-step-bg: 243 220 224;
+  --auth-hero-gradient: linear-gradient(160deg, #A8142C, #6F0B1D);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -106,6 +118,17 @@
 
     --theme-color-canvas: #000000;
     --theme-color-backdrop: #000000;
+
+    /* Scoped Auth / Onboarding Redesign Tokens (Dark) */
+    --auth-bg: 14 10 11;
+    --auth-ink: 246 239 241;
+    --auth-muted: 185 173 176;
+    --auth-field: 29 22 24;
+    --auth-primary: 163 18 43;
+    --auth-accent: 255 141 160;
+    --auth-line: 58 47 50;
+    --auth-card: 23 18 20;
+    --auth-step-bg: 58 26 32;
   }
 }
 
@@ -261,4 +284,20 @@ html[data-modal-tinted="true"] body {
   .interactive-cta {
     transition: none;
   }
+}
+
+/* Scoped Auth / Onboarding Presentation Helpers */
+.auth-font {
+  font-family: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.auth-hero-bg {
+  background: var(--auth-hero-gradient);
+}
+
+.auth-slide-number {
+  font-size: clamp(3.75rem, 16vw, 5.5rem);
+  line-height: 1;
+  font-weight: 800;
+  color: rgb(255 255 255 / 0.16);
 }

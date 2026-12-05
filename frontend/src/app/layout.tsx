@@ -1,5 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import Script from "next/script";
+import "@fontsource/plus-jakarta-sans/500.css";
+import "@fontsource/plus-jakarta-sans/700.css";
+import "@fontsource/plus-jakarta-sans/800.css";
 import KonstaProvider from "@/components/providers/KonstaProvider";
 import { MobileNativeGuard } from "@/components/providers/MobileNativeGuard";
 import "./globals.css";

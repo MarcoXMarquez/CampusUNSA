@@ -46,6 +46,17 @@ module.exports = konstaConfig({
         "status-soon": "rgb(var(--status-soon) / <alpha-value>)",
         "status-success": "rgb(var(--status-success) / <alpha-value>)",
 
+        // Scoped Auth / Onboarding redesign tokens
+        "auth-bg": "rgb(var(--auth-bg) / <alpha-value>)",
+        "auth-ink": "rgb(var(--auth-ink) / <alpha-value>)",
+        "auth-muted": "rgb(var(--auth-muted) / <alpha-value>)",
+        "auth-field": "rgb(var(--auth-field) / <alpha-value>)",
+        "auth-primary": "rgb(var(--auth-primary) / <alpha-value>)",
+        "auth-accent": "rgb(var(--auth-accent) / <alpha-value>)",
+        "auth-line": "rgb(var(--auth-line) / <alpha-value>)",
+        "auth-card": "rgb(var(--auth-card) / <alpha-value>)",
+        "auth-step-bg": "rgb(var(--auth-step-bg) / <alpha-value>)",
+
         // Legacy compatibility aliases
         primary: "#8B0000",
         "primary-dark": "#E5575B",

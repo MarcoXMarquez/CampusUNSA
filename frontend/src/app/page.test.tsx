@@ -40,12 +40,12 @@ describe("HomePage Component", () => {
     expect(screen.queryByRole("button", { name: "Cancelar" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Tareas" })).toBeNull();
 
-    // Advance slides 1 -> 2 -> 3 -> 4 -> Sign In
+    // Advance slides 1 -> 2 -> 3 -> 4 (Welcome) -> Sign In
     fireEvent.click(screen.getByRole("button", { name: /siguiente/i }));
     fireEvent.click(screen.getByRole("button", { name: /siguiente/i }));
     fireEvent.click(screen.getByRole("button", { name: /siguiente/i }));
-    expect(screen.getByRole("button", { name: /comenzar/i })).toBeDefined();
-    fireEvent.click(screen.getByRole("button", { name: /comenzar/i }));
+    expect(screen.getByRole("button", { name: "Crear mi cuenta" })).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Ya tengo una cuenta" }));
 
     expect(screen.getByText("¡Bienvenido de nuevo!")).toBeDefined();
     expect(screen.queryByRole("button", { name: "Cancelar" })).toBeNull();
