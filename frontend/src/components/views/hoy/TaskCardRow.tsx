@@ -13,6 +13,7 @@ export interface TaskCardRowProps {
   group: TaskGroup;
   meta: ResolvedTaskMeta;
   now: Date;
+  showTopDivider?: boolean;
   onToggleComplete: (task: AcademicAssignment) => void;
   onSelect: (task: AcademicAssignment) => void;
 }
@@ -25,10 +26,13 @@ export const TaskCardRow = memo(function TaskCardRow({
   group,
   meta,
   now,
+  showTopDivider = false,
   onToggleComplete,
   onSelect,
 }: TaskCardRowProps): React.JSX.Element {
   const isOverdue = group === "overdue";
+  const isPersonalUndated =
+    group === "undated" && !item.course_id && !item.course_code;
   const priorityText = resolvePriorityLabel(item.priority);
   const dueText = formatTaskMetadataLine(
     item.due_date,
@@ -40,7 +44,14 @@ export const TaskCardRow = memo(function TaskCardRow({
   const displayTitle = formatAcademicTitle(item.title) || item.title;
 
   return (
-    <article className="p-3 flex gap-2.5 items-start">
+    <article className="relative py-2.5 pr-3 pl-1.5 flex gap-1 items-start">
+      {showTopDivider && (
+        <span
+          aria-hidden="true"
+          className="absolute top-0 left-[54px] right-0 h-px bg-subtle"
+        />
+      )}
+
       <button
         type="button"
         aria-label={`${messages.complete}: ${displayTitle}`}
@@ -48,28 +59,28 @@ export const TaskCardRow = memo(function TaskCardRow({
           event.stopPropagation();
           onToggleComplete(item);
         }}
-        className="min-w-[44px] min-h-[44px] -ml-2 -mt-2 flex items-center justify-center shrink-0 cursor-pointer group interactive-surface rounded-lg"
+        className="w-[44px] h-[44px] flex items-center justify-center shrink-0 cursor-pointer group interactive-surface rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-action focus-visible:outline-offset-2"
       >
-        <span className="w-5 h-5 rounded-full border-2 border-control group-hover:border-ink-secondary transition-colors" />
+        <span className="w-5 h-5 rounded-full border-[1.7px] border-ink-secondary group-hover:border-ink-primary transition-colors" />
       </button>
 
       <button
         type="button"
         onClick={() => onSelect(item)}
-        className="flex-1 min-w-0 min-h-[44px] interactive-surface rounded-lg text-left flex flex-col gap-0.5 cursor-pointer"
+        className="flex-1 min-w-0 min-h-[44px] pt-0.5 interactive-surface rounded-lg text-left flex flex-col cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-action focus-visible:outline-offset-2"
       >
         <div className="flex justify-between items-baseline gap-2">
-          <h2 className="text-ios-callout font-semibold text-ink-primary tracking-tight line-clamp-2">
+          <h3 className="text-ios-headline font-semibold text-ink-primary tracking-tight line-clamp-2 mb-[3px]">
             {displayTitle}
-          </h2>
+          </h3>
           {priorityText && (
-            <span className="text-ios-caption-2 text-ink-secondary font-normal shrink-0">
+            <span className="text-ios-caption-1 text-ink-secondary font-normal shrink-0">
               {priorityText}
             </span>
           )}
         </div>
 
-        <div className="flex items-center gap-1.5 text-ios-caption-1 text-ink-secondary min-w-0">
+        <div className="flex items-center gap-1.5 text-ios-footnote text-ink-secondary min-w-0 mt-0.5">
           <span
             aria-hidden="true"
             className="w-2 h-2 rounded-full shrink-0"
@@ -78,22 +89,29 @@ export const TaskCardRow = memo(function TaskCardRow({
           <span className="font-normal truncate">{meta.courseLabel}</span>
           {(item.origin === "whatsapp" || item.origin === "telegram") && (
             <span className="shrink-0">
-              <span aria-hidden="true">· </span><span>{item.origin === "telegram" ? messages.detail.telegram : messages.detail.whatsapp}</span>
+              <span aria-hidden="true">· </span>
+              <span>
+                {item.origin === "telegram"
+                  ? messages.detail.telegram
+                  : messages.detail.whatsapp}
+              </span>
             </span>
           )}
         </div>
 
-        <div className="flex items-center gap-1.5 text-ios-caption-1 text-ink-muted mt-0.5">
-          {meta.componentType === "LABORATORIO" ? (
-            <Flask aria-hidden="true" className="w-3.5 h-3.5 shrink-0" weight="regular" />
-          ) : (
-            <BookOpen aria-hidden="true" className="w-3.5 h-3.5 shrink-0" weight="regular" />
-          )}
-          <span>{isOverdue ? meta.componentLabel : dueText}</span>
-        </div>
+        {!isPersonalUndated && (
+          <div className="flex items-center gap-1.5 text-ios-footnote text-ink-secondary mt-0.5">
+            {meta.componentType === "LABORATORIO" ? (
+              <Flask aria-hidden="true" className="w-3.5 h-3.5 shrink-0" weight="regular" />
+            ) : (
+              <BookOpen aria-hidden="true" className="w-3.5 h-3.5 shrink-0" weight="regular" />
+            )}
+            <span className="break-words">{isOverdue ? meta.componentLabel : dueText}</span>
+          </div>
+        )}
 
         {isOverdue && (
-          <p className="text-ios-caption-1 text-ink-secondary font-normal mt-1 leading-snug">
+          <p className="text-ios-footnote text-ink-secondary font-normal mt-0.5 leading-snug break-words">
             {dueText}
           </p>
         )}

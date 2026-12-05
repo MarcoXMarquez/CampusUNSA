@@ -152,7 +152,7 @@ describe("Stitch Tareas board (HoyView)", () => {
     expect(within(overdueRegion).getByText(/Calidad de Software B/)).toBeDefined();
   });
 
-  it("filters by Todas, Teoría (including UNICO), Lab, course dropdown, and text search", () => {
+  it("filters by Todas, Teoría (including UNICO), Lab, iOS course picker sheet, and inline search bar", () => {
     render(
       <HoyView
         {...baseProps}
@@ -172,8 +172,11 @@ describe("Stitch Tareas board (HoyView)", () => {
       />
     );
 
-    // Filter Lab: hides UNICO theory task
-    fireEvent.click(screen.getByRole("button", { name: "Lab" }));
+    // Filter Lab: hides UNICO theory task and highlights active segment with brand-action
+    const labBtn = screen.getByRole("button", { name: "Lab" });
+    fireEvent.click(labBtn);
+    expect(labBtn.className).toContain("text-brand-action");
+    expect(labBtn.className).not.toContain("shadow-layer-segment");
     expect(screen.getByText("Deliver sprint report")).toBeDefined();
     expect(screen.queryByText("Lectura Consenso Raft")).toBeNull();
 
@@ -182,24 +185,74 @@ describe("Stitch Tareas board (HoyView)", () => {
     expect(screen.getByText("Lectura Consenso Raft")).toBeDefined();
     expect(screen.queryByText("Deliver sprint report")).toBeNull();
 
-    // Back to Todas and filter by course dropdown
+    // Back to Todas and filter via CoursePickerSheet modal
     fireEvent.click(screen.getByRole("button", { name: "Todas" }));
-    fireEvent.change(screen.getByLabelText("Filtrar por curso"), {
-      target: { value: "course-1" },
-    });
+    fireEvent.click(screen.getByRole("button", { name: "Filtrar por curso" }));
+    const courseDialog = screen.getByRole("dialog", { name: "Curso" });
+    fireEvent.click(within(courseDialog).getByRole("button", { name: /Calidad de Software/i }));
+
+    expect(screen.queryByRole("dialog", { name: "Curso" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Filtrar por curso" }).textContent).toContain(
+      "Calidad de Software"
+    );
     expect(screen.getByText("Deliver sprint report")).toBeDefined();
     expect(screen.queryByText("Lectura Consenso Raft")).toBeNull();
 
-    // Reset course and search by title
-    fireEvent.change(screen.getByLabelText("Filtrar por curso"), {
-      target: { value: "all" },
-    });
+    // Reset back to Todos los cursos via sheet
+    fireEvent.click(screen.getByRole("button", { name: "Filtrar por curso" }));
+    const resetDialog = screen.getByRole("dialog", { name: "Curso" });
+    fireEvent.click(within(resetDialog).getByRole("button", { name: /Todos los cursos/i }));
+    expect(screen.getByRole("button", { name: "Filtrar por curso" }).textContent).toContain(
+      "Todos los cursos"
+    );
+
+    // Inline search temporarily replaces filter row with search input + Cancelar button
     fireEvent.click(screen.getByRole("button", { name: "Buscar tareas" }));
-    fireEvent.change(screen.getByPlaceholderText("Buscar por título o curso..."), {
-      target: { value: "Raft" },
-    });
+    expect(screen.queryByRole("button", { name: "Filtrar por curso" })).toBeNull();
+    const searchInput = screen.getByPlaceholderText("Buscar por título o curso...");
+    fireEvent.change(searchInput, { target: { value: "Raft" } });
     expect(screen.getByText("Lectura Consenso Raft")).toBeDefined();
     expect(screen.queryByText("Deliver sprint report")).toBeNull();
+
+    // Clicking Cancelar clears query and restores course filter row
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    expect(screen.getByRole("button", { name: "Filtrar por curso" })).toBeDefined();
+    expect(screen.getByText("Deliver sprint report")).toBeDefined();
+    expect(screen.getByText("Lectura Consenso Raft")).toBeDefined();
+  });
+
+  it("omits redundant component kind line for personal undated tasks in Sin fecha", () => {
+    render(
+      <HoyView
+        {...baseProps}
+        assignments={[
+          {
+            ...baseTask,
+            id: "personal-undated",
+            course_id: null,
+            course_code: null,
+            source_id: null,
+            courseName: undefined,
+            group_code: null,
+            component_type: "TEORIA",
+            title: "Ordenar los apuntes del semestre",
+            due_date: null,
+            origin: "manual",
+          },
+        ]}
+      />
+    );
+
+    const undatedRegion = screen.getByRole("region", { name: "Sin fecha" });
+    expect(within(undatedRegion).getByRole("heading", { level: 2, name: "Sin fecha" })).toBeDefined();
+    expect(
+      within(undatedRegion).getByRole("heading", {
+        level: 3,
+        name: "Ordenar los apuntes del semestre",
+      })
+    ).toBeDefined();
+    expect(within(undatedRegion).getByText("Personal")).toBeDefined();
+    expect(within(undatedRegion).queryByText(/Teoría/i)).toBeNull();
   });
 
   it("hides a task on inline check, displays Undo toast, and reverts on Deshacer", () => {

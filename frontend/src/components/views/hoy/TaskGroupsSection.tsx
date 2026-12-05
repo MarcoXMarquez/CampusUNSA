@@ -35,11 +35,11 @@ export function TaskGroupsSection({
 }: TaskGroupsSectionProps): React.JSX.Element {
   if (loading && !hasActiveTasks) {
     return (
-      <div role="status" aria-label={messages.loading} className="space-y-4 pt-3">
+      <div role="status" aria-label={messages.loading} className="space-y-4 pt-2.5">
         {[0, 1, 2].map((idx) => (
           <div
             key={idx}
-            className="animate-pulse rounded-xl bg-surface-card border border-subtle p-3.5 space-y-2.5"
+            className="animate-pulse rounded-[13px] bg-surface-card p-3.5 space-y-2.5"
           >
             <div className="h-4 w-3/5 rounded bg-surface-elevated" />
             <div className="h-3 w-2/5 rounded bg-surface-elevated" />
@@ -52,7 +52,7 @@ export function TaskGroupsSection({
 
   if (!hasActiveTasks) {
     return (
-      <div className="mt-6 rounded-2xl bg-surface-card border border-subtle px-5 py-10 text-center">
+      <div className="mt-5 rounded-[13px] bg-surface-card px-5 py-10 text-center">
         <p className="text-ios-subhead text-ink-secondary">
           {hasAnyPendingAssignments ? messages.emptyFiltered : messages.empty}
         </p>
@@ -61,7 +61,7 @@ export function TaskGroupsSection({
   }
 
   return (
-    <div className="flex flex-col space-y-4 pt-3">
+    <div className="flex flex-col space-y-[18px] pt-2.5">
       {GROUP_ORDER.map((group) => {
         const items = groups[group];
         if (items.length === 0) return null;
@@ -70,21 +70,21 @@ export function TaskGroupsSection({
 
         return (
           <section key={group} aria-label={heading} className="flex flex-col">
-            <div className="flex justify-between items-center text-ios-caption-1 mb-1.5 px-1">
-              <span
-                className={`font-semibold text-ios-subhead ${
+            <div className="flex justify-between items-baseline mx-1 mb-[7px] gap-2">
+              <h2
+                className={`font-semibold text-ios-headline ${
                   isOverdue ? "text-status-urgent" : "text-ink-primary"
                 }`}
               >
                 {heading}
-              </span>
-              <span className="text-ink-muted font-medium text-ios-caption-1">
+              </h2>
+              <span className="text-ink-secondary font-normal text-ios-footnote shrink-0">
                 {messages.countLabel(items.length)}
               </span>
             </div>
 
-            <div className="bg-surface-card border border-subtle rounded-xl divide-y divide-subtle overflow-hidden">
-              {items.map((item) => {
+            <div className="bg-surface-card rounded-[13px] overflow-hidden">
+              {items.map((item, index) => {
                 const meta = metadataById.get(item.id);
                 if (!meta) return null;
                 return (
@@ -94,6 +94,7 @@ export function TaskGroupsSection({
                     group={group}
                     meta={meta}
                     now={now}
+                    showTopDivider={index > 0}
                     onToggleComplete={onToggleComplete}
                     onSelect={onSelectTask}
                   />

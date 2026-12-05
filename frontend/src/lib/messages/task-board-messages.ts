@@ -28,9 +28,11 @@ export const taskBoardMessages = {
     theory: "Teoría",
     lab: "Lab",
     allCourses: "Todos los cursos",
+    allCoursesSubtitle: "Mostrar entregas de todas tus asignaturas",
     courseFilterAria: "Filtrar por curso",
     searchAria: "Buscar tareas",
     searchPlaceholder: "Buscar por título o curso...",
+    cancelSearch: "Cancelar",
   },
   components: {
     theory: "Teoría",
