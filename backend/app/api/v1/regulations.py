@@ -30,7 +30,6 @@ from app.schemas.regulations import (
     RegulationUpload,
 )
 from app.services.regulations import (
-    MAX_PDF_BYTES,
     Article,
     Evidence,
     InvalidRegulation,
@@ -150,10 +149,11 @@ async def publish_regulation(
     if not models.embedding_model:
         raise HTTPException(503, detail="The embedding model is unavailable")
     body = bytearray()
+    max_pdf_bytes = settings.effective_max_pdf_bytes
     try:
         async with asyncio.timeout(settings.BODY_READ_TIMEOUT_SECONDS):
             async for chunk in request.stream():
-                if len(body) + len(chunk) > MAX_PDF_BYTES:
+                if len(body) + len(chunk) > max_pdf_bytes:
                     raise HTTPException(413, detail="The PDF exceeds the upload limit")
                 body.extend(chunk)
     except TimeoutError as exc:
@@ -169,7 +169,9 @@ def index_regulation(
     metadata.resolution = f"{int(number):04d}-{year}"
     checksum = sha256(data).hexdigest()
     try:
-        page_count, articles = parse_regulation_pdf(data, metadata.resolution)
+        page_count, articles = parse_regulation_pdf(
+            data, metadata.resolution, max_bytes=settings.effective_max_pdf_bytes,
+        )
     except InvalidRegulation as exc:
         raise HTTPException(422, detail=str(exc)) from exc
 

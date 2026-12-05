@@ -101,12 +101,15 @@ def extract_articles(pages: Sequence[str]) -> list[Article]:
     return articles
 
 
-def parse_regulation_pdf(data: bytes, resolution: str) -> tuple[int, list[Article]]:
+def parse_regulation_pdf(
+    data: bytes, resolution: str, max_bytes: int | None = None,
+) -> tuple[int, list[Article]]:
     from pypdf import PdfReader
     from pypdf.errors import PyPdfError
 
-    if not data.startswith(b"%PDF-") or len(data) > MAX_PDF_BYTES:
-        raise InvalidRegulation("Upload a PDF up to 8 MiB")
+    limit = MAX_PDF_BYTES if max_bytes is None else max_bytes
+    if not data.startswith(b"%PDF-") or len(data) > limit:
+        raise InvalidRegulation(f"Upload a valid PDF up to {limit // (1024 * 1024)} MiB")
     try:
         reader = PdfReader(BytesIO(data), strict=False)
         if reader.is_encrypted or not 1 <= len(reader.pages) <= MAX_PDF_PAGES:

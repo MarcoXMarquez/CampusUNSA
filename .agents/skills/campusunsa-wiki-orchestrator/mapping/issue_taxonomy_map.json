@@ -295,6 +295,11 @@
       "target_page": "Interface-Motion-and-Dock-Navigation.md",
       "category": "architecture_and_core",
       "title": "Interface Motion and Dock Navigation"
+    },
+    "162": {
+      "target_page": "Production-Deployment-and-Hardening.md",
+      "category": "operations_and_devops",
+      "title": "Vercel Serverless Backend Migration"
     }
   },
   "dynamic_heuristics": {
