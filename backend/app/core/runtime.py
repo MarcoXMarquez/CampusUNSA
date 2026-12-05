@@ -19,6 +19,8 @@ from app.services.messaging.factory import (
 )
 from app.services.messaging.gateway import EvolutionWhatsAppGateway
 from app.services.messaging.task_reminders import run_task_reminder_worker
+from app.services.messaging.web_push import build_web_push_sender
+from app.services.messaging.web_push_reminders import run_web_push_reminder_worker
 from app.services.messaging.webhook_queue import TELEGRAM_QUEUE_NAMESPACE
 from app.services.messaging.whatsapp_worker import (
     WhatsAppTaskQueue,
@@ -126,6 +128,14 @@ def build_lifespan(app_settings: Settings = settings) -> LifespanFactory:
                                 reminder_worker_fn(telegram_gateway, "telegram", stopping)
                             )
                         )
+
+                web_push_sender = build_web_push_sender(app_settings)
+                if web_push_sender is not None and app_settings.TASK_REMINDERS_ENABLED:
+                    workers.append(
+                        asyncio.create_task(
+                            run_web_push_reminder_worker(web_push_sender, stopping)
+                        )
+                    )
                 yield
             finally:
                 stopping.set()
