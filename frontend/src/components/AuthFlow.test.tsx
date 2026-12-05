@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthFlow } from "./AuthFlow";
 import { AUTH_MESSAGES, ONBOARDING_SLIDES } from "@/lib/messages/auth-messages";
@@ -187,5 +187,135 @@ describe("AuthFlow Component", () => {
       expect(mockOnSuccess).toHaveBeenCalledWith("jwt-mock-test-token-12345", mockAuthResponse.user);
     });
     expect(localStorage.getItem("campusunsa_token")).toBe("jwt-mock-test-token-12345");
+  });
+
+  it("uses explicit OAuth code popup and recovers cleanly after cancelling and switching to sign-up", async () => {
+    const previousClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
+    process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID = "test-google-client-id.apps.googleusercontent.com";
+
+    const requestCodeMock = vi.fn();
+    const captured: { config: GoogleCodeClientConfig | null } = { config: null };
+
+    const initCodeClientMock = vi.fn((config: GoogleCodeClientConfig) => {
+      captured.config = config;
+      return { requestCode: requestCodeMock };
+    });
+    const oneTapPromptMock = vi.fn();
+
+    window.google = {
+      accounts: {
+        id: {
+          initialize: vi.fn(),
+          prompt: oneTapPromptMock,
+          renderButton: vi.fn(),
+        },
+        oauth2: {
+          initCodeClient: initCodeClientMock,
+        },
+      },
+    };
+
+    const mockAuthResponse = {
+      access_token: "jwt-google-code-token",
+      token_type: "bearer",
+      user: {
+        id: "usr-google-1",
+        email: "estudiante@unsa.edu.pe",
+        role: "student",
+        full_name: "Estudiante UNSA",
+      },
+    };
+    const fetchMock = vi.fn().mockResolvedValueOnce({
+      ok: true,
+      json: async () => mockAuthResponse,
+    });
+    global.fetch = fetchMock;
+
+    try {
+      render(<AuthFlow onSuccess={mockOnSuccess} initialStep="auth" />);
+
+      // First click in Sign In mode
+      fireEvent.click(screen.getByRole("button", { name: AUTH_MESSAGES.googleButton }));
+      expect(initCodeClientMock).toHaveBeenCalledTimes(1);
+      expect(requestCodeMock).toHaveBeenCalledTimes(1);
+      expect(oneTapPromptMock).not.toHaveBeenCalled();
+      expect(captured.config).toMatchObject({
+        client_id: "test-google-client-id.apps.googleusercontent.com",
+        scope: "openid email profile",
+        ux_mode: "popup",
+        hd: "unsa.edu.pe",
+        select_account: true,
+      });
+
+      // Simulate user cancelling / closing the Google popup
+      act(() => {
+        captured.config?.error_callback?.({ type: "popup_closed" });
+      });
+      expect(screen.queryByRole("alert")).toBeNull();
+
+      // Switch to Sign Up mode ("Registrate aqui") and click Continue with Google again
+      fireEvent.click(screen.getByText(AUTH_MESSAGES.switchToSignUpAction));
+      fireEvent.click(screen.getByRole("button", { name: AUTH_MESSAGES.googleButton }));
+
+      expect(initCodeClientMock).toHaveBeenCalledTimes(2);
+      expect(requestCodeMock).toHaveBeenCalledTimes(2);
+      expect(oneTapPromptMock).not.toHaveBeenCalled();
+
+      // Complete the second OAuth attempt
+      await act(async () => {
+        captured.config?.callback({ code: "fresh-oauth-code-789" });
+      });
+
+      await waitFor(() => {
+        expect(mockOnSuccess).toHaveBeenCalledWith("jwt-google-code-token", mockAuthResponse.user);
+      });
+      const sentBody = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
+      expect(sentBody).toEqual({
+        code: "fresh-oauth-code-789",
+        redirect_uri: "postmessage",
+      });
+    } finally {
+      if (previousClientId === undefined) {
+        delete process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
+      } else {
+        process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID = previousClientId;
+      }
+      delete window.google;
+    }
+  });
+
+  it("displays an actionable alert when the browser blocks the Google sign-in popup", async () => {
+    const previousClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
+    process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID = "test-google-client-id.apps.googleusercontent.com";
+
+    const captured: { onError?: (err: GoogleClientError) => void } = {};
+    window.google = {
+      accounts: {
+        oauth2: {
+          initCodeClient: vi.fn((config: GoogleCodeClientConfig) => {
+            captured.onError = config.error_callback;
+            return { requestCode: vi.fn() };
+          }),
+        },
+      },
+    };
+
+    try {
+      render(<AuthFlow onSuccess={mockOnSuccess} initialStep="auth" />);
+      fireEvent.click(screen.getByRole("button", { name: AUTH_MESSAGES.googleButton }));
+      act(() => {
+        captured.onError?.({ type: "popup_failed_to_open" });
+      });
+
+      expect(await screen.findByText(AUTH_MESSAGES.googlePopupBlockedError)).toBeDefined();
+      expect(mockOnSuccess).not.toHaveBeenCalled();
+    } finally {
+      if (previousClientId === undefined) {
+        delete process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
+      } else {
+        process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID = previousClientId;
+      }
+      delete window.google;
+    }
   });
 });

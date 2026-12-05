@@ -252,6 +252,24 @@ export async function authenticateWithGoogleToken(
   return (await res.json()) as TokenResponse;
 }
 
+export async function authenticateWithGoogleCode(
+  code: string,
+  redirectUri = "postmessage"
+): Promise<TokenResponse> {
+  const res = await fetch(`${getApiBaseUrl()}/auth/google`, {
+    method: "POST",
+    headers: buildHeaders(null, true),
+    body: JSON.stringify({ code, redirect_uri: redirectUri }),
+  });
+  if (!res.ok) {
+    throw new ApiRequestError(
+      await parseErrorMessage(res, "Error al autenticar con Google"),
+      res.status
+    );
+  }
+  return (await res.json()) as TokenResponse;
+}
+
 export async function exchangeClassroomCode(
   token: string,
   code: string,

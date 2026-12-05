@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import { CaretLeft, WarningCircle } from "@phosphor-icons/react";
 import { AUTH_MESSAGES, ONBOARDING_SLIDES } from "@/lib/messages/auth-messages";
 import {
-  authenticateWithGoogleToken,
+  authenticateWithGoogleCode,
   getGoogleClientId,
   loginWithCredentials,
   markOnboardingSeen,
@@ -108,41 +108,35 @@ export function AuthFlow({
       setErrorMessage(AUTH_MESSAGES.googleUnavailable);
       return;
     }
-    const gsi = (
-      window as Window & {
-        google?: {
-          accounts?: {
-            id?: {
-              initialize: (opts: {
-                client_id: string;
-                hd?: string;
-                callback: (resp: { credential?: string }) => void;
-              }) => void;
-              prompt: () => void;
-            };
-          };
-        };
-      }
-    ).google?.accounts?.id;
 
-    if (!gsi) {
+    const oauth2 = window.google?.accounts?.oauth2;
+    if (!oauth2) {
       setErrorMessage(AUTH_MESSAGES.googleSdkLoadingError);
       return;
     }
 
     setErrorMessage(null);
-    gsi.initialize({
+    const codeClient = oauth2.initCodeClient({
       client_id: clientId,
+      scope: "openid email profile",
+      ux_mode: "popup",
       hd: "unsa.edu.pe",
-      callback: async (resp: { credential?: string }) => {
-        if (!resp.credential) {
+      select_account: true,
+      callback: async (resp: GoogleCodeResponse) => {
+        if (resp.error) {
+          if (resp.error !== "access_denied") {
+            setErrorMessage(AUTH_MESSAGES.signInError);
+          }
+          return;
+        }
+        if (!resp.code) {
           setErrorMessage(AUTH_MESSAGES.signInError);
           return;
         }
         setLoading(true);
         setErrorMessage(null);
         try {
-          const data = await authenticateWithGoogleToken(resp.credential);
+          const data = await authenticateWithGoogleCode(resp.code, "postmessage");
           markOnboardingSeen();
           setStoredAccessToken(data.access_token, rememberMe);
           onSuccess(data.access_token, data.user);
@@ -152,8 +146,20 @@ export function AuthFlow({
           setLoading(false);
         }
       },
+      error_callback: (err: GoogleClientError) => {
+        if (err.type === "popup_closed") {
+          return;
+        }
+        if (err.type === "popup_failed_to_open") {
+          setErrorMessage(AUTH_MESSAGES.googlePopupBlockedError);
+          return;
+        }
+        setErrorMessage(AUTH_MESSAGES.signInError);
+      },
     });
-    gsi.prompt();
+
+    // Must be called synchronously inside the click gesture so Safari iOS allows the OAuth popup.
+    codeClient.requestCode();
   };
 
   if (currentStep === "welcome") {
@@ -252,7 +258,7 @@ export function AuthFlow({
               onSubmit={handleEmailPasswordSubmit}
             />
 
-            <GoogleSignInButton onClick={handleGoogleSignIn} />
+            <GoogleSignInButton onClick={handleGoogleSignIn} disabled={loading} />
           </>
         ) : (
           <section className="space-y-4 my-2">
@@ -268,7 +274,11 @@ export function AuthFlow({
               </p>
             </div>
 
-            <GoogleSignInButton onClick={handleGoogleSignIn} showDivider={false} />
+            <GoogleSignInButton
+              onClick={handleGoogleSignIn}
+              showDivider={false}
+              disabled={loading}
+            />
           </section>
         )}
 

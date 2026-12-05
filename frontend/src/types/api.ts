@@ -1590,11 +1590,15 @@ export interface components {
         };
         /**
          * GoogleAuthRequest
-         * @description Payload sent from client containing the Google OAuth ID token.
+         * @description Payload sent from client containing either a Google OAuth ID token or a single-use OAuth 2.0 authorization code to exchange for an ID token.
          */
         GoogleAuthRequest: {
             /** Token */
-            token: string;
+            token?: string | null;
+            /** Code */
+            code?: string | null;
+            /** Redirect Uri */
+            redirect_uri?: string | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {

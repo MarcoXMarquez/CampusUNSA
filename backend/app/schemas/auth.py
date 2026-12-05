@@ -1,13 +1,22 @@
 import uuid
 from typing import Optional
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class GoogleAuthRequest(BaseModel):
     """
-    Payload sent from client containing the Google OAuth ID token.
+    Payload sent from client containing either a Google OAuth ID token
+    or a single-use OAuth 2.0 authorization code to exchange for an ID token.
     """
-    token: str = Field(..., min_length=1, max_length=4096)
+    token: Optional[str] = Field(default=None, min_length=1, max_length=4096)
+    code: Optional[str] = Field(default=None, min_length=1, max_length=2048)
+    redirect_uri: Optional[str] = Field(default="postmessage", min_length=1, max_length=512)
+
+    @model_validator(mode="after")
+    def validate_token_or_code(self) -> "GoogleAuthRequest":
+        if not self.token and not self.code:
+            raise ValueError("Either 'token' or 'code' must be provided")
+        return self
 
 
 class EmailLoginRequest(BaseModel):

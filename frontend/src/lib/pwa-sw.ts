@@ -12,6 +12,7 @@ interface SyncCapableRegistration extends ServiceWorkerRegistration {
 
 export interface RegisterServiceWorkerOptions {
   onSyncRequested?: () => void;
+  onControllerChanged?: () => void;
 }
 
 export async function registerServiceWorker(
@@ -21,6 +22,10 @@ export async function registerServiceWorker(
     return () => undefined;
   }
 
+  const hadController = Boolean(navigator.serviceWorker.controller);
+  let controllerHandled = false;
+  let activeRegistration: ServiceWorkerRegistration | null = null;
+
   const handleMessage = (event: MessageEvent): void => {
     const payload = event.data as { type?: string } | null | undefined;
     if (payload?.type === SW_SYNC_MESSAGE_TYPE) {
@@ -28,16 +33,60 @@ export async function registerServiceWorker(
     }
   };
 
+  const handleControllerChange = (): void => {
+    if (!hadController || controllerHandled) {
+      return;
+    }
+    controllerHandled = true;
+    if (options.onControllerChanged) {
+      options.onControllerChanged();
+      return;
+    }
+    if (typeof window !== "undefined") {
+      window.location.reload();
+    }
+  };
+
+  const handleVisibilityChange = (): void => {
+    if (
+      typeof document !== "undefined" &&
+      document.visibilityState === "visible" &&
+      navigator.onLine !== false &&
+      activeRegistration &&
+      typeof activeRegistration.update === "function"
+    ) {
+      void Promise.resolve(activeRegistration.update()).catch(() => undefined);
+    }
+  };
+
   navigator.serviceWorker.addEventListener("message", handleMessage);
+  navigator.serviceWorker.addEventListener("controllerchange", handleControllerChange);
+  if (typeof document !== "undefined") {
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+  }
 
   try {
-    await navigator.serviceWorker.register(SW_URL, { scope: "/" });
+    activeRegistration = await navigator.serviceWorker.register(SW_URL, {
+      scope: "/",
+      updateViaCache: "none",
+    });
+    if (
+      activeRegistration &&
+      typeof activeRegistration.update === "function" &&
+      navigator.onLine !== false
+    ) {
+      void Promise.resolve(activeRegistration.update()).catch(() => undefined);
+    }
   } catch {
     // Graceful degradation when SW registration fails in restricted contexts
   }
 
   return () => {
     navigator.serviceWorker.removeEventListener("message", handleMessage);
+    navigator.serviceWorker.removeEventListener("controllerchange", handleControllerChange);
+    if (typeof document !== "undefined") {
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    }
   };
 }
 
