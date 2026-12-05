@@ -51,6 +51,8 @@ export const AUTH_MESSAGES = {
   signInError: "Error al iniciar sesión",
   googleUnavailable: "Google OAuth no está configurado en este entorno",
   googleSdkLoadingError: "El servicio de Google aún está cargando. Reintenta en un momento.",
+  googlePopupBlockedError:
+    "Tu navegador bloqueó la ventana de Google. Permite ventanas emergentes e intenta nuevamente.",
   welcomeBadge: "CAMPUS UNSA",
   welcomeTitle: "CampusUNSA",
   welcomeSubtitle:
