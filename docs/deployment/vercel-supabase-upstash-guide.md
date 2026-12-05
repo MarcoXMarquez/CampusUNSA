@@ -1,58 +1,64 @@
-# Cloud Deployment Guide: Vercel + Render + Supabase + Upstash
+# Cloud Deployment Guide: Vercel (Frontend + Backend) + Supabase + Upstash
 
-This guide defines the recommended split-stack cloud deployment topology for CampusUNSA using free-tier managed services and a CI-gated `deploy` branch.
+This guide defines the split-project serverless cloud deployment topology for CampusUNSA using free-tier managed services and a CI-gated `deploy` branch without Render.
 
 ---
 
 ## 1. Architecture Overview
 
-CampusUNSA splits its runtime across specialized platforms:
+CampusUNSA runs on three managed platforms:
 
-- **Vercel (Hobby Free Tier):** Hosts `frontend/` (Next.js 14 PWA).
-- **Render (Free Web Service) or Railway:** Hosts `backend/` (FastAPI Docker service + Alembic migrations).
-- **Supabase (Free Tier):** Hosts PostgreSQL 16 (via IPv4 Session Pooler on port `5432` with SSL).
-- **Upstash (Free Tier):** Hosts Redis 7 over TLS (`rediss://`) for OTP state and `/api/v1/health`.
+- **Vercel Project 1 (`frontend/`, Hobby Free Tier):** Hosts the Next.js 14 PWA (`campus-unsa.vercel.app`).
+- **Vercel Project 2 (`backend/`, Hobby Free Tier with Fluid Compute):** Hosts the FastAPI ASGI application (`backend/api/index.py`, `RUNTIME_MODE=serverless`) using `NullPool` and bounded inline webhook dispatch.
+- **Supabase (Free Tier):** Hosts PostgreSQL 16 (Transaction Pooler on port `6543` for runtime, Session Pooler on port `5432` for Alembic migrations), private Storage (`lost-found`), and `pg_cron` + `pg_net` for scheduled reminder sweeps.
+- **Upstash (Free Tier):** Hosts Redis 7 over TLS (`rediss://`) for OTP state, atomic webhook deduplication, retry queues, and distributed dispatch locks.
 
 ```mermaid
 flowchart LR
-    U[Student Browser / PWA] --> V[Vercel: Next.js 14 Frontend]
-    V -->|HTTPS REST API| B[Render/Railway: FastAPI Docker Backend]
-    B -->|Session Pooler TLS| S[(Supabase PostgreSQL 16)]
-    B -->|rediss TLS| R[(Upstash Redis 7)]
+    U[Student Browser / PWA] --> FE[Vercel Frontend: Next.js 14]
+    FE -->|HTTPS REST API| BE[Vercel Backend: FastAPI Serverless]
+    TG[Telegram / WhatsApp Webhooks] -->|HTTPS POST| BE
+    BE -->|Transaction Pooler :6543 + NullPool| S[(Supabase PostgreSQL 16)]
+    BE -->|rediss TLS| R[(Upstash Redis 7)]
+    CRON[Supabase pg_cron + pg_net] -->|POST /api/v1/internal/jobs/dispatch| BE
 ```
 
 ### CI-Gated Promotion Flow
 
-Production deployments follow a protected branch model so unverified commits never trigger Vercel or backend builds:
+Production deployments follow a protected branch model so unverified commits never reach `deploy`:
 
 ```mermaid
 flowchart LR
     F[feature/* branch] -->|Pull Request| M[main]
     M -->|push triggers| CI[ci.yml: Backend, Frontend, 1000-User Load Gate]
-    CI -->|conclusion == success| P[promote-deploy.yml]
-    P -->|fast-forward push| D[deploy branch]
-    D -->|auto deploy| V[Vercel + Backend Host]
+    CI -->|conclusion == success| MIG[promote-deploy.yml: alembic upgrade head via :5432]
+    MIG -->|success| P[promote-deploy.yml: promote deploy branch]
+    P -->|auto deploy| V[Vercel Frontend + Vercel Backend]
 ```
 
 ---
 
 ## 2. Step-by-Step Infrastructure Setup
 
-### Step 1: Provision PostgreSQL on Supabase (Free Tier)
+### Step 1: Provision PostgreSQL and Storage on Supabase (Free Tier)
 
-1. Create a Supabase project in your target region (for example `us-east-1`, aligned with Render and Vercel US East).
-2. Open **Connect -> Connection String** and choose **Session pooler** (port `5432`, IPv4 compatible).
-3. Record the connection URI and append `?sslmode=require`:
-   ```text
-   postgresql://postgres.<PROJECT_REF>:<DB_PASSWORD>@aws-0-us-east-1.pooler.supabase.com:5432/postgres?sslmode=require
-   ```
-4. Note that `backend/alembic/env.py` configures `include_object` so Alembic manages only CampusUNSA metadata tables and never alters Supabase internal tables.
+1. Create a Supabase project in your target region (for example `us-east-1`, aligned with Vercel US East).
+2. Open **Connect -> Connection String** and record two URIs (both ending with `?sslmode=require`):
+   - **Transaction pooler (port `6543`)** for Vercel `DATABASE_URL`:
+     ```text
+     postgresql://postgres.<PROJECT_REF>:<DB_PASSWORD>@aws-0-us-east-1.pooler.supabase.com:6543/postgres?sslmode=require
+     ```
+   - **Session pooler (port `5432`)** for GitHub Actions secret `DATABASE_MIGRATION_URL` (used by `alembic upgrade head`):
+     ```text
+     postgresql://postgres.<PROJECT_REF>:<DB_PASSWORD>@aws-0-us-east-1.pooler.supabase.com:5432/postgres?sslmode=require
+     ```
+3. `backend/alembic/env.py` configures `include_object` so Alembic manages only CampusUNSA metadata tables and never alters Supabase internal tables.
 
 #### Provision private storage for Lost and Found
 
-1. Create a private bucket named `lost-found` in Supabase Storage. Allow `image/jpeg` objects with a file size limit of at least 4 MiB.
-2. Set the three `LOST_FOUND_STORAGE_*` variables in the backend service. Keep the `service_role` credential in the backend environment.
-3. In staging, publish an item with a test student account and confirm that both the thumbnail and full photo load from the CampusUNSA API. Confirm that an unrelated account cannot see any claim proof or pickup instructions.
+1. Create a private bucket named `lost-found` in Supabase Storage. Allow `image/jpeg` objects.
+2. Set `LOST_FOUND_STORAGE_URL`, `LOST_FOUND_STORAGE_BUCKET`, and `LOST_FOUND_STORAGE_SERVICE_KEY` in the Vercel Backend project.
+3. **Vercel Hobby 4.5 MiB Payload Limit:** In `RUNTIME_MODE=serverless`, FastAPI enforces a 3 MiB photo ceiling (~4.0 MiB JSON Base64) and a 4 MiB PDF ceiling so uploads never hit Vercel's 4.5 MiB body limit. Supporting larger files in a future phase requires direct-to-Supabase Signed Upload URLs.
 
 ### Step 2: Provision Redis on Upstash (Free Tier)
 
@@ -64,81 +70,79 @@ flowchart LR
 
 ### Step 3: Generate Distinct Production Secrets
 
-Run locally to generate two separate 256-bit hex secrets (`Settings.validate_and_resolve_urls` enforces `ENCRYPTION_KEY != SECRET_KEY` in `production`):
+Generate three separate 256-bit hex secrets locally:
 
 ```bash
 openssl rand -hex 32   # SECRET_KEY
 openssl rand -hex 32   # ENCRYPTION_KEY
+openssl rand -hex 32   # INTERNAL_CRON_SECRET
 ```
 
-### Step 4: Deploy Backend (`backend/`) on Render (Free Tier)
+### Step 4: Deploy Backend (`backend/`) on Vercel (Hobby + Fluid Compute)
 
-1. In Render, select **New -> Web Service** and connect `MarcoXMarquez/CampusUNSA`.
+1. In Vercel, create a new project importing `MarcoXMarquez/CampusUNSA`.
 2. Configure:
-   - **Branch:** `deploy`
    - **Root Directory:** `backend`
-   - **Runtime:** `Docker`
-   - **Docker Command (overrides dev `--reload`):**
-     ```text
-     /app/start.sh
-     ```
+   - **Production Branch:** `deploy`
+   - **Fluid Compute:** Enabled (configured in `backend/vercel.json`)
 3. Configure Environment Variables:
 
 | Variable | Value |
 | :--- | :--- |
 | `ENVIRONMENT` | `production` |
+| `RUNTIME_MODE` | `serverless` |
 | `DEBUG` | `False` |
+| `MAX_INFLIGHT_REQUESTS` | `6` |
 | `SECRET_KEY` | Generated 64-char hex secret #1 |
 | `ENCRYPTION_KEY` | Generated 64-char hex secret #2 (distinct) |
-| `DATABASE_URL` | Supabase Session Pooler URI with `?sslmode=require` |
-| `LOST_FOUND_STORAGE_URL` | Supabase HTTPS project URL, for example `https://<project-ref>.supabase.co` |
-| `LOST_FOUND_STORAGE_BUCKET` | `lost-found` or the configured private bucket name |
-| `LOST_FOUND_STORAGE_SERVICE_KEY` | Supabase legacy `service_role` key |
+| `INTERNAL_CRON_SECRET` | Generated 64-char hex secret #3 (distinct) |
+| `DATABASE_URL` | Supabase **Transaction Pooler (`:6543`)** URI with `?sslmode=require` |
 | `REDIS_URL` | Upstash `rediss://...` URI |
-| `BACKEND_CORS_ORIGINS` | `["https://<your-app>.vercel.app"]` |
+| `LOST_FOUND_STORAGE_URL` | Supabase HTTPS project URL (`https://<project-ref>.supabase.co`) |
+| `LOST_FOUND_STORAGE_BUCKET` | `lost-found` |
+| `LOST_FOUND_STORAGE_SERVICE_KEY` | Supabase `service_role` key |
+| `BACKEND_CORS_ORIGINS` | `["https://<your-frontend>.vercel.app"]` |
 | `GOOGLE_CLIENT_ID` | Google Cloud OAuth Client ID |
 | `GOOGLE_CLIENT_SECRET` | Google Cloud OAuth Client Secret |
-| `GOOGLE_REDIRECT_URI` | `https://<your-backend>.onrender.com/api/v1/auth/google/callback` |
+| `GOOGLE_REDIRECT_URI` | `https://<your-backend>.vercel.app/api/v1/auth/google/callback` |
 | `TASK_PARSER_PROVIDER` | `disabled` (or `gemini` with `GEMINI_API_KEY`) |
 
-4. After deployment succeeds, verify `https://<your-backend>.onrender.com/api/v1/health` returns HTTP 200 with `"status": "healthy"`.
+4. Configure `DATABASE_MIGRATION_URL` in **GitHub Repository Secrets** (Supabase Session Pooler `:5432`) so `promote-deploy.yml` runs `alembic upgrade head` automatically before promoting `deploy`.
+5. After deployment succeeds, verify `https://<your-backend>.vercel.app/api/v1/health` returns HTTP 200 with `"status": "healthy"`.
 
-#### Enable WhatsApp and Telegram task reminders
+#### Enable Scheduled Reminders and Queue Retries via Supabase `pg_cron`
 
-- Apply the database migrations and keep the FastAPI service running continuously. [Render Free web services sleep when idle](https://render.com/docs/free#spinning-down-on-idle). Use a continuously running backend for reminders to go out on schedule.
-- Follow the [Hugo task messaging deployment guide](../architecture/hugo-task-messaging-deployment.md) to configure Telegram and choose between WhatsApp Cloud and the existing Evolution adapter.
-- Set `TASK_REMINDERS_ENABLED=true` after configuring the test channels. WhatsApp sends one reminder per pending deadline in the 24-hour window. Telegram also offers a one-hour reminder. Workers skip completed and expired tasks.
-- In staging, pair an authorized student with both bots. Start with `/nueva`, confirm the draft, verify the fields in **Tareas**, and consult it from the other bot. Use a synthetic task just inside the 24-hour window to verify live delivery. Check that a completed task and repeated polling do not produce an extra reminder.
+1. In Supabase SQL Editor, store `campusunsa_api_url` and `campusunsa_cron_secret` in Supabase Vault.
+2. Execute `docs/deployment/supabase-pg-cron-setup.sql` to schedule `POST /api/v1/internal/jobs/dispatch` every 2 minutes (`timeout_milliseconds := 25000`).
+3. `backend/vercel.json` includes a daily cron (`0 8 * * *` -> `/api/v1/health`) so external API traffic keeps Supabase Free active past its 7-day inactivity window.
 
-#### Enable the official regulations index
+#### Enable Messaging Channels (Telegram and WhatsApp)
 
-- Make the PostgreSQL `vector` extension available to the migration user. The Docker development and CI profiles use PostgreSQL 16 with pgvector preinstalled.
-- Provide a private Ollama address through `OLLAMA_BASE_URL`. Set `REGULATIONS_EMBEDDING_MODEL=embeddinggemma` and point `REGULATIONS_ANSWER_MODEL` to a multilingual model that supports Ollama structured outputs, such as `qwen2.5:3b`. Download both models on that host before enabling publication.
-- Publish only verified, current official PDF documents from **Hugo > Reglamentos UNSA > Gestionar resoluciones**. Use a direct institutional PDF link when available. Publications start inactive. Review the PDF and amendments, retire superseded publications, then activate the reviewed document.
-- Retrieval ranks by cosine distance. The evidence cutoff is 0.70 on the normalized angular similarity scale.
-- Upload the same PDF with the same metadata after changing the embedding model to rebuild its vectors. Queries only search entries indexed with the currently configured model.
-- The upload requires a text PDF with explicitly numbered articles. For scanned originals, use a reviewed text-searchable copy of the same official document.
+- **Telegram:** Set `TELEGRAM_BOT_USERNAME`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, and `TASK_REMINDERS_ENABLED=true` in Vercel Backend, then register `https://<your-backend>.vercel.app/api/v1/webhooks/telegram` via Telegram `setWebhook` (`allowed_updates: ["message"]`).
+- **WhatsApp:** Use `WHATSAPP_PROVIDER=cloud` for pure serverless operation, or point `EVOLUTION_API_URL` to an externally hosted HTTPS Evolution API instance.
 
 ### Step 5: Deploy Frontend (`frontend/`) on Vercel
 
-1. In Vercel, import `MarcoXMarquez/CampusUNSA`.
-2. Set **Root Directory** to `frontend` and Framework Preset to `Next.js`.
-3. Add Environment Variables:
+1. In Vercel, import `MarcoXMarquez/CampusUNSA` with **Root Directory** `frontend` and **Production Branch** `deploy`.
+2. Set Environment Variables:
 
 | Variable | Value |
 | :--- | :--- |
-| `NEXT_PUBLIC_API_URL` | `https://<your-backend>.onrender.com/api/v1` |
+| `NEXT_PUBLIC_API_URL` | `https://<your-backend>.vercel.app/api/v1` |
 | `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | Same Google Cloud OAuth Client ID |
 
-4. Deploy once to obtain your `.vercel.app` domain, then update `BACKEND_CORS_ORIGINS` in Render with that exact HTTPS origin (no trailing slash).
-5. Under **Vercel Project Settings -> Git -> Production Branch**, set `deploy` instead of `main`.
+3. Update `BACKEND_CORS_ORIGINS` in Vercel Backend if the frontend domain changes.
 
-### Step 6: Protect the `deploy` Branch on GitHub
+### Step 6: Update Google Cloud OAuth Console
 
-1. Create or let `promote-deploy.yml` initialize the `deploy` branch once `ci.yml` passes on `main`.
-2. In **GitHub -> Settings -> Branches / Rulesets**, restrict direct pushes to `deploy` by human developers while allowing GitHub Actions (`promote-deploy.yml`) to fast-forward verified commits.
+1. Add `https://<your-frontend>.vercel.app` under **Authorized JavaScript origins**.
+2. Add `https://<your-backend>.vercel.app/api/v1/auth/google/callback` under **Authorized redirect URIs**.
 
-### Step 7: Update Google Cloud OAuth Console
+---
 
-1. Add `https://<your-app>.vercel.app` under **Authorized JavaScript origins**.
-2. Add `https://<your-backend>.onrender.com/api/v1/auth/google/callback` under **Authorized redirect URIs**.
+## 3. Zero-Downtime Cutover and Rollback
+
+1. Deploy and smoke-test the Vercel Backend project while the previous host remains live (`/api/v1/health` and authenticated `POST /api/v1/internal/jobs/dispatch`).
+2. Switch `NEXT_PUBLIC_API_URL` on Vercel Frontend and redeploy Frontend.
+3. Re-register messaging webhooks (`setWebhook`) and instruct any students using private iCal calendar links to copy the updated subscription URL.
+4. To roll back immediately, revert `NEXT_PUBLIC_API_URL` on Vercel Frontend to the previous backend URL and redeploy Frontend.
