@@ -20,6 +20,9 @@ interface CoursePickerSheetProps {
   selectedCourseCode: string;
   onSelect: (courseCode: string) => void;
   onClose: () => void;
+  emptyOptionTitle?: string;
+  emptyOptionSubtitle?: string;
+  allowCoursesWithoutCode?: boolean;
 }
 
 export function CoursePickerSheet({
@@ -28,6 +31,9 @@ export function CoursePickerSheet({
   selectedCourseCode,
   onSelect,
   onClose,
+  emptyOptionTitle = messages.noCourseTitle,
+  emptyOptionSubtitle = messages.noCourseSubtitle,
+  allowCoursesWithoutCode = false,
 }: CoursePickerSheetProps): React.ReactElement | null {
   const titleId = useId();
   const searchInputId = useId();
@@ -59,9 +65,9 @@ export function CoursePickerSheet({
 
   const enrolledItems = useMemo(() => {
     return courses
-      .filter((course) => Boolean(course.course_code))
+      .filter((course) => allowCoursesWithoutCode || Boolean(course.course_code))
       .map((course) => {
-        const code = course.course_code ?? "";
+        const code = course.course_code || course.id;
         const displayName = formatCourseDisplayName(course);
         const subtitle = formatCourseGroupSubtitle(course);
         return {
@@ -73,7 +79,7 @@ export function CoursePickerSheet({
         };
       })
       .sort((a, b) => a.displayName.localeCompare(b.displayName, "es"));
-  }, [courses]);
+  }, [courses, allowCoursesWithoutCode]);
 
   const filteredItems = useMemo(() => {
     const normalized = query.trim().toLowerCase();
@@ -186,10 +192,10 @@ export function CoursePickerSheet({
                   />
                   <div className="min-w-0 pr-2">
                     <p className="text-ios-callout font-medium text-ink-primary leading-snug truncate">
-                      {messages.noCourseTitle}
+                      {emptyOptionTitle}
                     </p>
                     <p className="text-ios-footnote text-ink-secondary leading-tight mt-0.5">
-                      {messages.noCourseSubtitle}
+                      {emptyOptionSubtitle}
                     </p>
                   </div>
                 </div>

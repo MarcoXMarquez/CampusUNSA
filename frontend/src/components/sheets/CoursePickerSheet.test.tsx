@@ -153,4 +153,26 @@ describe("CoursePickerSheet modal", () => {
     expect(onSelect).not.toHaveBeenCalled();
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it("supports custom empty option labels for board course filtering", () => {
+    const onSelect = vi.fn();
+    const onClose = vi.fn();
+    render(
+      <CoursePickerSheet
+        opened
+        courses={[makeCourse({ id: "enr-1", course_code: "1705275", name: "REDES DE COMPUTADORAS" })]}
+        selectedCourseCode="1705275"
+        onSelect={onSelect}
+        onClose={onClose}
+        emptyOptionTitle="Todos los cursos"
+        emptyOptionSubtitle="Mostrar entregas de todas tus asignaturas"
+      />
+    );
+
+    const allCoursesBtn = screen.getByRole("button", { name: /Todos los cursos/i });
+    expect(allCoursesBtn).toBeTruthy();
+    fireEvent.click(allCoursesBtn);
+    expect(onSelect).toHaveBeenCalledWith("");
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
 });
