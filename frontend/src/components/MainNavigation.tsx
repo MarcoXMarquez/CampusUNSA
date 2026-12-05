@@ -347,7 +347,7 @@ function NavigationContent(): React.JSX.Element {
 
   if (!token) {
     return (
-      <Page data-app-page="true" className="bg-canvas text-ink-primary min-h-dvh w-full">
+      <Page data-app-page="true" className="bg-auth-bg text-auth-ink min-h-dvh w-full">
         <Script src="https://accounts.google.com/gsi/client" strategy="lazyOnload" />
         <AuthFlow
           initialStep={hasSeenOnboarding() ? "auth" : "welcome"}

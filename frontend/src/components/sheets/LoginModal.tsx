@@ -31,7 +31,7 @@ export function LoginModal({
       role="dialog"
       aria-modal="true"
       aria-label="Inicio de sesión institucional"
-      className="fixed inset-0 z-[60] bg-canvas overflow-y-auto"
+      className="fixed inset-0 z-[60] bg-auth-bg overflow-y-auto"
     >
       <AuthFlow
         initialStep="welcome"

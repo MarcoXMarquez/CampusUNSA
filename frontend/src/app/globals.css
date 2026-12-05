@@ -57,6 +57,7 @@
 
   --theme-color-canvas: #F2F2F7;
   --theme-color-backdrop: #616163;
+  --theme-color-auth-hero: #A4132B;
 
   /* Scoped Auth / Onboarding Redesign Tokens (Light) */
   --auth-bg: 247 244 245;
@@ -175,6 +176,18 @@ html[data-modal-open="true"] [data-app-page="true"] {
 html[data-modal-tinted="true"],
 html[data-modal-tinted="true"] body {
   background-color: var(--theme-color-backdrop) !important;
+}
+
+html[data-auth-hero-tinted="true"],
+html[data-auth-hero-tinted="true"] body {
+  background-color: var(--theme-color-auth-hero) !important;
+  background-image: linear-gradient(
+    to bottom,
+    var(--theme-color-auth-hero) 0%,
+    var(--theme-color-auth-hero) 42%,
+    rgb(var(--auth-bg)) 42%,
+    rgb(var(--auth-bg)) 100%
+  ) !important;
 }
 
 @media (pointer: coarse) {
