@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState } from "react";
-import { CaretLeft, WarningCircle } from "@phosphor-icons/react";
 import { AUTH_MESSAGES, ONBOARDING_SLIDES } from "@/lib/messages/auth-messages";
 import {
   authenticateWithGoogleCode,
@@ -10,6 +9,7 @@ import {
   markOnboardingSeen,
   setStoredAccessToken,
 } from "@/lib/api-client";
+import { AuthPenguinHero } from "./auth/AuthPenguinHero";
 import { OnboardingCarousel } from "./auth/OnboardingCarousel";
 import { CredentialsForm } from "./auth/CredentialsForm";
 import { GoogleSignInButton } from "./auth/GoogleSignInButton";
@@ -178,155 +178,179 @@ export function AuthFlow({
     );
   }
 
+  const isSignIn = authMode === "signin";
+
   return (
-    <main data-motion-enter="fade" className="w-full min-h-dvh bg-canvas text-ink-primary flex flex-col font-sans select-none safe-areas overflow-x-hidden">
-      <div className="w-full max-w-md mx-auto flex-1 flex flex-col px-6 pt-4 pb-8">
-        <header className="w-full flex justify-between items-center z-20 mb-4">
-          <button
-            type="button"
-            onClick={() => {
-              setSlideIndex(ONBOARDING_SLIDES.length - 1);
-              setCurrentStep("welcome");
-            }}
-            className="min-h-[44px] -ml-1 px-1 flex items-center gap-1 text-brand-action hover:opacity-80 transition-opacity font-medium text-ios-subhead cursor-pointer"
-          >
-            <CaretLeft size={20} weight="bold" aria-hidden="true" />
-            <span>{AUTH_MESSAGES.backButton}</span>
-          </button>
-          {onCancel ? (
-            <button
-              type="button"
-              onClick={onCancel}
-              className="min-h-[44px] px-1 text-ink-secondary hover:text-ink-primary transition-colors text-ios-subhead cursor-pointer"
-            >
-              {AUTH_MESSAGES.cancelButton}
-            </button>
-          ) : (
-            <span className="w-12" />
-          )}
-        </header>
-
-        <section className="text-center">
-          <h1 className="text-ios-title-2 font-extrabold text-ink-primary tracking-tight">
-            {authMode === "signin" ? AUTH_MESSAGES.signInGreeting : AUTH_MESSAGES.signUpGreeting}
-          </h1>
-          <p className="text-ios-footnote text-ink-secondary font-normal mt-1.5 max-w-[310px] mx-auto leading-snug">
-            {authMode === "signin" ? AUTH_MESSAGES.signInSubtitle : AUTH_MESSAGES.signUpSubtitle}
-          </p>
-        </section>
-
-        <div className="flex flex-col items-center justify-center my-6">
-          <div className="w-16 h-16 flex items-center justify-center mb-1.5">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/images/onboarding/penguin-logo-minimal.svg"
-              alt="CampusUNSA Logo Minimal"
-              width={64}
-              height={64}
-              className="w-full h-full object-contain pointer-events-none"
-            />
-          </div>
-          <h2 className="text-ios-headline font-black tracking-wider text-ink-primary uppercase">
-            {AUTH_MESSAGES.welcomeBadge}
-          </h2>
-        </div>
-
-        {errorMessage && (
-          <div
-            role="alert"
-            className="rounded-2xl bg-surface-urgent border border-urgent-edge px-3.5 py-2.5 text-ios-footnote text-status-urgent flex items-center gap-2 mb-4"
-          >
-            <WarningCircle size={18} weight="bold" className="shrink-0" aria-hidden="true" />
-            <span>{errorMessage}</span>
-          </div>
-        )}
-
-        {authMode === "signin" ? (
-          <div className="flex flex-col">
-            <CredentialsForm
-              authMode={authMode}
-              fullName={fullName}
-              email={email}
-              password={password}
-              rememberMe={rememberMe}
-              showPassword={showPassword}
-              loading={loading}
-              onFullNameChange={setFullName}
-              onEmailChange={setEmail}
-              onPasswordChange={setPassword}
-              onRememberMeChange={setRememberMe}
-              onToggleShowPassword={() => setShowPassword((prev) => !prev)}
-              onSubmit={handleEmailPasswordSubmit}
-            />
-
-            <GoogleSignInButton
-              onClick={handleGoogleSignIn}
-              disabled={loading}
-              variant="secondary"
-            />
-          </div>
-        ) : (
-          <section className="space-y-6">
-            <div className="rounded-2xl bg-surface-card border border-subtle p-5 space-y-4 text-left">
-              <h3 className="text-ios-headline font-bold text-ink-primary">
-                {AUTH_MESSAGES.signUpVerificationTitle}
-              </h3>
-              <ol className="space-y-3.5">
-                <li className="flex items-start gap-3">
-                  <span
-                    aria-hidden="true"
-                    className="w-7 h-7 rounded-full shrink-0 flex items-center justify-center text-ios-footnote font-bold bg-brand-action/15 text-brand-action mt-0.5"
-                  >
-                    1
-                  </span>
-                  <p className="text-ios-footnote text-ink-secondary leading-relaxed">
-                    {AUTH_MESSAGES.signUpVerificationStep1}
-                  </p>
-                </li>
-                <li className="flex items-start gap-3">
-                  <span
-                    aria-hidden="true"
-                    className="w-7 h-7 rounded-full shrink-0 flex items-center justify-center text-ios-footnote font-bold bg-brand-action/15 text-brand-action mt-0.5"
-                  >
-                    2
-                  </span>
-                  <p className="text-ios-footnote text-ink-secondary leading-relaxed">
-                    {AUTH_MESSAGES.signUpVerificationStep2}
-                  </p>
-                </li>
-              </ol>
-            </div>
-
-            <GoogleSignInButton
-              onClick={handleGoogleSignIn}
-              showDivider={false}
-              disabled={loading}
-              variant="primary"
-            />
-          </section>
-        )}
-
-        <footer className="text-center mt-auto pt-6">
-          <p className="text-ios-footnote font-normal text-ink-secondary">
-            {authMode === "signin"
-              ? AUTH_MESSAGES.switchToSignUpPrompt
-              : AUTH_MESSAGES.switchToSignInPrompt}{" "}
+    <main
+      data-motion-enter="fade"
+      className="auth-font w-full min-h-dvh bg-auth-bg text-auth-ink flex flex-col select-none overflow-x-hidden"
+    >
+      <div className="w-full max-w-md mx-auto flex-1 flex flex-col">
+        <AuthPenguinHero variant={isSignIn ? "signin" : "signup"}>
+          <header className="pt-[calc(env(safe-area-inset-top)+10px)] px-3 flex items-center justify-between">
             <button
               type="button"
               onClick={() => {
-                setAuthMode(authMode === "signin" ? "signup" : "signin");
-                setErrorMessage(null);
+                setSlideIndex(ONBOARDING_SLIDES.length - 1);
+                setCurrentStep("welcome");
               }}
-              className={`text-brand-action font-semibold hover:underline cursor-pointer min-h-[44px] inline-flex items-center ${
-                authMode === "signup" ? "underline underline-offset-4" : ""
-              }`}
+              className="min-h-[44px] px-1 flex items-center gap-0.5 text-white font-bold text-ios-subhead hover:opacity-85 transition-opacity cursor-pointer"
             >
-              {authMode === "signin"
-                ? AUTH_MESSAGES.switchToSignUpAction
-                : AUTH_MESSAGES.switchToSignInAction}
+              <svg
+                width="22"
+                height="22"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="m15 5-7 7 7 7" />
+              </svg>
+              <span>{AUTH_MESSAGES.backButton}</span>
             </button>
-          </p>
-        </footer>
+
+            {onCancel ? (
+              <button
+                type="button"
+                onClick={onCancel}
+                className="min-h-[44px] px-2 text-ios-footnote font-bold text-white/90 hover:text-white transition-colors cursor-pointer"
+              >
+                {AUTH_MESSAGES.cancelButton}
+              </button>
+            ) : (
+              <span aria-hidden="true" />
+            )}
+          </header>
+
+          <div className="mt-auto px-6 pb-8 max-w-[216px]">
+            <span className="block text-ios-caption-1 font-extrabold tracking-[0.16em] uppercase text-white mb-2.5">
+              {AUTH_MESSAGES.welcomeBadge}
+            </span>
+            <h1 className="text-ios-title-1 font-extrabold leading-[1.1] tracking-tight text-white">
+              {isSignIn ? AUTH_MESSAGES.signInGreeting : AUTH_MESSAGES.signUpGreeting}
+            </h1>
+            <p className="mt-2.5 text-ios-footnote font-medium leading-[1.4] text-white/95">
+              {isSignIn ? AUTH_MESSAGES.signInSubtitle : AUTH_MESSAGES.signUpSubtitle}
+            </p>
+          </div>
+        </AuthPenguinHero>
+
+        <div className="flex-1 flex flex-col px-6 pt-6 pb-[calc(env(safe-area-inset-bottom)+26px)] gap-3.5">
+          {errorMessage && (
+            <div
+              role="alert"
+              className="rounded-[14px] bg-surface-urgent border border-urgent-edge px-3.5 py-2.5 text-ios-footnote text-status-urgent flex items-center gap-2"
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+                className="shrink-0"
+              >
+                <circle cx="12" cy="12" r="10" />
+                <line x1="12" y1="8" x2="12" y2="12" />
+                <line x1="12" y1="16" x2="12.01" y2="16" />
+              </svg>
+              <span>{errorMessage}</span>
+            </div>
+          )}
+
+          {isSignIn ? (
+            <div className="flex flex-col gap-3.5">
+              <CredentialsForm
+                authMode={authMode}
+                fullName={fullName}
+                email={email}
+                password={password}
+                rememberMe={rememberMe}
+                showPassword={showPassword}
+                loading={loading}
+                onFullNameChange={setFullName}
+                onEmailChange={setEmail}
+                onPasswordChange={setPassword}
+                onRememberMeChange={setRememberMe}
+                onToggleShowPassword={() => setShowPassword((prev) => !prev)}
+                onSubmit={handleEmailPasswordSubmit}
+              />
+
+              <GoogleSignInButton
+                onClick={handleGoogleSignIn}
+                disabled={loading}
+                variant="secondary"
+              />
+            </div>
+          ) : (
+            <section className="flex flex-col gap-3.5">
+              <div className="rounded-[20px] bg-auth-card border border-auth-line p-5 flex flex-col gap-4 text-left">
+                <h2 className="text-ios-headline font-extrabold text-auth-ink">
+                  {AUTH_MESSAGES.signUpVerificationTitle}
+                </h2>
+                <ol className="flex flex-col gap-4">
+                  <li className="flex items-start gap-3.5">
+                    <span
+                      aria-hidden="true"
+                      className="w-8 h-8 rounded-full shrink-0 flex items-center justify-center bg-auth-step-bg text-auth-accent text-ios-footnote font-extrabold"
+                    >
+                      1
+                    </span>
+                    <p className="text-ios-footnote text-auth-muted leading-relaxed">
+                      {AUTH_MESSAGES.signUpVerificationStep1}
+                    </p>
+                  </li>
+                  <li className="flex items-start gap-3.5">
+                    <span
+                      aria-hidden="true"
+                      className="w-8 h-8 rounded-full shrink-0 flex items-center justify-center bg-auth-step-bg text-auth-accent text-ios-footnote font-extrabold"
+                    >
+                      2
+                    </span>
+                    <p className="text-ios-footnote text-auth-muted leading-relaxed">
+                      {AUTH_MESSAGES.signUpVerificationStep2}
+                    </p>
+                  </li>
+                </ol>
+              </div>
+
+              <GoogleSignInButton
+                onClick={handleGoogleSignIn}
+                showDivider={false}
+                disabled={loading}
+                variant="primary"
+              />
+            </section>
+          )}
+
+          <footer className="text-center mt-auto pt-4">
+            <p className="text-ios-footnote font-medium text-auth-muted">
+              {isSignIn
+                ? AUTH_MESSAGES.switchToSignUpPrompt
+                : AUTH_MESSAGES.switchToSignInPrompt}{" "}
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthMode(isSignIn ? "signup" : "signin");
+                  setErrorMessage(null);
+                }}
+                className={`text-auth-accent font-extrabold hover:underline cursor-pointer min-h-[44px] inline-flex items-center ${
+                  !isSignIn ? "underline underline-offset-4" : ""
+                }`}
+              >
+                {isSignIn
+                  ? AUTH_MESSAGES.switchToSignUpAction
+                  : AUTH_MESSAGES.switchToSignInAction}
+              </button>
+            </p>
+          </footer>
+        </div>
       </div>
     </main>
   );

@@ -21,48 +21,45 @@ export function GoogleSignInButton({
 }: GoogleSignInButtonProps): React.JSX.Element {
   const buttonClasses =
     variant === "primary"
-      ? "w-full min-h-[50px] rounded-[14px] bg-brand-cta hover:bg-brand-cta-hover text-white font-semibold text-ios-headline flex items-center justify-center gap-3 active:scale-[0.99] transition-all cursor-pointer disabled:opacity-60"
-      : "w-full min-h-[50px] rounded-[14px] bg-surface-card border border-control text-ink-primary font-semibold text-ios-subhead flex items-center justify-center gap-3 hover:bg-surface-elevated active:scale-[0.99] transition-all cursor-pointer disabled:opacity-60";
+      ? "w-full h-[54px] rounded-[14px] bg-auth-primary text-white font-extrabold text-ios-callout flex items-center justify-center gap-2.5 active:scale-[0.99] transition-transform cursor-pointer disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-auth-accent focus-visible:outline-offset-2"
+      : "w-full h-[54px] rounded-[14px] border-[1.5px] border-auth-line bg-auth-card text-auth-ink font-extrabold text-ios-callout flex items-center justify-center gap-2.5 active:scale-[0.99] transition-transform cursor-pointer disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-auth-accent focus-visible:outline-offset-2";
 
   return (
-    <section className={showDivider ? "mt-5 mb-2" : "my-2"}>
+    <section className="flex flex-col gap-3.5">
       {showDivider && (
-        <div className="relative flex items-center justify-center mb-5">
-          <div className="border-t border-subtle w-full" />
-          <span className="bg-canvas px-3 text-ios-footnote text-ink-secondary font-normal absolute">
-            {AUTH_MESSAGES.dividerText}
-          </span>
+        <div className="flex items-center gap-3 text-ios-footnote text-auth-muted">
+          <span aria-hidden="true" className="h-px flex-1 bg-auth-line" />
+          <span>{AUTH_MESSAGES.dividerText}</span>
+          <span aria-hidden="true" className="h-px flex-1 bg-auth-line" />
         </div>
       )}
 
-      <div className="flex justify-center items-center">
-        <button
-          type="button"
-          onClick={onClick}
-          disabled={disabled}
-          className={buttonClasses}
-        >
-          <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24">
-            <path
-              fill="#4285F4" // ui-gate-ignore: Google Identity brand logo
-              d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-            />
-            <path
-              fill="#34A853" // ui-gate-ignore: Google Identity brand logo
-              d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-            />
-            <path
-              fill="#FBBC05" // ui-gate-ignore: Google Identity brand logo
-              d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
-            />
-            <path
-              fill="#EA4335" // ui-gate-ignore: Google Identity brand logo
-              d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
-            />
-          </svg>
-          <span>{AUTH_MESSAGES.googleButton}</span>
-        </button>
-      </div>
+      <button
+        type="button"
+        onClick={onClick}
+        disabled={disabled}
+        className={buttonClasses}
+      >
+        <svg className="w-5 h-5 shrink-0" viewBox="0 0 48 48" aria-hidden="true">
+          <path
+            fill="#EA4335" // ui-gate-ignore: Google Identity brand logo
+            d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.9 2.4 30.4 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"
+          />
+          <path
+            fill="#4285F4" // ui-gate-ignore: Google Identity brand logo
+            d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.4-4.8 7.1l7.6 5.9c4.4-4.1 7-10.1 7-17.5z"
+          />
+          <path
+            fill="#FBBC05" // ui-gate-ignore: Google Identity brand logo
+            d="M10.5 28.7A14.5 14.5 0 0 1 9.5 24c0-1.6.3-3.2.8-4.7l-7.9-6.1A24 24 0 0 0 0 24c0 3.9.9 7.5 2.6 10.8l7.9-6.1z"
+          />
+          <path
+            fill="#34A853" // ui-gate-ignore: Google Identity brand logo
+            d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"
+          />
+        </svg>
+        <span>{AUTH_MESSAGES.googleButton}</span>
+      </button>
     </section>
   );
 }

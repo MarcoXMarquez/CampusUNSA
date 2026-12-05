@@ -355,11 +355,11 @@ describe("AuthFlow Component", () => {
     fireEvent.click(rememberSwitch);
     expect(rememberSwitch.getAttribute("aria-checked")).toBe("false");
 
-    // Sign-in Google button uses secondary surface-card styling
+    // Sign-in Google button uses secondary auth-card styling
     const signInGoogleBtn = screen.getByRole("button", {
       name: AUTH_MESSAGES.googleButton,
     });
-    expect(signInGoogleBtn.className).toContain("bg-surface-card");
+    expect(signInGoogleBtn.className).toContain("bg-auth-card");
 
     // Switch to Sign Up: numbered steps 1 and 2 + primary crimson Google CTA
     fireEvent.click(screen.getByText(AUTH_MESSAGES.switchToSignUpAction));
@@ -371,7 +371,7 @@ describe("AuthFlow Component", () => {
     const signUpGoogleBtn = screen.getByRole("button", {
       name: AUTH_MESSAGES.googleButton,
     });
-    expect(signUpGoogleBtn.className).toContain("bg-brand-cta");
+    expect(signUpGoogleBtn.className).toContain("bg-auth-primary");
     expect(signUpGoogleBtn.className).toContain("text-white");
   });
 });
