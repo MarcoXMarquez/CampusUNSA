@@ -17,7 +17,6 @@ import {
 } from "@/lib/pwa-sw";
 import {
   ApiRequestError,
-  authenticateWithGoogleToken,
   clearStoredAccessToken,
   fetchBackendHealth,
   fetchCurrentUser,
@@ -25,7 +24,6 @@ import {
   getGoogleClientId,
   getStoredAccessToken,
   markOnboardingSeen,
-  setStoredAccessToken,
   type BackendHealthStatus,
   type UserProfile,
 } from "@/lib/api-client";
@@ -56,8 +54,6 @@ export function useCampusSession(options: UseCampusSessionOptions = {}) {
   tokenRef.current = token;
   const reconnectSyncRef = useRef(options.onReconnectSync);
   reconnectSyncRef.current = options.onReconnectSync;
-  const loginCloseRef = useRef(options.onLoginModalClose);
-  loginCloseRef.current = options.onLoginModalClose;
 
   const applySessionSnapshot = useCallback((snapshot: OfflineSessionSnapshot) => {
     if (snapshot.user) {
@@ -184,32 +180,6 @@ export function useCampusSession(options: UseCampusSessionOptions = {}) {
       cleanupSw();
     };
   }, [hydrateSession]);
-
-  const handleGoogleSuccess = useCallback(
-    async (credential: string) => {
-      const data = await authenticateWithGoogleToken(credential);
-      setUser(data.user);
-      setToken(data.access_token);
-      setStoredAccessToken(data.access_token, true);
-      loginCloseRef.current?.();
-      await hydrateSession(data.access_token);
-      reconnectSyncRef.current?.();
-    },
-    [hydrateSession]
-  );
-
-  useEffect(() => {
-    if (typeof window !== "undefined" && window.google?.accounts?.id) {
-      window.google.accounts.id.initialize({
-        client_id: clientId,
-        callback: (resp: { credential?: string }) => {
-          if (resp.credential) {
-            void handleGoogleSuccess(resp.credential);
-          }
-        },
-      });
-    }
-  }, [clientId, handleGoogleSuccess]);
 
   useAutoAcademicSync({
     token,

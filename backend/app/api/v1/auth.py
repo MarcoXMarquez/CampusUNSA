@@ -319,13 +319,38 @@ def login_with_google(
     redis_client: Any = Depends(get_redis),
 ) -> TokenResponse:
     """
-    Authenticates a user via Google OAuth ID token.
+    Authenticates a user via a Google OAuth ID token or single-use authorization code.
     Enforces institutional @unsa.edu.pe domain restriction, provisions user profile,
     and returns a signed JWT access token.
     """
     _check_google_ip_rate_limit(redis_client, request)
+    raw_id_token = payload.token
+    if payload.code:
+        try:
+            token_data = GoogleOAuthService.exchange_code_for_tokens(
+                code=payload.code,
+                redirect_uri=payload.redirect_uri or "postmessage",
+            )
+        except (ValueError, GoogleClassroomError) as exc:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail={
+                    "code": "INVALID_CREDENTIALS",
+                    "message": "Invalid or expired Google authorization code",
+                },
+            ) from exc
+        raw_id_token = token_data.get("id_token")
+        if not isinstance(raw_id_token, str) or not raw_id_token.strip():
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail={
+                    "code": "INVALID_CREDENTIALS",
+                    "message": "Google authorization response did not include an ID token",
+                },
+            )
+
     try:
-        google_payload = verify_google_id_token(payload.token)
+        google_payload = verify_google_id_token(raw_id_token or "")
     except ValueError as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

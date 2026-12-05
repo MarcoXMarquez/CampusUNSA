@@ -1,7 +1,52 @@
-const SHELL_CACHE = "campusunsa-shell-v1";
-const STATIC_CACHE = "campusunsa-static-v1";
-const API_CACHE = "campusunsa-api-v1";
+/**
+ * Deterministic Service Worker builder with automatic per-deploy and per-API cache rotation.
+ * Ensures clients never remain pinned to stale HTML shells or outdated backend URLs after redeploys.
+ */
+
+function fnv1aHex(input: string): string {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < input.length; i += 1) {
+    hash ^= input.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(16).padStart(8, "0");
+}
+
+function sanitizeVersionSegment(raw: string): string {
+  const cleaned = raw.replace(/[^a-zA-Z0-9._-]/g, "");
+  return cleaned.slice(0, 16) || "local";
+}
+
+export function resolveSwBuildVersion(
+  env?: Record<string, string | undefined>
+): string {
+  const deploySource = env
+    ? env.VERCEL_DEPLOYMENT_ID ||
+      env.VERCEL_GIT_COMMIT_SHA ||
+      env.SW_BUILD_VERSION ||
+      env.GITHUB_SHA ||
+      "local"
+    : process.env.VERCEL_DEPLOYMENT_ID ||
+      process.env.VERCEL_GIT_COMMIT_SHA ||
+      process.env.SW_BUILD_VERSION ||
+      process.env.GITHUB_SHA ||
+      "local";
+  const deploySegment = sanitizeVersionSegment(deploySource);
+  const apiUrl = ((env ? env.NEXT_PUBLIC_API_URL : process.env.NEXT_PUBLIC_API_URL) || "default").trim();
+  const apiHash = fnv1aHex(apiUrl);
+  return `${deploySegment}-${apiHash}`;
+}
+
+export function buildServiceWorkerScript(version: string): string {
+  const safeVersion = version.replace(/[^a-zA-Z0-9._-]/g, "") || "local";
+
+  return `const SW_VERSION = "${safeVersion}";
+const SHELL_CACHE = \`campusunsa-shell-\${SW_VERSION}\`;
+const STATIC_CACHE = \`campusunsa-static-\${SW_VERSION}\`;
+const API_CACHE = \`campusunsa-api-\${SW_VERSION}\`;
 const ACTIVE_CACHES = [SHELL_CACHE, STATIC_CACHE, API_CACHE];
+const NAVIGATION_TIMEOUT_MS = 6000;
+const API_TIMEOUT_MS = 8000;
 
 const PRECACHE_URLS = [
   "/",
@@ -26,7 +71,7 @@ const CACHEABLE_API_SUFFIXES = [
 function decodeBase64UrlSegment(segment) {
   const normalized = segment.replace(/-/g, "+").replace(/_/g, "/");
   const padding = "===".slice((normalized.length + 3) % 4);
-  return atob(`${normalized}${padding}`);
+  return atob(\`\${normalized}\${padding}\`);
 }
 
 function extractSubjectFromAuth(authHeader) {
@@ -56,7 +101,7 @@ function isStaticAssetPath(pathname) {
     pathname.startsWith("/icons/") ||
     pathname.startsWith("/images/") ||
     pathname === "/manifest.webmanifest" ||
-    /\.(?:png|jpg|jpeg|webp|svg|ico|woff2?|css|js)$/i.test(pathname)
+    /\\.(?:png|jpg|jpeg|webp|svg|ico|woff2?|css|js)$/i.test(pathname)
   );
 }
 
@@ -72,7 +117,7 @@ function buildScopedApiCacheRequest(requestUrl, subject) {
   const scopePrefix = subject ? encodeURIComponent(subject) : "public";
   const url = new URL(requestUrl);
   return new Request(
-    `${self.location.origin}/__sw_api_cache/${scopePrefix}${url.pathname}${url.search}`,
+    \`\${self.location.origin}/__sw_api_cache/\${scopePrefix}\${url.pathname}\${url.search}\`,
     { method: "GET" }
   );
 }
@@ -157,10 +202,13 @@ async function handleNavigationRequest(request) {
   }
 
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 2000);
+  const timeoutId = setTimeout(() => controller.abort(), NAVIGATION_TIMEOUT_MS);
 
   try {
-    const networkResponse = await fetch(request, { signal: controller.signal });
+    const networkResponse = await fetch(request, {
+      cache: "no-cache",
+      signal: controller.signal,
+    });
     clearTimeout(timeoutId);
     if (networkResponse && networkResponse.ok) {
       const requestUrl = new URL(request.url);
@@ -181,7 +229,7 @@ async function handleNavigationRequest(request) {
   }
 }
 
-async function handleStaticAssetRequest(event, request) {
+async function handleStaticAssetRequest(event, request, pathname) {
   const staticCache = await caches.open(STATIC_CACHE);
   const cached = await staticCache.match(request);
 
@@ -189,7 +237,11 @@ async function handleStaticAssetRequest(event, request) {
     return cached;
   }
 
-  const networkPromise = fetch(request)
+  if (cached && pathname.startsWith("/_next/static/")) {
+    return cached;
+  }
+
+  const networkPromise = fetch(request, { cache: "no-cache" })
     .then((response) => {
       if (response && response.ok) {
         void staticCache.put(request, response.clone());
@@ -232,10 +284,13 @@ async function handleApiRequest(request, requiresAuth) {
   }
 
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 8000);
+  const timeoutId = setTimeout(() => controller.abort(), API_TIMEOUT_MS);
 
   try {
-    const networkResponse = await fetch(request, { signal: controller.signal });
+    const networkResponse = await fetch(request, {
+      cache: "no-cache",
+      signal: controller.signal,
+    });
     clearTimeout(timeoutId);
     if (networkResponse && networkResponse.ok) {
       await apiCache.put(scopedKey, networkResponse.clone());
@@ -261,7 +316,7 @@ self.addEventListener("fetch", (event) => {
   }
 
   const url = new URL(request.url);
-  if (url.pathname.startsWith("/_next/webpack-hmr")) {
+  if (url.pathname.startsWith("/_next/webpack-hmr") || url.pathname === "/sw.js") {
     return;
   }
 
@@ -277,7 +332,7 @@ self.addEventListener("fetch", (event) => {
   }
 
   if (url.origin === self.location.origin && isStaticAssetPath(url.pathname)) {
-    event.respondWith(handleStaticAssetRequest(event, request));
+    event.respondWith(handleStaticAssetRequest(event, request, url.pathname));
   }
 });
 
@@ -343,3 +398,5 @@ self.addEventListener("notificationclick", (event) => {
     })
   );
 });
+`;
+}

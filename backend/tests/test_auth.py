@@ -447,3 +447,109 @@ def test_set_credentials_rejects_duplicate_username_and_unverified_account(
     )
     assert unverified_resp.status_code == 403
     assert unverified_resp.json()["detail"]["code"] == "EMAIL_NOT_VERIFIED"
+
+
+def test_login_with_google_authorization_code_success(client: TestClient, mock_db_session: MagicMock):
+    """
+    Explicit OAuth 2.0 authorization code flow must exchange the single-use code,
+    verify the returned ID token, enforce @unsa.edu.pe domain, and issue a JWT.
+    """
+    mock_payload = {
+        "email": "mromero@unsa.edu.pe",
+        "hd": "unsa.edu.pe",
+        "name": "Marco Romero",
+        "sub": "google-oauth-code-1",
+    }
+    mock_user = MagicMock()
+    mock_user.id = "b4f2c001-0000-0000-0000-000000000301"
+    mock_user.email = "mromero@unsa.edu.pe"
+    mock_user.role = "student"
+    mock_user.username = None
+    mock_user.password_hash = None
+    mock_user.full_name = "Marco Romero"
+    mock_user.avatar_url = None
+
+    with patch(
+        "app.api.v1.auth.GoogleOAuthService.exchange_code_for_tokens",
+        return_value={"id_token": "exchanged-google-id-token", "access_token": "ya29.mock"},
+    ) as mock_exchange, patch(
+        "app.api.v1.auth.verify_google_id_token",
+        return_value=mock_payload,
+    ) as mock_verify, patch(
+        "app.api.v1.auth.get_or_create_user",
+        return_value=mock_user,
+    ):
+        response = client.post(
+            "/api/v1/auth/google",
+            json={"code": "valid-oauth-code-123", "redirect_uri": "postmessage"},
+        )
+
+    assert response.status_code == 200
+    data = response.json()
+    assert "access_token" in data
+    assert data["token_type"] == "bearer"
+    assert data["user"]["email"] == "mromero@unsa.edu.pe"
+    mock_exchange.assert_called_once_with(code="valid-oauth-code-123", redirect_uri="postmessage")
+    mock_verify.assert_called_once_with("exchanged-google-id-token")
+
+
+def test_login_with_google_authorization_code_rejects_external_domain(client: TestClient):
+    """
+    Authorization code flow must still reject non-@unsa.edu.pe accounts with HTTP 403 DOMAIN_NOT_ALLOWED.
+    """
+    mock_payload = {
+        "email": "outsider@gmail.com",
+        "name": "External Account",
+        "sub": "google-oauth-code-2",
+    }
+    with patch(
+        "app.api.v1.auth.GoogleOAuthService.exchange_code_for_tokens",
+        return_value={"id_token": "external-id-token"},
+    ), patch(
+        "app.api.v1.auth.verify_google_id_token",
+        return_value=mock_payload,
+    ):
+        response = client.post(
+            "/api/v1/auth/google",
+            json={"code": "external-oauth-code"},
+        )
+
+    assert response.status_code == 403
+    assert response.json()["detail"]["code"] == "DOMAIN_NOT_ALLOWED"
+
+
+def test_login_with_google_authorization_code_rejects_failed_exchange_or_missing_id_token(
+    client: TestClient,
+):
+    """
+    Failed Google code exchange or responses missing id_token must return HTTP 401 INVALID_CREDENTIALS.
+    """
+    with patch(
+        "app.api.v1.auth.GoogleOAuthService.exchange_code_for_tokens",
+        side_effect=ValueError("invalid_grant"),
+    ):
+        failed_resp = client.post(
+            "/api/v1/auth/google",
+            json={"code": "expired-oauth-code"},
+        )
+    assert failed_resp.status_code == 401
+    assert failed_resp.json()["detail"]["code"] == "INVALID_CREDENTIALS"
+
+    with patch(
+        "app.api.v1.auth.GoogleOAuthService.exchange_code_for_tokens",
+        return_value={"access_token": "only-access-token"},
+    ):
+        missing_id_resp = client.post(
+            "/api/v1/auth/google",
+            json={"code": "code-without-openid-scope"},
+        )
+    assert missing_id_resp.status_code == 401
+    assert missing_id_resp.json()["detail"]["code"] == "INVALID_CREDENTIALS"
+
+
+def test_login_with_google_requires_token_or_code(client: TestClient):
+    """
+    Requests omitting both token and code must be rejected with HTTP 422.
+    """
+    response = client.post("/api/v1/auth/google", json={})
+    assert response.status_code == 422
