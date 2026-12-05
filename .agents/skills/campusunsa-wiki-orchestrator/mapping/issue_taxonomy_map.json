@@ -300,6 +300,11 @@
       "target_page": "Production-Deployment-and-Hardening.md",
       "category": "operations_and_devops",
       "title": "Vercel Serverless Backend Migration"
+    },
+    "165": {
+      "target_page": "DUTIC-Moodle-Extraction-Service.md",
+      "category": "academic_hub",
+      "title": "Current-Year Filter and Periodic Academic Sync"
     }
   },
   "dynamic_heuristics": {
