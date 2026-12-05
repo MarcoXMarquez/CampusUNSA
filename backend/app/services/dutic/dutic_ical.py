@@ -14,7 +14,7 @@ import ipaddress
 import posixpath
 import socket
 from typing import Any, Dict, List, Optional, Tuple
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qsl, parse_qs, urlencode, urlparse
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import httpx
 from fastapi import HTTPException, status
@@ -25,6 +25,7 @@ from app.models.classroom import CourseExternalSource, UserCourseEnrollment
 from app.models.user import User
 from app.repositories.academic_repo import AcademicSyncRepository
 from app.schemas.dutic import SyncDuticResponse
+from app.services.academic.year_filter import is_assignment_in_current_year
 from app.core.token_encryption import decrypt_token
 
 LIMA_TZ = ZoneInfo("America/Lima")
@@ -171,10 +172,20 @@ class DuticIcalService:
             # 7. Private IP / SSRF resolution check
             cls._verify_host_ip_safety(hostname)
 
-            # 8. Construct canonical URL (scheme and host are fixed constants)
+            # 8. Construct canonical URL (normalize narrow preset_time windows to recentupcoming)
             canonical_url = f"https://{cls.ALLOWED_HOST}{norm_path}"
             if parsed.query:
-                canonical_url = f"{canonical_url}?{parsed.query}"
+                raw_pairs = parse_qsl(parsed.query, keep_blank_values=False)
+                upgraded = False
+                normalized_pairs: List[Tuple[str, str]] = []
+                for key, val in raw_pairs:
+                    if key.lower() == "preset_time" and val.lower() in {"weeknow", "monthnow"}:
+                        normalized_pairs.append((key, "recentupcoming"))
+                        upgraded = True
+                    else:
+                        normalized_pairs.append((key, val))
+                query_out = urlencode(normalized_pairs) if upgraded else parsed.query
+                canonical_url = f"{canonical_url}?{query_out}"
             return canonical_url
 
         except HTTPException:
@@ -380,7 +391,11 @@ class DuticIcalService:
                 },
             ) from exc
 
-        events = cls.parse_ical_content(ics_content)
+        events = [
+            item
+            for item in cls.parse_ical_content(ics_content)
+            if is_assignment_in_current_year(item.get("due_date"))
+        ]
         task_texts_by_cat: Dict[str, List[str]] = {}
         for item in events:
             cat = item["category"]
@@ -441,6 +456,7 @@ class DuticIcalService:
 
         sync_timestamp = datetime.now(timezone.utc)
         user.moodle_calendar_sync_status = "SYNCED"
+        user.last_moodle_sync_at = sync_timestamp
         db.commit()
 
         return SyncDuticResponse(

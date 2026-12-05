@@ -22,6 +22,10 @@ from app.core.exceptions import (  # noqa: F401
 from app.models.user import User
 from app.repositories.academic_repo import AcademicSyncRepository
 from app.schemas.classroom import SyncClassroomResponse
+from app.services.academic.year_filter import (
+    is_assignment_in_current_year,
+    should_include_classroom_course,
+)
 from app.core.token_encryption import decrypt_token
 
 
@@ -205,22 +209,7 @@ class ClassroomSyncService:
             section = course_item.get("section")
             alternate_link = course_item.get("alternateLink")
 
-            source, _user_ext, enrollment = AcademicSyncRepository.upsert_course_source(
-                db,
-                user=user,
-                external_course_id=course_id_str,
-                name=course_name,
-                section=section,
-                alternate_link=alternate_link,
-                origin="classroom",
-            )
-            if source.mapping_status == "LINKED":
-                needs_reconcile = needs_reconcile or (
-                    user.inferred_curriculum_year != initial_inferred_year
-                )
-            synced_courses_count += 1
-
-            # Fetch and upsert assignments for this course
+            # Fetch coursework first so unarchived previous-year courses with no current activity are skipped.
             try:
                 coursework_data = ClassroomApiClient.fetch_coursework(
                     effective_token,
@@ -246,22 +235,56 @@ class ClassroomSyncService:
                     },
                 ) from exc
 
+            eligible_assignments: List[tuple[Dict[str, Any], Optional[datetime]]] = []
+            scoped_raw_count = 0
             for assignment_item in coursework_data:
                 item_course_id = assignment_item.get("courseId")
                 if item_course_id and str(item_course_id) != course_id_str:
                     continue
+                scoped_raw_count += 1
+                due_dt = cls._parse_due_datetime(
+                    assignment_item.get("dueDate"),
+                    assignment_item.get("dueTime"),
+                )
+                if not is_assignment_in_current_year(
+                    due_dt,
+                    creation_time=assignment_item.get("creationTime"),
+                    update_time=assignment_item.get("updateTime"),
+                    course_creation_time=course_item.get("creationTime"),
+                    course_update_time=course_item.get("updateTime"),
+                ):
+                    continue
+                eligible_assignments.append((assignment_item, due_dt))
 
+            if not should_include_classroom_course(
+                course_item,
+                kept_assignments_count=len(eligible_assignments),
+                raw_assignments_count=scoped_raw_count,
+            ):
+                continue
+
+            source, _user_ext, enrollment = AcademicSyncRepository.upsert_course_source(
+                db,
+                user=user,
+                external_course_id=course_id_str,
+                name=course_name,
+                section=section,
+                alternate_link=alternate_link,
+                origin="classroom",
+            )
+            if source.mapping_status == "LINKED":
+                needs_reconcile = needs_reconcile or (
+                    user.inferred_curriculum_year != initial_inferred_year
+                )
+            synced_courses_count += 1
+
+            for assignment_item, due_dt in eligible_assignments:
                 assignment_id_str = str(assignment_item.get("id"))
                 title = assignment_item.get("title", "Untitled Assignment")
                 description = assignment_item.get("description")
                 max_points = assignment_item.get("maxPoints")
                 state = assignment_item.get("state", "PUBLISHED")
                 assign_link = assignment_item.get("alternateLink")
-
-                due_dt = cls._parse_due_datetime(
-                    assignment_item.get("dueDate"),
-                    assignment_item.get("dueTime"),
-                )
 
                 AcademicSyncRepository.upsert_assignment(
                     db,

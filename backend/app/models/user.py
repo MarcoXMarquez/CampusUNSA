@@ -118,6 +118,11 @@ class User(Base):
         nullable=True,
         default=None,
     )
+    last_moodle_sync_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+        default=None,
+    )
     moodle_calendar_sync_status: Mapped[str] = mapped_column(
         String(50),
         default="NOT_CONNECTED",
