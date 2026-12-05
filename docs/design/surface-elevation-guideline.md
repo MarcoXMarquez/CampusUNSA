@@ -41,7 +41,7 @@ For each component define these independent dimensions, in this order:
 | Level | Meaning | Allowed roles | Shadow | Bevel | Forbidden by default |
 |---|---|---|---|---|---|
 | **E0 / flat** | In the normal document flow, no overlap or lift | all static rows, groups, input fields, standard buttons, hero and status cards | `none` | `none` | raising a card just because it is white |
-| **E1 / subtle raised control** | A *discrete selected thumb* visibly sits above an inset segmented track, or an exceptional standalone selectable surface requires gentle separation | selected segment, approved standalone raised control | `shadow-layer-segment` (composite raised + subtle bevel) | `bevel-selected` as part of the shared composite only | applying to every selected filter pill or card |
+| **E1 / subtle raised control** | Reserved strictly for genuine standalone raised elements when flat surface separation is insufficient | approved standalone raised control | `shadow-layer-raised` | `none` | selected segments, switch thumbs, filter pills, or cards |
 | **E2 / temporary overlay** | A transient sheet, popover, menu, toast, or dialog is visually layered over the page | modal sheet, popover, menu, toast | `shadow-layer-overlay` | `none` | stacking E2 on every nested card inside a sheet |
 | **E3 / persistent floating navigation** | Persistent free-floating navigation above scrollable content | existing liquid-glass dock and protruding center create action | `shadow-layer-dock` or purpose-specific `shadow-layer-fab` | `bevel-glass` *dock only* | other cards, lists, search inputs, standard CTAs |
 
@@ -49,7 +49,7 @@ For each component define these independent dimensions, in this order:
 
 1. **Modal or popup?** If it temporarily occludes unrelated content, assign E2 and `surface-sheet`/appropriate modal background. The modal overlay/dim layer is a separate treatment; child form groups stay E0.
 2. **Persistent floating navigation?** If it remains above scrolling content and is deliberately detached from the page, assign E3, but only to the existing dock family and center create action. Reuse dock-specific CSS effects and safe-area handling.
-3. **Selected control sitting inside an inset track?** Assign E1 to the selected *segment/thumb only*. Track remains E0 `surface-inset`. In other control families, selection is expressed via fill/tint/border instead.
+3. **Selected control sitting inside an inset track?** Keep E0 flat: render a solid `surface-card` active pill inside a subtle `surface-inset` track with no bevel or composite drop shadow. In other control families, express selection via semantic fill/tint.
 4. **Ordinary in-flow content?** Assign E0, including overdue content, the next-class hero, course rows, and Hugo connection cards. Use a surface/border/separator for grouping, not drop shadow.
 5. **Exceptional separation problem?** Consider E1 only if a standalone interactive control shares indistinguishable boundaries with its surrounding surface and a plain border/increased contrast cannot solve it. Record why alternatives failed; obtain review for a new role.
 6. **No explicit justification?** Assign E0. Do not introduce an effect token for decoration alone.
@@ -68,7 +68,7 @@ For each component define these independent dimensions, in this order:
 | Hugo connection panel | `card` | E0 | `subtle` if necessary | `group` | none | none | CTA has its own pressed state |
 | Text input, search, text area | `card` or `elevated` depending on parent contrast | E0 | `control` only as needed | `control` | none | none | semantic focus-visible ring, no hover shadow |
 | Segmented control background | `inset` | E0 | none | `control` | none | none | nonselectable track |
-| **Selected segment thumb** | `elevated` | **E1** | very subtle optional edge | `control` | `segment` (shared composite) | `selected` within composite | persistent selected state; hover is separate |
+| **Selected segment thumb** | `card` | **E0** | none | `control` | none | none | persistent selected state via solid fill and contrast label; hover is separate |
 | Unselected segment | track (`inset`) | E0 | none | `control` | none | none | pressed response; text secondary |
 | Filter / quick-date pill (default) | `elevated` | E0 | subtle optional | `pill` | none | none | fine-pointer hover and pressed response |
 | Filter / quick-date pill (selected) | brand tint/selection token | E0 | brand selection edge optional | `pill` | none | none | selected indicated by fill and label/aria-pressed |
@@ -126,8 +126,6 @@ The following is a **starting target for review**, not a claim that these variab
   --effect-shadow-overlay: 0 14px 36px rgb(0 0 0 / 0.18);
   --effect-shadow-dock: var(--lg-dock-shadow);
   --effect-shadow-fab: 0 8px 22px rgb(0 0 0 / 0.24);
-  --effect-bevel-selected: inset 0 1px 0 rgb(255 255 255 / 0.72);
-  --effect-shadow-segment: var(--effect-shadow-raised), var(--effect-bevel-selected);
   --effect-hover-overlay: 0 0 0 / 0.04;
   --effect-pressed-overlay: 0 0 0 / 0.08;
 }
@@ -137,8 +135,6 @@ The following is a **starting target for review**, not a claim that these variab
     --effect-shadow-overlay: 0 18px 44px rgb(0 0 0 / 0.56);
     --effect-shadow-dock: var(--lg-dock-shadow);
     --effect-shadow-fab: 0 8px 22px rgb(0 0 0 / 0.52);
-    --effect-bevel-selected: inset 0 1px 0 rgb(255 255 255 / 0.12);
-    --effect-shadow-segment: var(--effect-shadow-raised), var(--effect-bevel-selected);
     --effect-hover-overlay: 255 255 255 / 0.06;
     --effect-pressed-overlay: 255 255 255 / 0.10;
   }
@@ -151,14 +147,13 @@ Tailwind mapping must use stable semantic keys, for example:
 boxShadow: {
   "layer-flat": "var(--effect-shadow-flat)",
   "layer-raised": "var(--effect-shadow-raised)",
-  "layer-segment": "var(--effect-shadow-segment)",
   "layer-overlay": "var(--effect-shadow-overlay)",
   "layer-dock": "var(--effect-shadow-dock)",
   "layer-fab": "var(--effect-shadow-fab)",
 },
 ```
 
-For a selected segment, use the **single composite token** `shadow-layer-segment`; it includes both the gentle E1 outside shadow and the selected-thumb inner highlight. Avoid two competing `box-shadow` declarations on the same element. If contrast testing rejects the highlight, adjust the composite centrally rather than patching individual buttons. Preserve the existing `lg-dock-*` properties as the **single source** for dock glass optical tuning; avoid a competing second implementation.
+Selected segments stay flat E0 (`bg-surface-card` inside `bg-surface-inset`) without inner bevel highlights or composite segment shadows. `--effect-shadow-raised` (`shadow-layer-raised`) remains available exclusively for genuine raised elevations. Preserve the existing `lg-dock-*` properties as the **single source** for dock glass optical tuning; avoid a competing second implementation.
 
 **Important:** Light/dark effect values are candidates until verified against the final theme tokens, actual screenshots, contrast and perceived separation. The decision rules, not the example numbers, are the durable contract. Avoid duplicate hardcoded values in tokens JSON, Tailwind and component files.
 
@@ -168,7 +163,7 @@ For a selected segment, use the **single composite token** `shadow-layer-segment
 |---|---|---|---|
 | `frontend/src/components/views/hoy/TaskCardRow.tsx` | overdue row has `shadow-sm` | E0: remove card shadow; retain accessible urgency wording and contextual edge | visual only |
 | `frontend/src/components/sheets/NewTaskSheet.tsx` | sheet has `shadow-2xl` | E2: replace with `shadow-layer-overlay` | visual only |
-| `frontend/src/components/sheets/NewTaskSheet.tsx` | selected segmented option has `shadow-sm` | E1: `shadow-layer-segment` composite; unselected E0 | visual only |
+| `frontend/src/components/sheets/NewTaskSheet.tsx` | selected segmented option has `shadow-sm` | E0: flat `bg-surface-card` inside `bg-surface-inset` with no bevel or drop shadow | visual only |
 | `frontend/src/components/sheets/NewTaskSheet.tsx` | quick-date pills use surface fill/border | E0: no shadows on either selected or unselected pills | preserve selection |
 | `frontend/src/components/navigation/BottomTabBar.tsx` | floating glass dock | E3: preserve `--lg-dock-shadow`, edge highlights and safe area behavior; map documented role | preserve navigation |
 | `frontend/src/components/navigation/BottomTabBar.tsx` | center red `+` overlaps dock | E3: semantic FAB effect, not a generic card shadow | preserve add action |
