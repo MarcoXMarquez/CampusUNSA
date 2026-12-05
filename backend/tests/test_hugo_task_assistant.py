@@ -63,10 +63,11 @@ def test_chat_creation_requires_confirmation_and_saves_all_board_fields(
 def test_task_detail_is_resolved_before_parser(
     completion_db: Session, student: User,
 ) -> None:
+    expected_link = "https://aulavirtual.unsa.edu.pe/mod/assign/view.php?id=123"
     completion_db.add(ClassroomAssignment(
         user_id=student.id, classroom_assignment_id="visible", title="Compiler report", state="PUBLISHED",
         origin="moodle_ical", description="Include the parsing logs",
-        alternate_link="https://aulavirtual.unsa.edu.pe/mod/assign/view.php?id=123",
+        alternate_link=expected_link,
     ))
     completion_db.commit()
     gateway = AsyncMock()
@@ -77,8 +78,9 @@ def test_task_detail_is_resolved_before_parser(
         "¿De qué trata el Compiler report?",
     )))
     assert result == "listed"
-    assert "Include the parsing logs" in gateway.send_text.call_args.args[1]
-    assert "https://aulavirtual.unsa.edu.pe/" in gateway.send_text.call_args.args[1]
+    reply_lines = gateway.send_text.call_args.args[1].splitlines()
+    assert "Include the parsing logs" in reply_lines
+    assert expected_link in reply_lines
     parser.parse.assert_not_awaited()
 
 
