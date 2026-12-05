@@ -318,4 +318,38 @@ describe("AuthFlow Component", () => {
       delete window.google;
     }
   });
+
+  it("renders iOS remember-me switch in sign-in and numbered 2-step primary Google CTA in sign-up", () => {
+    render(<AuthFlow onSuccess={mockOnSuccess} initialStep="auth" />);
+
+    // Single CAMPUS UNSA brand heading (no redundant header badge)
+    expect(screen.getAllByText(AUTH_MESSAGES.welcomeBadge)).toHaveLength(1);
+
+    // Remember me iOS switch toggles aria-checked cleanly
+    const rememberSwitch = screen.getByRole("switch", {
+      name: AUTH_MESSAGES.rememberMeLabel,
+    });
+    expect(rememberSwitch.getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(rememberSwitch);
+    expect(rememberSwitch.getAttribute("aria-checked")).toBe("false");
+
+    // Sign-in Google button uses secondary surface-card styling
+    const signInGoogleBtn = screen.getByRole("button", {
+      name: AUTH_MESSAGES.googleButton,
+    });
+    expect(signInGoogleBtn.className).toContain("bg-surface-card");
+
+    // Switch to Sign Up: numbered steps 1 and 2 + primary crimson Google CTA
+    fireEvent.click(screen.getByText(AUTH_MESSAGES.switchToSignUpAction));
+    expect(screen.getByText("1")).toBeDefined();
+    expect(screen.getByText("2")).toBeDefined();
+    expect(screen.getByText(AUTH_MESSAGES.signUpVerificationStep1)).toBeDefined();
+    expect(screen.getByText(AUTH_MESSAGES.signUpVerificationStep2)).toBeDefined();
+
+    const signUpGoogleBtn = screen.getByRole("button", {
+      name: AUTH_MESSAGES.googleButton,
+    });
+    expect(signUpGoogleBtn.className).toContain("bg-brand-cta");
+    expect(signUpGoogleBtn.className).toContain("text-white");
+  });
 });

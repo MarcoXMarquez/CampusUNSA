@@ -45,34 +45,34 @@ export function CredentialsForm({
   onSubmit,
 }: CredentialsFormProps): React.JSX.Element {
   return (
-    <form onSubmit={onSubmit} className="space-y-3 mt-0.5">
+    <form onSubmit={onSubmit} className="space-y-4">
       {authMode === "signup" && (
         <div className="space-y-1.5 text-left">
-          <label className="block text-ios-footnote font-bold text-ink-primary">
+          <label className="block text-ios-footnote font-semibold text-ink-primary">
             {AUTH_MESSAGES.fullNameLabel}
           </label>
           <div className="relative flex items-center">
-            <div className="absolute left-4 pointer-events-none text-brand-action">
-              <UserIcon size={18} weight="bold" />
+            <div className="absolute left-3.5 pointer-events-none text-brand-action">
+              <UserIcon size={19} weight="regular" aria-hidden="true" />
             </div>
             <input
               type="text"
               value={fullName}
               onChange={(e) => onFullNameChange(e.target.value)}
               placeholder={AUTH_MESSAGES.fullNamePlaceholder}
-              className="w-full h-[46px] pl-11 pr-4 bg-surface-inset text-ink-primary placeholder:text-ink-muted text-ios-callout rounded-[14px] border border-control focus:ring-2 focus:ring-brand-action outline-none transition-all"
+              className="w-full h-[48px] pl-11 pr-4 bg-surface-inset text-ink-primary placeholder:text-ink-muted text-ios-callout rounded-xl outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-action focus-visible:outline-offset-2 transition-colors"
             />
           </div>
         </div>
       )}
 
       <div className="space-y-1.5 text-left">
-        <label className="block text-ios-footnote font-bold text-ink-primary">
+        <label className="block text-ios-footnote font-semibold text-ink-primary">
           {AUTH_MESSAGES.emailLabel}
         </label>
         <div className="relative flex items-center">
-          <div className="absolute left-4 pointer-events-none text-brand-action">
-            <EnvelopeSimple size={18} weight="bold" />
+          <div className="absolute left-3.5 pointer-events-none text-brand-action">
+            <EnvelopeSimple size={19} weight="regular" aria-hidden="true" />
           </div>
           <input
             type="text"
@@ -80,18 +80,18 @@ export function CredentialsForm({
             onChange={(e) => onEmailChange(e.target.value)}
             placeholder={AUTH_MESSAGES.emailPlaceholder}
             autoComplete="username"
-            className="w-full h-[46px] pl-11 pr-4 bg-surface-inset text-ink-primary placeholder:text-ink-muted text-ios-callout rounded-[14px] border border-control focus:ring-2 focus:ring-brand-action outline-none transition-all"
+            className="w-full h-[48px] pl-11 pr-4 bg-surface-inset text-ink-primary placeholder:text-ink-muted text-ios-callout rounded-xl outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-action focus-visible:outline-offset-2 transition-colors"
           />
         </div>
       </div>
 
       <div className="space-y-1.5 text-left">
-        <label className="block text-ios-footnote font-bold text-ink-primary">
+        <label className="block text-ios-footnote font-semibold text-ink-primary">
           {AUTH_MESSAGES.passwordLabel}
         </label>
         <div className="relative flex items-center">
-          <div className="absolute left-4 pointer-events-none text-brand-action">
-            <LockKey size={18} weight="bold" />
+          <div className="absolute left-3.5 pointer-events-none text-brand-action">
+            <LockKey size={19} weight="regular" aria-hidden="true" />
           </div>
           <input
             type={showPassword ? "text" : "password"}
@@ -99,41 +99,47 @@ export function CredentialsForm({
             onChange={(e) => onPasswordChange(e.target.value)}
             placeholder={AUTH_MESSAGES.passwordPlaceholder}
             autoComplete={authMode === "signup" ? "new-password" : "current-password"}
-            className="w-full h-[46px] pl-11 pr-11 bg-surface-inset text-ink-primary placeholder:text-ink-muted text-ios-callout rounded-[14px] border border-control focus:ring-2 focus:ring-brand-action outline-none transition-all"
+            className="w-full h-[48px] pl-11 pr-12 bg-surface-inset text-ink-primary placeholder:text-ink-muted text-ios-callout rounded-xl outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-action focus-visible:outline-offset-2 transition-colors"
           />
           <button
             type="button"
             onClick={onToggleShowPassword}
             aria-label={showPassword ? "Ocultar contraseña" : "Ver contraseña"}
-            className="absolute right-4 text-ink-muted hover:text-ink-primary transition-colors"
+            className="absolute right-1 min-w-[44px] min-h-[44px] flex items-center justify-center text-ink-secondary hover:text-ink-primary transition-colors cursor-pointer"
           >
-            {showPassword ? <EyeSlash size={18} /> : <Eye size={18} />}
+            {showPassword ? <EyeSlash size={19} weight="regular" /> : <Eye size={19} weight="regular" />}
           </button>
         </div>
       </div>
 
-      <div className="flex items-center justify-between text-ios-caption-1 pt-0.5">
-        <label className="flex items-center space-x-2 text-ink-secondary cursor-pointer">
-          <input
-            type="checkbox"
-            checked={rememberMe}
-            onChange={(e) => onRememberMeChange(e.target.checked)}
-            className="w-4 h-4 rounded border-control text-brand-action focus:ring-0 focus:ring-offset-0 bg-surface-inset"
+      <div className="flex items-center gap-3 pt-0.5">
+        <button
+          type="button"
+          role="switch"
+          aria-checked={rememberMe}
+          aria-label={AUTH_MESSAGES.rememberMeLabel}
+          onClick={() => onRememberMeChange(!rememberMe)}
+          className={`relative inline-flex h-[28px] w-[48px] shrink-0 items-center rounded-full p-0.5 transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-action focus-visible:outline-offset-2 ${
+            rememberMe ? "bg-brand-cta" : "bg-control"
+          }`}
+        >
+          <span
+            aria-hidden="true"
+            className={`inline-block h-6 w-6 rounded-full bg-white transition-transform ${
+              rememberMe ? "translate-x-5" : "translate-x-0"
+            }`}
           />
-          <span className="font-medium text-ink-secondary">
-            {AUTH_MESSAGES.rememberMeLabel}
-          </span>
-        </label>
-        <span className="text-ink-muted font-medium">
-          Acceso Google Workspace
+        </button>
+        <span className="text-ios-footnote font-medium text-ink-primary">
+          {AUTH_MESSAGES.rememberMeLabel}
         </span>
       </div>
 
-      <div className="pt-2">
+      <div className="pt-1">
         <button
           type="submit"
           disabled={loading}
-          className="w-full h-[48px] bg-brand-cta interactive-cta active:scale-[0.99] text-white font-bold rounded-[14px] transition-all flex items-center justify-center text-ios-subhead cursor-pointer disabled:opacity-60"
+          className="w-full min-h-[50px] bg-brand-cta hover:bg-brand-cta-hover active:scale-[0.99] text-white font-semibold rounded-[14px] transition-all flex items-center justify-center text-ios-headline cursor-pointer disabled:opacity-60"
         >
           {loading
             ? AUTH_MESSAGES.submitting
