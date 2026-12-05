@@ -175,28 +175,25 @@ export function AuthFlow({
   }
 
   return (
-    <main data-motion-enter="fade" className="w-full min-h-dvh bg-canvas text-ink-primary flex flex-col justify-between font-sans select-none safe-areas overflow-x-hidden">
-      <div className="w-full max-w-md mx-auto flex-1 flex flex-col justify-between px-6 py-6">
-        <header className="w-full flex justify-between items-center z-20 mb-2">
+    <main data-motion-enter="fade" className="w-full min-h-dvh bg-canvas text-ink-primary flex flex-col font-sans select-none safe-areas overflow-x-hidden">
+      <div className="w-full max-w-md mx-auto flex-1 flex flex-col px-6 pt-4 pb-8">
+        <header className="w-full flex justify-between items-center z-20 mb-4">
           <button
             type="button"
             onClick={() => {
               setSlideIndex(ONBOARDING_SLIDES.length - 1);
               setCurrentStep("welcome");
             }}
-            className="flex items-center space-x-1 text-brand-action hover:opacity-80 transition-opacity font-semibold text-ios-subhead"
+            className="min-h-[44px] -ml-1 px-1 flex items-center gap-1 text-brand-action hover:opacity-80 transition-opacity font-medium text-ios-subhead cursor-pointer"
           >
-            <CaretLeft size={20} weight="bold" />
+            <CaretLeft size={20} weight="bold" aria-hidden="true" />
             <span>{AUTH_MESSAGES.backButton}</span>
           </button>
-          <span className="text-ios-caption-1 font-semibold tracking-wide text-ink-muted uppercase">
-            {AUTH_MESSAGES.welcomeBadge}
-          </span>
           {onCancel ? (
             <button
               type="button"
               onClick={onCancel}
-              className="text-ink-secondary hover:text-ink-primary transition-colors text-ios-subhead"
+              className="min-h-[44px] px-1 text-ink-secondary hover:text-ink-primary transition-colors text-ios-subhead cursor-pointer"
             >
               {AUTH_MESSAGES.cancelButton}
             </button>
@@ -209,13 +206,13 @@ export function AuthFlow({
           <h1 className="text-ios-title-2 font-extrabold text-ink-primary tracking-tight">
             {authMode === "signin" ? AUTH_MESSAGES.signInGreeting : AUTH_MESSAGES.signUpGreeting}
           </h1>
-          <p className="text-ios-footnote text-ink-secondary font-medium mt-1">
+          <p className="text-ios-footnote text-ink-secondary font-normal mt-1.5 max-w-[310px] mx-auto leading-snug">
             {authMode === "signin" ? AUTH_MESSAGES.signInSubtitle : AUTH_MESSAGES.signUpSubtitle}
           </p>
         </section>
 
-        <div className="flex flex-col items-center justify-center my-1">
-          <div className="w-16 h-16 flex items-center justify-center mb-1">
+        <div className="flex flex-col items-center justify-center my-6">
+          <div className="w-16 h-16 flex items-center justify-center mb-1.5">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src="/images/onboarding/penguin-logo-minimal.svg"
@@ -233,15 +230,15 @@ export function AuthFlow({
         {errorMessage && (
           <div
             role="alert"
-            className="rounded-xl bg-surface-urgent border border-urgent-edge px-3 py-2 text-ios-caption-1 text-status-urgent flex items-center space-x-2 my-1"
+            className="rounded-2xl bg-surface-urgent border border-urgent-edge px-3.5 py-2.5 text-ios-footnote text-status-urgent flex items-center gap-2 mb-4"
           >
-            <WarningCircle size={16} weight="bold" className="shrink-0" />
+            <WarningCircle size={18} weight="bold" className="shrink-0" aria-hidden="true" />
             <span>{errorMessage}</span>
           </div>
         )}
 
         {authMode === "signin" ? (
-          <>
+          <div className="flex flex-col">
             <CredentialsForm
               authMode={authMode}
               fullName={fullName}
@@ -258,32 +255,55 @@ export function AuthFlow({
               onSubmit={handleEmailPasswordSubmit}
             />
 
-            <GoogleSignInButton onClick={handleGoogleSignIn} disabled={loading} />
-          </>
+            <GoogleSignInButton
+              onClick={handleGoogleSignIn}
+              disabled={loading}
+              variant="secondary"
+            />
+          </div>
         ) : (
-          <section className="space-y-4 my-2">
-            <div className="rounded-2xl bg-surface-card border border-subtle p-4 space-y-2 text-left">
-              <p className="text-ios-footnote font-bold text-ink-primary">
+          <section className="space-y-6">
+            <div className="rounded-2xl bg-surface-card border border-subtle p-5 space-y-4 text-left">
+              <h3 className="text-ios-headline font-bold text-ink-primary">
                 {AUTH_MESSAGES.signUpVerificationTitle}
-              </p>
-              <p className="text-ios-caption-1 text-ink-secondary leading-relaxed">
-                {AUTH_MESSAGES.signUpVerificationStep1}
-              </p>
-              <p className="text-ios-caption-1 text-ink-secondary leading-relaxed">
-                {AUTH_MESSAGES.signUpVerificationStep2}
-              </p>
+              </h3>
+              <ol className="space-y-3.5">
+                <li className="flex items-start gap-3">
+                  <span
+                    aria-hidden="true"
+                    className="w-7 h-7 rounded-full shrink-0 flex items-center justify-center text-ios-footnote font-bold bg-brand-action/15 text-brand-action mt-0.5"
+                  >
+                    1
+                  </span>
+                  <p className="text-ios-footnote text-ink-secondary leading-relaxed">
+                    {AUTH_MESSAGES.signUpVerificationStep1}
+                  </p>
+                </li>
+                <li className="flex items-start gap-3">
+                  <span
+                    aria-hidden="true"
+                    className="w-7 h-7 rounded-full shrink-0 flex items-center justify-center text-ios-footnote font-bold bg-brand-action/15 text-brand-action mt-0.5"
+                  >
+                    2
+                  </span>
+                  <p className="text-ios-footnote text-ink-secondary leading-relaxed">
+                    {AUTH_MESSAGES.signUpVerificationStep2}
+                  </p>
+                </li>
+              </ol>
             </div>
 
             <GoogleSignInButton
               onClick={handleGoogleSignIn}
               showDivider={false}
               disabled={loading}
+              variant="primary"
             />
           </section>
         )}
 
-        <footer className="text-center pt-1 pb-1">
-          <p className="text-ios-caption-1 font-semibold text-ink-secondary">
+        <footer className="text-center mt-auto pt-6">
+          <p className="text-ios-footnote font-normal text-ink-secondary">
             {authMode === "signin"
               ? AUTH_MESSAGES.switchToSignUpPrompt
               : AUTH_MESSAGES.switchToSignInPrompt}{" "}
@@ -293,7 +313,9 @@ export function AuthFlow({
                 setAuthMode(authMode === "signin" ? "signup" : "signin");
                 setErrorMessage(null);
               }}
-              className="text-brand-action font-bold hover:underline cursor-pointer"
+              className={`text-brand-action font-semibold hover:underline cursor-pointer min-h-[44px] inline-flex items-center ${
+                authMode === "signup" ? "underline underline-offset-4" : ""
+              }`}
             >
               {authMode === "signin"
                 ? AUTH_MESSAGES.switchToSignUpAction
