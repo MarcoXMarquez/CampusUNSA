@@ -23,7 +23,8 @@ test("walks through the withdrawal guide on a mobile viewport", async ({ page },
   await page.getByRole("button", { name: "Hugo", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Hugo", exact: true })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("hugo.png") });
-  await page.getByRole("button", { name: "Guía de trámites" }).click();
+  await page.getByRole("button", { name: "Abrir herramientas de Hugo" }).click();
+  await page.getByRole("menuitem", { name: "Guía de trámites" }).click();
   await expect(page.getByRole("heading", { name: "Guía de trámites" })).toBeFocused();
   await page.getByRole("button", { name: /^Retiro de curso/ }).click();
   await expect(page.getByRole("heading", { name: "Retiro de curso" })).toBeVisible();

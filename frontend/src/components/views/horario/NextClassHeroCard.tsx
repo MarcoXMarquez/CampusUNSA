@@ -2,6 +2,8 @@
 
 import React from "react";
 import { BookOpen, Flask } from "@phosphor-icons/react";
+import { useModalOverlayLock } from "@/hooks/useModalOverlayLock";
+import { ModalPortal } from "@/components/sheets/ModalPortal";
 import type { NextClassSummary } from "@/lib/schedule-calculator";
 import { horarioMessages as messages, taskBoardMessages } from "@/lib/messages/task-board-messages";
 
@@ -23,6 +25,8 @@ export function NextClassHeroCard({
   onOpenVerAula,
   onCloseVerAula,
 }: NextClassHeroCardProps): React.JSX.Element {
+  useModalOverlayLock(verAulaOpen);
+
   return (
     <>
       <section
@@ -99,6 +103,7 @@ export function NextClassHeroCard({
       </section>
 
       {verAulaOpen && (
+        <ModalPortal>
         <div
           className="fixed inset-0 z-50 bg-black/50 dark:bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-4"
           onClick={onCloseVerAula}
@@ -132,6 +137,7 @@ export function NextClassHeroCard({
             </div>
           </div>
         </div>
+        </ModalPortal>
       )}
     </>
   );

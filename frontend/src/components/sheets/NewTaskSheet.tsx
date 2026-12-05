@@ -2,6 +2,8 @@
 
 import React, { useEffect, useId, useMemo, useState } from "react";
 import { CaretRight } from "@phosphor-icons/react";
+import { useModalOverlayLock } from "@/hooks/useModalOverlayLock";
+import { useOverlayMotion } from "@/hooks/useOverlayMotion";
 import type { AcademicCourse } from "@/hooks/useAcademicBoard";
 import type { CreateManualAssignmentPayload } from "@/lib/api-client";
 import { newTaskMessages } from "@/lib/messages/task-board-messages";
@@ -14,6 +16,7 @@ import {
 } from "@/lib/schedule-calculator";
 import { CoursePickerSheet } from "./CoursePickerSheet";
 import { DueDatePickerSheet } from "./DueDatePickerSheet";
+import { ModalPortal } from "./ModalPortal";
 
 interface NewTaskSheetProps {
   opened: boolean;
@@ -51,6 +54,10 @@ export function NewTaskSheet({
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [coursePickerOpened, setCoursePickerOpened] = useState(false);
   const [dueDatePickerOpened, setDueDatePickerOpened] = useState(false);
+
+  useModalOverlayLock(opened);
+  const pickerOpen = coursePickerOpened || dueDatePickerOpened;
+  const overlay = useOverlayMotion(opened, { blocked: pickerOpen, focus: true });
 
   useEffect(() => {
     if (!opened) {
@@ -114,7 +121,7 @@ export function NewTaskSheet({
     [opened, selectedCourse, componentType]
   );
 
-  if (!opened) {
+  if (!overlay.isPresent) {
     return null;
   }
 
@@ -158,21 +165,27 @@ export function NewTaskSheet({
 
   return (
     <>
-      <div
-        className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-[2px] sm:items-center sm:p-4"
-        onClick={() => {
-          if (!isBusy) {
-            onClose();
-          }
-        }}
-      >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        onClick={(event) => event.stopPropagation()}
-        className="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-t-[28px] sm:rounded-[28px] bg-surface-sheet text-ink-primary shadow-layer-overlay border border-subtle pb-[calc(env(safe-area-inset-bottom)+1.25rem)]"
-      >
+      <ModalPortal>
+        <div
+          ref={overlay.overlayRef}
+          data-overlay-motion={overlay.motion}
+          onKeyDown={overlay.trapTab}
+          aria-hidden={!opened || pickerOpen || undefined}
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-[2px] touch-none sm:items-center sm:p-4"
+          onClick={() => {
+            if (!isBusy) {
+              onClose();
+            }
+          }}
+        >
+        <div
+          role="dialog"
+          aria-modal={(opened && !pickerOpen) || undefined}
+          data-modal-motion="sheet"
+          aria-labelledby={titleId}
+          onClick={(event) => event.stopPropagation()}
+          className="w-full max-w-md max-h-[90dvh] overflow-y-auto overscroll-contain touch-pan-y rounded-t-[28px] sm:rounded-[28px] bg-surface-sheet text-ink-primary shadow-layer-overlay border border-subtle pb-[calc(env(safe-area-inset-bottom)+1.25rem)]"
+        >
         <div
           aria-hidden="true"
           className="w-10 h-1.5 bg-control rounded-full mx-auto mt-3 mb-1"
@@ -234,7 +247,7 @@ export function NewTaskSheet({
             value={title}
             maxLength={300}
             onChange={(event) => setTitle(event.target.value)}
-            className="w-full min-h-[48px] bg-surface-card rounded-xl px-4 py-3.5 text-ios-subhead text-ink-primary placeholder:text-ink-muted outline-none focus:ring-1 focus:ring-brand-action/60"
+            className="w-full min-h-[48px] bg-surface-card rounded-xl px-4 py-3.5 text-ios-callout text-ink-primary placeholder:text-ink-muted outline-none focus:ring-1 focus:ring-brand-action/60"
           />
 
           <div className="bg-surface-card rounded-2xl p-3.5 space-y-3 border border-subtle">
@@ -402,11 +415,12 @@ export function NewTaskSheet({
             value={notes}
             maxLength={2000}
             onChange={(event) => setNotes(event.target.value)}
-            className="w-full bg-surface-card border border-subtle rounded-2xl p-3.5 min-h-[95px] text-ios-subhead text-ink-primary placeholder:text-ink-muted outline-none resize-none focus:ring-1 focus:ring-brand-action/60"
+            className="w-full bg-surface-card border border-subtle rounded-2xl p-3.5 min-h-[95px] text-ios-callout text-ink-primary placeholder:text-ink-muted outline-none resize-none focus:ring-1 focus:ring-brand-action/60"
           />
         </form>
       </div>
     </div>
+      </ModalPortal>
 
       <CoursePickerSheet
         opened={coursePickerOpened}

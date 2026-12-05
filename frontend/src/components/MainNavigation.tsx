@@ -20,6 +20,7 @@ import { AUTH_MESSAGES } from "@/lib/messages/auth-messages";
 import { secretarialTicketMessages as ticketMessages } from "@/lib/messages/secretarial-ticket-messages";
 import { useAcademicBoard, type AcademicCourse } from "@/hooks/useAcademicBoard";
 import { useCampusSession } from "@/hooks/useCampusSession";
+import { useVirtualKeyboard } from "@/hooks/useVirtualKeyboard";
 import { writeSessionSnapshot } from "@/lib/offline-db";
 import {
   clearSyncedAssignments,
@@ -57,6 +58,7 @@ function NavigationContent(): React.JSX.Element {
   const [newTaskInitialCourse, setNewTaskInitialCourse] =
     useState<AcademicCourse | null>(null);
   const [catalogCourses, setCatalogCourses] = useState<CourseCatalogItem[]>([]);
+  const isKeyboardOpen = useVirtualKeyboard();
 
   const refreshRef = useRef<() => Promise<unknown>>(async () => undefined);
 
@@ -326,7 +328,7 @@ function NavigationContent(): React.JSX.Element {
 
   if (!sessionReady) {
     return (
-      <Page className="bg-canvas text-ink-primary min-h-dvh w-full">
+      <Page data-app-page="true" className="bg-canvas text-ink-primary min-h-dvh w-full">
         <Script src="https://accounts.google.com/gsi/client" strategy="lazyOnload" />
         <main
           className="w-full min-h-dvh flex items-center justify-center px-6"
@@ -345,7 +347,7 @@ function NavigationContent(): React.JSX.Element {
 
   if (!token) {
     return (
-      <Page className="bg-canvas text-ink-primary min-h-dvh w-full">
+      <Page data-app-page="true" className="bg-canvas text-ink-primary min-h-dvh w-full">
         <Script src="https://accounts.google.com/gsi/client" strategy="lazyOnload" />
         <AuthFlow
           initialStep={hasSeenOnboarding() ? "auth" : "welcome"}
@@ -358,7 +360,7 @@ function NavigationContent(): React.JSX.Element {
 
   if (user && user.has_password === false) {
     return (
-      <Page className="bg-canvas text-ink-primary min-h-dvh w-full">
+      <Page data-app-page="true" className="bg-canvas text-ink-primary min-h-dvh w-full">
         <Script src="https://accounts.google.com/gsi/client" strategy="lazyOnload" />
         <SetupCredentialsStep
           token={token}
@@ -380,12 +382,12 @@ function NavigationContent(): React.JSX.Element {
   }
 
   return (
-    <Page className="bg-canvas text-ink-primary min-h-dvh w-full">
+    <Page data-app-page="true" className="bg-canvas text-ink-primary min-h-dvh w-full">
       <Script src="https://accounts.google.com/gsi/client" strategy="lazyOnload" />
 
       <main className="w-full min-h-dvh">
         {newestNotice && secretarialViewer && !secretarialViewer.staff && activeTab !== "hugo" && !(activeTab === "ajustes" && ticketsOpen) && (
-          <div className="mx-auto max-w-2xl px-5 pt-4">
+          <div data-motion-enter="status" className="mx-auto max-w-2xl px-5 pt-4">
             <div className="rounded-xl border border-subtle bg-surface-card px-3" role="status">
               <button type="button" className="interactive-surface min-h-11 w-full text-left text-ios-footnote font-semibold text-brand-action"
                 onClick={() => {
@@ -398,7 +400,7 @@ function NavigationContent(): React.JSX.Element {
           </div>
         )}
         {integrationNotice && (
-          <div className="mx-auto max-w-2xl px-5 pt-4">
+          <div data-motion-enter="status" className="mx-auto max-w-2xl px-5 pt-4">
             <div
               role="alert"
               className="rounded-xl border border-urgent-edge bg-surface-urgent px-3 py-2 text-ios-footnote text-status-urgent"
@@ -407,103 +409,111 @@ function NavigationContent(): React.JSX.Element {
             </div>
           </div>
         )}
-        {activeTab === "tareas" &&
-          (!(allSourcesSynced || setupDismissed) ? (
-            <TareasSyncView
-              classroomConnected={classroomConnected}
-              moodleIcalConnected={moodleIcalConnected}
-              hasExistingTasks={assignments.length > 0}
-              onContinueToBoard={() => setSetupDismissed(true)}
-              onLinkClassroom={handleLinkClassroom}
-              onSubscribeMoodleIcal={handleSubscribeMoodleIcal}
-            />
-          ) : (
-            <HoyView
-              assignments={assignments}
-              courses={courses}
-              loading={loading}
-              syncing={syncing}
-              isOnline={isOnline}
-              moodleSessionExpired={moodleSessionExpired}
-              syncError={syncError}
-              onRefresh={handleManualSync}
-              onOpenSettings={() => setActiveTab("ajustes")}
-              onOpenSchedule={() => setActiveTab("horario")}
-              onReconnectMoodle={() => setActiveTab("ajustes")}
-              onCompletionChange={setCompletion}
-              completionPending={completionPending}
-              completionError={completionError}
-            />
-          ))}
+        <div key={activeTab} className="min-w-0 overflow-x-clip">
+          <div data-motion-enter="tab">
+            {activeTab === "tareas" &&
+              (!(allSourcesSynced || setupDismissed) ? (
+                <TareasSyncView
+                  classroomConnected={classroomConnected}
+                  moodleIcalConnected={moodleIcalConnected}
+                  hasExistingTasks={assignments.length > 0}
+                  onContinueToBoard={() => setSetupDismissed(true)}
+                  onLinkClassroom={handleLinkClassroom}
+                  onSubscribeMoodleIcal={handleSubscribeMoodleIcal}
+                />
+              ) : (
+                <HoyView
+                  assignments={assignments}
+                  courses={courses}
+                  loading={loading}
+                  syncing={syncing}
+                  isOnline={isOnline}
+                  moodleSessionExpired={moodleSessionExpired}
+                  syncError={syncError}
+                  onRefresh={handleManualSync}
+                  onOpenSettings={() => setActiveTab("ajustes")}
+                  onOpenSchedule={() => setActiveTab("horario")}
+                  onReconnectMoodle={() => setActiveTab("ajustes")}
+                  onCompletionChange={setCompletion}
+                  completionPending={completionPending}
+                  completionError={completionError}
+                />
+              ))}
 
-        {activeTab === "horario" && (
-          <HorarioView
-            token={token}
-            onSignIn={() => setLoginModalOpened(true)}
-            courses={courses}
-            assignments={assignments}
-            catalogCourses={catalogCourses}
-            loading={loading}
-            syncing={syncing}
-            isOnline={isOnline}
-            moodleSessionExpired={moodleSessionExpired}
-            syncError={syncError}
-            onRefresh={fetchAcademicData}
-            onReconnectMoodle={() => setActiveTab("ajustes")}
-            onOpenNewTask={handleOpenNewTask}
-            onSaveSchedule={handleSaveCourseSchedule}
-            onLoadCatalog={handleLoadCatalog}
-            onLoadGroupSchedule={handleLoadGroupSchedule}
-            onLinkPendingSource={handleLinkPendingSource}
-          />
-        )}
+            {activeTab === "horario" && (
+              <HorarioView
+                token={token}
+                onSignIn={() => setLoginModalOpened(true)}
+                courses={courses}
+                assignments={assignments}
+                catalogCourses={catalogCourses}
+                loading={loading}
+                syncing={syncing}
+                isOnline={isOnline}
+                moodleSessionExpired={moodleSessionExpired}
+                syncError={syncError}
+                onRefresh={fetchAcademicData}
+                onReconnectMoodle={() => setActiveTab("ajustes")}
+                onOpenNewTask={handleOpenNewTask}
+                onSaveSchedule={handleSaveCourseSchedule}
+                onLoadCatalog={handleLoadCatalog}
+                onLoadGroupSchedule={handleLoadGroupSchedule}
+                onLinkPendingSource={handleLinkPendingSource}
+              />
+            )}
 
-        {activeTab === "hugo" && (
-          <HugoAssistantView
-            key={user?.id ?? "guest"}
-            token={token}
-            isOnline={isOnline}
-            staff={secretarialViewer?.staff ?? false}
-            onSignIn={() => setLoginModalOpened(true)}
-          />
-        )}
+            {activeTab === "hugo" && (
+              <HugoAssistantView
+                key={user?.id ?? "guest"}
+                token={token}
+                isOnline={isOnline}
+                staff={secretarialViewer?.staff ?? false}
+                isKeyboardOpen={isKeyboardOpen}
+                secretarialViewer={secretarialViewer}
+                onSignIn={() => setLoginModalOpened(true)}
+              />
+            )}
 
-        {activeTab === "ajustes" && (ticketsOpen && secretarialViewer ? (
-          <SecretarialTickets
-            key={secretarialViewer.userId}
-            {...secretarialViewer}
-            onExit={() => setTicketsOpen(false)}
-            onReconnect={() => setLoginModalOpened(true)}
-          />
-        ) : (
-          <div className="w-full max-w-lg mx-auto">
-            <AjustesView
-              user={user}
-              token={token}
-              isOnline={isOnline}
-              backendHealth={backendHealth}
-              classroomConnected={classroomConnected}
-              classroomSyncStatus={classroomSyncStatus}
-              moodleIcalConnected={moodleIcalConnected}
-              moodleIcalSyncStatus={moodleIcalSyncStatus}
-              onLinkClassroom={handleLinkClassroom}
-              onSubscribeMoodleIcal={handleSubscribeMoodleIcal}
-              onClearTasks={handleClearTasks}
-              onClearCourses={handleClearCourses}
-              onLogout={handleLogoutAndReset}
-              onOpenLogin={() => setLoginModalOpened(true)}
-              supportEntry={secretarialViewer && (
-                <SecretarialTicketsEntry {...secretarialViewer} onOpen={() => setTicketsOpen(true)} />
-              )}
-            />
+            {activeTab === "ajustes" && (ticketsOpen && secretarialViewer ? (
+              <SecretarialTickets
+                key={secretarialViewer.userId}
+                {...secretarialViewer}
+                backLabel={ticketMessages.backToSettingsShort}
+                onExit={() => setTicketsOpen(false)}
+                onReconnect={() => setLoginModalOpened(true)}
+              />
+            ) : (
+              <div className="w-full max-w-lg mx-auto">
+                <AjustesView
+                  user={user}
+                  token={token}
+                  isOnline={isOnline}
+                  backendHealth={backendHealth}
+                  classroomConnected={classroomConnected}
+                  classroomSyncStatus={classroomSyncStatus}
+                  moodleIcalConnected={moodleIcalConnected}
+                  moodleIcalSyncStatus={moodleIcalSyncStatus}
+                  onLinkClassroom={handleLinkClassroom}
+                  onSubscribeMoodleIcal={handleSubscribeMoodleIcal}
+                  onClearTasks={handleClearTasks}
+                  onClearCourses={handleClearCourses}
+                  onLogout={handleLogoutAndReset}
+                  onOpenLogin={() => setLoginModalOpened(true)}
+                  supportEntry={secretarialViewer && (
+                    <SecretarialTicketsEntry {...secretarialViewer} onOpen={() => setTicketsOpen(true)} />
+                  )}
+                />
+              </div>
+            ))}
           </div>
-        ))}
+        </div>
       </main>
 
       <BottomTabBar
         activeTab={activeTab}
         onSelectTab={setActiveTab}
         onOpenNewTask={() => handleOpenNewTask()}
+        hiddenByKeyboard={isKeyboardOpen}
       />
 
       <NewTaskSheet

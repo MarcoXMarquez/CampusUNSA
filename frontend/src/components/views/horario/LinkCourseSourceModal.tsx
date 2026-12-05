@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import { useModalOverlayLock } from "@/hooks/useModalOverlayLock";
+import { ModalPortal } from "@/components/sheets/ModalPortal";
 import type { AcademicCourse } from "@/hooks/useAcademicBoard";
 import type { CourseCatalogItem } from "@/lib/api-client";
 import { formatAcademicTitle } from "@/lib/text-format";
@@ -36,6 +38,7 @@ export function LinkCourseSourceModal({
   onLinkPendingSource,
 }: LinkCourseSourceModalProps): React.JSX.Element {
   const primarySource = course.sources?.[0];
+  useModalOverlayLock(true);
   const [catalogItems, setCatalogItems] = useState<CourseCatalogItem[]>(catalogCourses);
   const [catalogLoading, setCatalogLoading] = useState<boolean>(false);
   const [catalogQuery, setCatalogQuery] = useState<string>("");
@@ -128,6 +131,7 @@ export function LinkCourseSourceModal({
   };
 
   return (
+    <ModalPortal>
     <div
       className="fixed inset-0 z-50 bg-black/50 dark:bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-4"
       onClick={() => !linkSaving && onClose()}
@@ -252,5 +256,6 @@ export function LinkCourseSourceModal({
         </form>
       </div>
     </div>
+    </ModalPortal>
   );
 }

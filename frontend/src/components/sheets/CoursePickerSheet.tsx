@@ -2,6 +2,9 @@
 
 import React, { useEffect, useId, useMemo, useState } from "react";
 import { Check, MagnifyingGlass } from "@phosphor-icons/react";
+import { useModalOverlayLock } from "@/hooks/useModalOverlayLock";
+import { useOverlayMotion } from "@/hooks/useOverlayMotion";
+import { ModalPortal } from "./ModalPortal";
 import type { AcademicCourse } from "@/hooks/useAcademicBoard";
 import { coursePickerMessages as messages } from "@/lib/messages/task-board-messages";
 import {
@@ -28,6 +31,9 @@ export function CoursePickerSheet({
   const titleId = useId();
   const searchInputId = useId();
   const [query, setQuery] = useState("");
+
+  useModalOverlayLock(opened);
+  const overlay = useOverlayMotion(opened, { focus: true });
 
   useEffect(() => {
     if (opened) {
@@ -80,7 +86,7 @@ export function CoursePickerSheet({
     );
   }, [enrolledItems, query]);
 
-  if (!opened) {
+  if (!overlay.isPresent) {
     return null;
   }
 
@@ -90,8 +96,13 @@ export function CoursePickerSheet({
       : messages.searchPlaceholderMany(enrolledItems.length);
 
   return (
+    <ModalPortal>
     <div
-      className="fixed inset-0 z-[60] flex items-end justify-center bg-black/70 backdrop-blur-[2px] sm:items-center sm:p-4"
+      ref={overlay.overlayRef}
+      data-overlay-motion={overlay.motion}
+      onKeyDown={overlay.trapTab}
+      aria-hidden={!opened || undefined}
+          className="fixed inset-0 z-[60] flex items-end justify-center bg-black/70 backdrop-blur-[2px] touch-none sm:items-center sm:p-4"
       onClick={(event) => {
         event.stopPropagation();
         onClose();
@@ -99,10 +110,11 @@ export function CoursePickerSheet({
     >
       <section
         role="dialog"
-        aria-modal="true"
+        aria-modal={opened || undefined}
+        data-modal-motion="sheet"
         aria-labelledby={titleId}
         onClick={(event) => event.stopPropagation()}
-        className="w-full max-w-[430px] max-h-[88dvh] flex flex-col bg-surface-sheet rounded-t-[24px] sm:rounded-[24px] pt-2.5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] px-4 text-ink-primary shadow-layer-overlay border border-subtle"
+        className="w-full max-w-[430px] max-h-[88dvh] flex flex-col overscroll-contain touch-pan-y bg-surface-sheet rounded-t-[24px] sm:rounded-[24px] pt-2.5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] px-4 text-ink-primary shadow-layer-overlay border border-subtle"
       >
         <div
           aria-hidden="true"
@@ -140,7 +152,7 @@ export function CoursePickerSheet({
             placeholder={searchPlaceholder}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            className="w-full min-h-[44px] bg-surface-card border border-subtle text-ink-primary placeholder:text-ink-muted text-ios-subhead rounded-xl pl-9 pr-4 py-2.5 outline-none focus:ring-1 focus:ring-brand-action/60"
+            className="w-full min-h-[44px] bg-surface-card border border-subtle text-ink-primary placeholder:text-ink-muted text-ios-callout rounded-xl pl-9 pr-4 py-2.5 outline-none focus:ring-1 focus:ring-brand-action/60"
           />
         </div>
 
@@ -243,5 +255,6 @@ export function CoursePickerSheet({
         </div>
       </section>
     </div>
+    </ModalPortal>
   );
 }
