@@ -586,7 +586,7 @@ def generate_messaging_otp(
     if payload.identifier and payload.identifier.strip():
         if payload.channel == "whatsapp":
             evo_key = settings.EVOLUTION_API_KEY.get_secret_value()
-            if evo_key:
+            if settings.WHATSAPP_PROVIDER == "evolution" and evo_key:
                 gateway = EvolutionWhatsAppGateway(
                     base_url=settings.EVOLUTION_API_URL,
                     instance_name=settings.EVOLUTION_INSTANCE_NAME,

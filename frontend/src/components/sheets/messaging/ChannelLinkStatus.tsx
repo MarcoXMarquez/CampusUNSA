@@ -111,7 +111,7 @@ export function ChannelLinkStatus({
         </p>
       )}
       <p className="text-ios-footnote text-ink-secondary mb-6 leading-relaxed">
-        {MESSAGING_MESSAGES.linkedSubtitle}
+        {MESSAGING_MESSAGES.linkedSubtitle[activeChannel]}
       </p>
       <button
         type="button"

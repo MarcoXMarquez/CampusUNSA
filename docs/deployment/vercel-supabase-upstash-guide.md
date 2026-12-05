@@ -105,11 +105,10 @@ openssl rand -hex 32   # ENCRYPTION_KEY
 
 #### Enable WhatsApp and Telegram task reminders
 
-- Apply the database migrations and keep the FastAPI service running continuously when reminders are enabled. The workers run in the backend process and cannot deliver on schedule while the host is asleep.
-- For WhatsApp, configure `EVOLUTION_API_URL`, `EVOLUTION_INSTANCE_NAME`, `EVOLUTION_API_KEY`, `EVOLUTION_WEBHOOK_API_KEY` and `WHATSAPP_BOT_NUMBER` for deep links. Enable `WHATSAPP_TASK_WORKER_ENABLED` and configure Evolution to forward direct `MESSAGES_UPSERT` updates to `/api/v1/webhooks/whatsapp`, using the backend's webhook key.
-- For Telegram, create a bot with BotFather. Configure `TELEGRAM_BOT_USERNAME`, `TELEGRAM_BOT_TOKEN` and a separate `TELEGRAM_WEBHOOK_SECRET`. Register the backend URL ending in `/api/v1/webhooks/telegram` with Telegram's `setWebhook` using that same `secret_token` and `message` updates. Keep credentials in the backend environment.
-- Set `TASK_REMINDERS_ENABLED=true` to enable reminders for pending assignments with a deadline. Workers check the 24-hour and one-hour windows for linked student accounts. Each linked channel can receive one reminder per window for the current deadline. A task first seen in its final hour qualifies for the one-hour reminder.
-- For a smoke test, pair an authorized student account with each bot, then send `Entregar informe mañana a las 18:00`. Verify the confirmation and that the task appears in **Tareas**. Send `/tareas` to verify the list. Use an isolated task due within an hour to verify a reminder and confirm that a completed task is suppressed.
+- Apply the database migrations and keep the FastAPI service running continuously. [Render Free web services sleep when idle](https://render.com/docs/free#spinning-down-on-idle). Use a continuously running backend for reminders to go out on schedule.
+- Follow the [Hugo task messaging deployment guide](../architecture/hugo-task-messaging-deployment.md) to configure Telegram and choose between WhatsApp Cloud and the existing Evolution adapter.
+- Set `TASK_REMINDERS_ENABLED=true` after configuring the test channels. WhatsApp sends one reminder per pending deadline in the 24-hour window. Telegram also offers a one-hour reminder. Workers skip completed and expired tasks.
+- In staging, pair an authorized student with both bots. Start with `/nueva`, confirm the draft, verify the fields in **Tareas**, and consult it from the other bot. Use a synthetic task just inside the 24-hour window to verify live delivery. Check that a completed task and repeated polling do not produce an extra reminder.
 
 #### Enable the official regulations index
 

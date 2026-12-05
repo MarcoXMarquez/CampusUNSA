@@ -24,9 +24,10 @@ from app.api.v1.dutic import router as dutic_router
 from app.api.v1.lost_found import router as lost_found_router
 from app.api.v1.nlp import get_task_parser, router as nlp_router
 from app.api.v1.webhooks import router as webhooks_router
-from app.services.messaging.gateway import EvolutionWhatsAppGateway, TelegramBotGateway
+from app.services.messaging.gateway import EvolutionWhatsAppGateway, TelegramBotGateway, WhatsAppCloudGateway
 from app.services.messaging.task_reminders import run_task_reminder_worker
 from app.services.messaging.webhook_queue import TELEGRAM_QUEUE_NAMESPACE
+from app.services.messaging.whatsapp_cloud import CloudVerificationAccessFilter
 from app.services.messaging.whatsapp_worker import (
     WhatsAppTaskQueue,
     run_telegram_task_worker,
@@ -79,7 +80,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         workers: list[asyncio.Task[None]] = []
         try:
             evolution_key = settings.EVOLUTION_API_KEY.get_secret_value()
-            if evolution_key:
+            if settings.WHATSAPP_PROVIDER == "evolution" and evolution_key:
                 gateway = EvolutionWhatsAppGateway(
                     base_url=settings.EVOLUTION_API_URL,
                     instance_name=settings.EVOLUTION_INSTANCE_NAME,
@@ -97,6 +98,22 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                     workers.append(asyncio.create_task(run_task_reminder_worker(
                         gateway, "whatsapp", stopping,
                     )))
+            elif settings.WHATSAPP_PROVIDER == "cloud":
+                cloud_token = settings.WHATSAPP_CLOUD_ACCESS_TOKEN.get_secret_value()
+                if cloud_token and settings.WHATSAPP_CLOUD_PHONE_ID and settings.WHATSAPP_CLOUD_API_VERSION:
+                    cloud = WhatsAppCloudGateway(
+                        phone_id=settings.WHATSAPP_CLOUD_PHONE_ID,
+                        api_version=settings.WHATSAPP_CLOUD_API_VERSION,
+                        token=cloud_token,
+                        reminder_template=settings.WHATSAPP_CLOUD_REMINDER_TEMPLATE,
+                        language=settings.WHATSAPP_CLOUD_TEMPLATE_LANGUAGE,
+                    )
+                    if settings.WHATSAPP_TASK_WORKER_ENABLED and settings.WHATSAPP_CLOUD_APP_SECRET.get_secret_value():
+                        workers.append(asyncio.create_task(run_whatsapp_task_worker(
+                            WhatsAppTaskQueue(client), get_task_parser(), cloud, stopping,
+                        )))
+                    if settings.TASK_REMINDERS_ENABLED and cloud.reminder_template:
+                        workers.append(asyncio.create_task(run_task_reminder_worker(cloud, "whatsapp", stopping)))
             telegram_token = settings.TELEGRAM_BOT_TOKEN.get_secret_value()
             if telegram_token and settings.TELEGRAM_WEBHOOK_SECRET.get_secret_value():
                 telegram = TelegramBotGateway(bot_token=telegram_token)
@@ -131,6 +148,7 @@ app = FastAPI(
 )
 
 logging.getLogger("uvicorn.access").addFilter(PrivateCalendarAccessFilter())
+logging.getLogger("uvicorn.access").addFilter(CloudVerificationAccessFilter())
 
 # CORS Middleware
 if settings.BACKEND_CORS_ORIGINS:
