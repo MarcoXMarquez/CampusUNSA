@@ -69,10 +69,11 @@ async def report_item(request: Request, db: Database, student: Student) -> LostI
     if request.headers.get("content-type", "").split(";", 1)[0].strip().lower() != "application/json":
         raise HTTPException(415, detail="Expected application/json")
     body = bytearray()
+    max_report_bytes = settings.effective_max_photo_base64_bytes + 8192
     try:
         async with asyncio.timeout(settings.BODY_READ_TIMEOUT_SECONDS):
             async for chunk in request.stream():
-                if len(body) + len(chunk) > MAX_REPORT_BODY_BYTES:
+                if len(body) + len(chunk) > max_report_bytes:
                     raise HTTPException(413, detail="The report exceeds the upload limit")
                 body.extend(chunk)
     except TimeoutError as exc:

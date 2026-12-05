@@ -28,12 +28,14 @@ class MediaUnavailable(RuntimeError):
     """The configured media store could not serve the request."""
 
 
-def prepare_photo(encoded: str) -> tuple[bytes, bytes]:
-    if len(encoded) > MAX_PHOTO_BASE64:
+def prepare_photo(encoded: str, max_bytes: int | None = None) -> tuple[bytes, bytes]:
+    limit = settings.effective_max_photo_bytes if max_bytes is None else max_bytes
+    max_base64 = ((limit + 2) // 3) * 4
+    if len(encoded) > max_base64:
         raise InvalidPhoto("Image exceeds the byte limit")
     try:
         data = base64.b64decode(encoded, validate=True)
-        if len(data) > MAX_PHOTO_BYTES:
+        if len(data) > limit:
             raise InvalidPhoto("Image exceeds the byte limit")
         with Image.open(BytesIO(data), formats=("JPEG", "PNG", "WEBP")) as original:
             if original.width * original.height > MAX_IMAGE_PIXELS or getattr(original, "n_frames", 1) != 1:

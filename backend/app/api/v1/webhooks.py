@@ -20,6 +20,10 @@ from redis.exceptions import RedisError
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.redis import get_redis
+from app.services.messaging.dispatch import (
+    dispatch_telegram_inbound,
+    dispatch_whatsapp_inbound,
+)
 from app.services.messaging.telegram import (
     TelegramReply,
     TelegramUpdate,
@@ -166,6 +170,8 @@ async def receive_whatsapp_webhook(
                     )
             except (RedisError, TimeoutError) as exc:
                 raise queue_unavailable(exc) from None
+            if queued:
+                await dispatch_whatsapp_inbound(client)
             return WebhookAcknowledgment(status="queued" if queued else "duplicate")
 
     try:
@@ -230,12 +236,16 @@ async def receive_whatsapp_cloud_webhook(
         events = CloudWebhook.model_validate_json(body).inbound_events(phone_id, datetime.now(timezone.utc))
     except ValidationError:
         raise HTTPException(422, detail="Invalid WhatsApp Cloud payload.") from None
+    queued_count = 0
     try:
         async with asyncio.timeout(QUEUE_TIMEOUT_SECONDS):
             for event in events:
-                await enqueue_event(client, event)
+                if await enqueue_event(client, event):
+                    queued_count += 1
     except (RedisError, TimeoutError) as error:
         raise queue_unavailable(error) from None
+    for _ in range(min(queued_count, 5)):
+        await dispatch_whatsapp_inbound(client)
     return {"ok": True}
 
 
@@ -275,9 +285,11 @@ async def receive_telegram_webhook(
             raise HTTPException(503, detail="Telegram task delivery is not configured.")
         try:
             async with asyncio.timeout(QUEUE_TIMEOUT_SECONDS):
-                await enqueue_telegram_task(client, task)
+                queued = await enqueue_telegram_task(client, task)
         except (RedisError, TimeoutError) as exc:
             raise queue_unavailable(exc) from None
+        if queued:
+            await dispatch_telegram_inbound(client)
         return {"ok": True}
 
     reply = await run_in_threadpool(build_telegram_reply, update, db, redis)

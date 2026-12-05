@@ -24,6 +24,7 @@ _INSECURE_ENCRYPTION_KEYS = frozenset(
 class Settings(BaseSettings):
     PROJECT_NAME: str = "CampusUNSA Core API"
     ENVIRONMENT: str = "development"
+    RUNTIME_MODE: Literal["server", "serverless"] = "server"
     DEBUG: bool = False
     API_V1_STR: str = "/api/v1"
 
@@ -41,6 +42,12 @@ class Settings(BaseSettings):
     BODY_READ_TIMEOUT_SECONDS: float = 15.0
     REDIS_SOCKET_TIMEOUT_SECONDS: float = 5.0
     WEBHOOK_QUEUE_TIMEOUT_SECONDS: float = 0.35
+    INTERNAL_CRON_SECRET: SecretStr = SecretStr("")
+    INTERNAL_DISPATCH_MAX_ITEMS: int = Field(default=25, ge=1, le=200)
+    INTERNAL_DISPATCH_TIME_BUDGET_SECONDS: float = Field(default=20.0, gt=0, le=55)
+    SERVERLESS_INLINE_TIMEOUT_SECONDS: float = Field(default=12.0, gt=0, le=30)
+    MAX_PHOTO_UPLOAD_BYTES: int = Field(default=0, ge=0, le=4 * 1024 * 1024)
+    MAX_REGULATION_PDF_BYTES: int = Field(default=0, ge=0, le=8 * 1024 * 1024)
 
     # Academic term & Moodle DUTIC base URL
     DUTIC_BASE_URL: str = "https://aulavirtual.unsa.edu.pe/2026B"
@@ -161,7 +168,33 @@ class Settings(BaseSettings):
                     raise ValueError("POSTGRES_PASSWORD must be changed from the development default in non-development environments")
             elif self.POSTGRES_PASSWORD == "postgres_dev_password":
                 raise ValueError("POSTGRES_PASSWORD must be changed from the development default in non-development environments")
+            if self.is_serverless:
+                cron_secret = self.INTERNAL_CRON_SECRET.get_secret_value().strip()
+                if len(cron_secret) < 32:
+                    raise ValueError(
+                        "INTERNAL_CRON_SECRET must be at least 32 characters in serverless non-development environments"
+                    )
         return self
+
+    @property
+    def is_serverless(self) -> bool:
+        return self.RUNTIME_MODE == "serverless"
+
+    @property
+    def effective_max_photo_bytes(self) -> int:
+        if self.MAX_PHOTO_UPLOAD_BYTES > 0:
+            return self.MAX_PHOTO_UPLOAD_BYTES
+        return 3 * 1024 * 1024 if self.is_serverless else 4 * 1024 * 1024
+
+    @property
+    def effective_max_photo_base64_bytes(self) -> int:
+        return ((self.effective_max_photo_bytes + 2) // 3) * 4
+
+    @property
+    def effective_max_pdf_bytes(self) -> int:
+        if self.MAX_REGULATION_PDF_BYTES > 0:
+            return self.MAX_REGULATION_PDF_BYTES
+        return 4 * 1024 * 1024 if self.is_serverless else 8 * 1024 * 1024
 
     model_config = ConfigDict(
         case_sensitive=True,
