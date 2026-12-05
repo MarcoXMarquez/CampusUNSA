@@ -288,4 +288,27 @@ describe("NewTaskSheet modal", () => {
 
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it("uses flat segmented controls, solid brand-cta quick pill, and zero bevel segment shadows", () => {
+    render(
+      <NewTaskSheet
+        opened
+        courses={[makeCourse()]}
+        allSourcesSynced
+        isOnline
+        onClose={vi.fn()}
+        onSubmit={vi.fn()}
+      />
+    );
+
+    const dialog = screen.getByRole("dialog");
+    expect(dialog.innerHTML).not.toContain("shadow-layer-segment");
+
+    const theoryBtn = screen.getByRole("button", { name: newTaskMessages.typeTheory });
+    expect(theoryBtn.className).toContain("bg-surface-card");
+
+    const todayPill = screen.getByRole("button", { name: newTaskMessages.quickToday });
+    expect(todayPill.className).toContain("bg-brand-cta");
+    expect(todayPill.className).toContain("text-white");
+  });
 });

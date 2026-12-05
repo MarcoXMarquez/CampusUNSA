@@ -41,8 +41,6 @@
   --effect-shadow-overlay: 0 14px 36px rgb(0 0 0 / 0.18);
   --effect-shadow-fab: 0 8px 22px rgb(0 0 0 / 0.24);
   --effect-shadow-raised: 0 1px 3px rgb(0 0 0 / 0.10);
-  --effect-bevel-selected: inset 0 1px 0 rgb(255 255 255 / 0.72);
-  --effect-shadow-segment: var(--effect-shadow-raised), var(--effect-bevel-selected);
   --effect-hover-overlay: 0 0 0 / 0.04;
   --effect-pressed-overlay: 0 0 0 / 0.08;
 
@@ -93,7 +91,6 @@
     --effect-shadow-overlay: 0 18px 44px rgb(0 0 0 / 0.56);
     --effect-shadow-fab: 0 8px 22px rgb(0 0 0 / 0.52);
     --effect-shadow-raised: 0 1px 3px rgb(0 0 0 / 0.28);
-    --effect-bevel-selected: inset 0 1px 0 rgb(255 255 255 / 0.12);
     --effect-hover-overlay: 255 255 255 / 0.06;
     --effect-pressed-overlay: 255 255 255 / 0.10;
 
