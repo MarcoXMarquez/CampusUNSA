@@ -67,6 +67,8 @@ BASE_SCENARIOS = (
     Scenario("POST", "/api/v1/courses/calendar/subscription"),
     Scenario("DELETE", "/api/v1/courses/calendar/subscription", expected=204),
     Scenario("POST", "/api/v1/webhooks/telegram"),
+    Scenario("GET", "/api/v1/webhooks/whatsapp-cloud", expected=503),
+    Scenario("POST", "/api/v1/webhooks/whatsapp-cloud", expected=503),
     Scenario("GET", "/api/v1/courses/assignments"),
     Scenario("POST", "/api/v1/courses/assignments", role="completion", expected=201),
     Scenario("POST", "/api/v1/auth/otp/generate"),

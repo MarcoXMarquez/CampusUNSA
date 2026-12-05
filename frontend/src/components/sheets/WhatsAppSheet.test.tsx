@@ -194,6 +194,8 @@ describe("WhatsAppSheet omnichannel OTP linking", () => {
 
     expect(await screen.findByText(/WhatsApp vinculado/i)).toBeTruthy();
     expect(screen.getByText(/\+\*\*.*333/i)).toBeTruthy();
+    expect(screen.getByText(/un aviso 24 horas antes/i)).toBeTruthy();
+    expect(screen.queryByText(/1 hora antes/i)).toBeNull();
     expect(mockGenerateMessagingOtp).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: /Desvincular canal/i }));

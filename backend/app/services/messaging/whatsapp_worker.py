@@ -114,13 +114,17 @@ class WhatsAppTaskQueue:
         )
 
 
-def _verify_inbound_otp(phone: str, code: str) -> str:
-    redis_client = sync_redis.Redis.from_url(
+def _sync_redis() -> sync_redis.Redis:
+    return sync_redis.Redis.from_url(
         settings.REDIS_URL,
         decode_responses=True,
         socket_connect_timeout=settings.REDIS_SOCKET_TIMEOUT_SECONDS,
         socket_timeout=settings.REDIS_SOCKET_TIMEOUT_SECONDS,
     )
+
+
+def _verify_inbound_otp(phone: str, code: str) -> str:
+    redis_client = _sync_redis()
     try:
         with SessionLocal() as db:
             try:
@@ -150,15 +154,15 @@ def _process(
         asyncio.run(gateway.send_text(phone, reply))
         return
     # This thread owns both its SQLAlchemy session and its outbound I/O.
-    with SessionLocal() as db:
-        asyncio.run(TaskService(db, parser, gateway).create_from_whatsapp(event))
+    with SessionLocal() as db, _sync_redis() as redis:
+        asyncio.run(TaskService(db, parser, gateway, redis=redis).create_from_whatsapp(event))
 
 
 def _process_telegram(
     event: QueuedTelegramTask, parser: NLPTaskParserService, gateway: MessagingGatewayProtocol,
 ) -> None:
-    with SessionLocal() as db:
-        result = asyncio.run(TaskService(db, parser, gateway).create_from_telegram(
+    with SessionLocal() as db, _sync_redis() as redis:
+        result = asyncio.run(TaskService(db, parser, gateway, redis=redis).create_from_telegram(
             event.update_id, str(event.chat_id), event.text, event.received_at,
         ))
     if result == "unlinked":

@@ -68,6 +68,14 @@ class Settings(BaseSettings):
     OTP_GENERATION_RATE_LIMIT: int = 5
     OTP_GENERATION_WINDOW_SECONDS: int = 600
     WHATSAPP_BOT_NUMBER: str = ""
+    WHATSAPP_PROVIDER: Literal["evolution", "cloud"] = "evolution"
+    WHATSAPP_CLOUD_PHONE_ID: str = Field(default="", pattern=r"^[0-9]*$")
+    WHATSAPP_CLOUD_API_VERSION: str = Field(default="", pattern=r"^(v[0-9]+\.[0-9]+)?$")
+    WHATSAPP_CLOUD_ACCESS_TOKEN: SecretStr = SecretStr("")
+    WHATSAPP_CLOUD_APP_SECRET: SecretStr = SecretStr("")
+    WHATSAPP_CLOUD_VERIFY_TOKEN: SecretStr = SecretStr("")
+    WHATSAPP_CLOUD_REMINDER_TEMPLATE: str = Field(default="", pattern=r"^[a-z0-9_]*$")
+    WHATSAPP_CLOUD_TEMPLATE_LANGUAGE: str = "es"
     WHATSAPP_TASK_WORKER_ENABLED: bool = True
     EVOLUTION_API_URL: str = "http://evolution-api:8080"
     EVOLUTION_INSTANCE_NAME: str = "campusunsa"

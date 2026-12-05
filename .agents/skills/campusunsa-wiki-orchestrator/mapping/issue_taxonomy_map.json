@@ -286,6 +286,11 @@
       "category": "messaging_and_nlp",
       "title": "Task Bots and Deadline Reminders"
     },
+    "144": {
+      "target_page": "Hugo-Task-Messaging.md",
+      "category": "messaging_and_nlp",
+      "title": "Hugo Task Messaging and Channel Activation"
+    },
     "158": {
       "target_page": "Interface-Motion-and-Dock-Navigation.md",
       "category": "architecture_and_core",

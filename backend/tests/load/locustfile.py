@@ -323,6 +323,9 @@ class StudentBrowser(FastHttpUser):
                     assert body["username"] == self.account["identity"] and body["has_password"] is True
                 elif case.path.endswith("/webhooks/telegram"):
                     assert body["ok"] is True
+                elif case.path.endswith("/webhooks/whatsapp-cloud"):
+                    assert body["detail"] == "WhatsApp Cloud webhook is not configured."
+                    response.success()
                 elif case.path.endswith("/calendar/subscription"):
                     assert body["path"].startswith("/courses/calendar/") and body["path"].endswith(".ics")
                 elif case.expected == 403:

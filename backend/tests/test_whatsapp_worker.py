@@ -80,6 +80,8 @@ def test_webhook_queue_worker_confirms_via_evolution_and_exposes_committed_task(
     completion_db: Session, completion_client: TestClient, student: User,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    redis_url = os.environ["WHATSAPP_WEBHOOK_TEST_REDIS_URL"]
+    monkeypatch.setattr(whatsapp_worker.settings, "REDIS_URL", redis_url)
     headers = authorization(student.id)
     completion_db.commit()
     monkeypatch.setattr(whatsapp_worker, "SessionLocal", lambda: completion_db)
@@ -113,7 +115,7 @@ def test_webhook_queue_worker_confirms_via_evolution_and_exposes_committed_task(
     dedupe = "webhook:event:" + sha256(identity.encode()).hexdigest()
 
     async def run_pipeline() -> None:
-        redis = Redis.from_url(os.environ["WHATSAPP_WEBHOOK_TEST_REDIS_URL"], decode_responses=True)
+        redis = Redis.from_url(redis_url, decode_responses=True)
         queue = WhatsAppTaskQueue(redis, namespace=namespace)
         monkeypatch.setattr(webhook_queue, "PENDING_QUEUE", queue.pending)
         try:
