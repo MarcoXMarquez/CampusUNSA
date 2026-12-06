@@ -78,6 +78,11 @@ def dispatch_web_push_reminder(
         (due_date <= now + timedelta(hours=1), 60),
         else_=1440,
     )
+    window_enabled = case(
+        (window == 15, User.push_remind_15m),
+        (window == 60, User.push_remind_1h),
+        else_=User.push_remind_24h,
+    )
     has_subscription = exists(
         select(PushSubscription.id).where(PushSubscription.user_id == User.id)
     )
@@ -104,6 +109,7 @@ def dispatch_web_push_reminder(
             due_date <= now + timedelta(days=1),
             User.is_active.is_(True),
             User.role == "student",
+            window_enabled.is_(True),
             has_subscription,
             ~suppressed,
         )

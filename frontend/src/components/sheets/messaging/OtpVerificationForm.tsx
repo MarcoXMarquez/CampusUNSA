@@ -99,15 +99,27 @@ export function OtpVerificationForm({
           <p className="text-ios-caption-1 uppercase tracking-wider font-semibold text-ink-muted mb-2">
             {MESSAGING_MESSAGES.otpSectionLabel}
           </p>
-          <div className="flex justify-center gap-2 mb-3">
-            {otpDigits.map((digit, idx) => (
-              <div
-                key={idx}
-                className="w-11 h-14 flex items-center justify-center text-ios-title-2 font-mono font-semibold rounded-xl border border-control bg-surface-card text-ink-primary"
-              >
-                {digit}
-              </div>
-            ))}
+          <div className="mb-2 flex items-center justify-center gap-4 tabular-nums">
+            <div className="flex items-center gap-1">
+              {otpDigits.slice(0, 3).map((digit, idx) => (
+                <span
+                  key={idx}
+                  className="text-ios-large-title font-light tracking-widest text-ink-primary"
+                >
+                  {digit}
+                </span>
+              ))}
+            </div>
+            <div className="flex items-center gap-1">
+              {otpDigits.slice(3, 6).map((digit, idx) => (
+                <span
+                  key={idx + 3}
+                  className="text-ios-large-title font-light tracking-widest text-ink-primary"
+                >
+                  {digit}
+                </span>
+              ))}
+            </div>
           </div>
 
           <div className="flex items-center justify-center gap-3 mb-4">
@@ -145,7 +157,7 @@ export function OtpVerificationForm({
               href={resolvedDeepLink}
               target="_blank"
               rel="noopener noreferrer"
-              className="w-full min-h-[44px] mb-3 px-4 py-2.5 rounded-xl bg-brand-cta hover:bg-brand-cta-hover text-white text-ios-subhead font-semibold inline-flex items-center justify-center gap-2 active:scale-[0.99] transition"
+              className="interactive-cta mb-2 inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-[14px] bg-brand-cta px-4 text-ios-headline font-bold text-white"
             >
               <span>{MESSAGING_MESSAGES.deepLinkLabel[activeChannel]}</span>
               <ArrowSquareOut size={17} weight="regular" aria-hidden="true" />
@@ -169,15 +181,15 @@ export function OtpVerificationForm({
             </button>
           </div>
 
-          <div className="border-t border-subtle pt-4 mt-1">
-            <p className="text-ios-caption-1 uppercase tracking-wider font-semibold text-ink-muted mb-3 text-left">
+          <div className="mt-2 rounded-[20px] border border-subtle bg-surface-card p-4 text-left">
+            <p className="mb-3 text-ios-caption-1 font-bold uppercase tracking-wider text-ink-secondary">
               {MESSAGING_MESSAGES.manualSectionTitle}
             </p>
             <form onSubmit={onManualVerify} className="space-y-3 text-left">
               <div>
                 <label
                   htmlFor="otp-channel-identifier"
-                  className="block text-ios-caption-1 font-medium text-ink-secondary mb-1"
+                  className="mb-1 block text-ios-footnote font-medium text-ink-secondary"
                 >
                   {MESSAGING_MESSAGES.identifierLabel[activeChannel]}
                 </label>
@@ -188,7 +200,7 @@ export function OtpVerificationForm({
                   value={identifierInput}
                   onChange={(e) => onIdentifierChange(e.target.value)}
                   placeholder={MESSAGING_MESSAGES.identifierPlaceholder[activeChannel]}
-                  className="w-full min-h-[44px] px-3 rounded-xl border border-control bg-surface-card text-ios-callout text-ink-primary placeholder:text-ink-muted"
+                  className="min-h-[48px] w-full rounded-[14px] bg-surface-inset px-3.5 text-ios-callout text-ink-primary placeholder:text-ink-muted outline-none"
                 />
               </div>
 
@@ -197,7 +209,7 @@ export function OtpVerificationForm({
                   type="button"
                   disabled={!identifierInput.trim() || !isOnline}
                   onClick={onSendOutboundOtp}
-                  className="w-full min-h-[44px] rounded-xl border border-control bg-surface-elevated text-ink-primary text-ios-footnote font-semibold disabled:opacity-40"
+                  className="tu-pill-neutral min-h-[46px] w-full rounded-[14px] text-ios-footnote font-semibold text-ink-primary disabled:opacity-40"
                 >
                   {MESSAGING_MESSAGES.sendOutboundCodeButton}
                 </button>
@@ -212,7 +224,7 @@ export function OtpVerificationForm({
               <div>
                 <label
                   htmlFor="otp-manual-code"
-                  className="block text-ios-caption-1 font-medium text-ink-secondary mb-1"
+                  className="mb-1 block text-ios-footnote font-medium text-ink-secondary"
                 >
                   {MESSAGING_MESSAGES.otpInputAriaLabel}
                 </label>
@@ -227,7 +239,7 @@ export function OtpVerificationForm({
                   onChange={(e) =>
                     onManualCodeChange(e.target.value.replace(/\D/g, "").slice(0, 6))
                   }
-                  className="w-full min-h-[44px] px-3 rounded-xl border border-control bg-surface-card text-ios-body font-mono tracking-widest text-ink-primary"
+                  className="min-h-[48px] w-full rounded-[14px] bg-surface-inset px-3.5 text-ios-body font-mono tracking-widest text-ink-primary outline-none"
                 />
               </div>
 
@@ -238,7 +250,7 @@ export function OtpVerificationForm({
                   manualCode.length !== 6 ||
                   !identifierInput.trim()
                 }
-                className="w-full min-h-[44px] rounded-xl bg-ink-primary text-canvas text-ios-subhead font-semibold flex items-center justify-center gap-2 disabled:opacity-40"
+                className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[14px] bg-ink-primary text-ios-subhead font-semibold text-canvas disabled:opacity-40"
               >
                 {phase === "verifying" && <Preloader size="w-4 h-4" />}
                 <span>

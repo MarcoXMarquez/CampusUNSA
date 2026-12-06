@@ -85,6 +85,7 @@ BASE_SCENARIOS = (
     Scenario("PATCH", "/api/v1/lost-found/{item_id}/claims/{claim_id}"),
     Scenario("PATCH", "/api/v1/lost-found/{item_id}"),
     Scenario("GET", "/api/v1/push/config"),
+    Scenario("PATCH", "/api/v1/push/preferences"),
     Scenario("POST", "/api/v1/push/subscriptions", expected=201),
     Scenario("DELETE", "/api/v1/push/subscriptions", expected=204),
     Scenario("POST", "/api/v1/push/test", expected=503),

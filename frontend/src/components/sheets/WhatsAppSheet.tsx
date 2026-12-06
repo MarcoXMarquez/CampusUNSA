@@ -324,22 +324,20 @@ export function WhatsAppSheet({
       aria-modal={opened || undefined}
       aria-hidden={!opened}
       aria-label={MESSAGING_MESSAGES.headerTitle}
-      className={`rounded-t-2xl pb-safe !z-[60] shadow-layer-overlay ${opened ? "" : "!invisible"}`}
+      className={`rounded-t-[26px] bg-canvas pb-safe !z-[60] shadow-layer-overlay ${opened ? "" : "!invisible"}`}
     >
-      <div className="w-10 h-1 bg-control rounded-full mx-auto my-3" />
-
-      <div className="flex items-center justify-between px-4 pb-3 border-b border-subtle">
+      <div className="grid min-h-[50px] grid-cols-[1fr_auto_1fr] items-center px-4 pt-2">
         <button
           type="button"
           onClick={onClose}
-          className="min-h-[44px] px-1 text-brand-action text-ios-body font-normal"
+          className="min-h-[44px] justify-self-start px-1 text-ios-body font-normal text-brand-action"
         >
           {MESSAGING_MESSAGES.cancelButton}
         </button>
-        <span className="text-ios-headline font-semibold text-ink-primary">
+        <span className="text-center text-ios-headline font-bold text-ink-primary">
           {MESSAGING_MESSAGES.headerTitle}
         </span>
-        <div className="w-16" />
+        <div aria-hidden="true" />
       </div>
 
       {!isOnline && (
@@ -361,7 +359,7 @@ export function WhatsAppSheet({
         }}
       />
 
-      <div key={activeChannel} data-motion-enter="reveal" className="px-6 py-4 pb-8 text-center max-h-[82vh] overflow-y-auto">
+      <div key={activeChannel} data-motion-enter="reveal" className="max-h-[82vh] overflow-y-auto px-4 pt-4 pb-8 text-center">
         {phase === "error" && errorMessage && (
           <div
             role="alert"

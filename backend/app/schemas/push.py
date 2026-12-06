@@ -3,10 +3,17 @@
 from pydantic import BaseModel, Field
 
 
+class PushPreferencesPayload(BaseModel):
+    remind_24h: bool = True
+    remind_1h: bool = True
+    remind_15m: bool = True
+
+
 class PushConfigResponse(BaseModel):
     configured: bool
     public_key: str | None = None
     subscription_count: int = 0
+    preferences: PushPreferencesPayload = Field(default_factory=PushPreferencesPayload)
 
 
 class PushSubscriptionCreate(BaseModel):
