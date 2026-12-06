@@ -24,6 +24,7 @@ interface WhatsAppSheetProps {
   isOnline?: boolean;
   expiresInSeconds?: number;
   initialStatus?: OtpStatusResponse | null;
+  initialChannel?: MessagingChannel;
   onStatusChange?: (status: OtpStatusResponse) => void;
 }
 
@@ -41,9 +42,16 @@ export function WhatsAppSheet({
   isOnline = true,
   expiresInSeconds = DEFAULT_OTP_TTL_SECONDS,
   initialStatus = null,
+  initialChannel = "whatsapp",
   onStatusChange,
 }: WhatsAppSheetProps): React.JSX.Element {
-  const [activeChannel, setActiveChannel] = useState<MessagingChannel>("whatsapp");
+  const [activeChannel, setActiveChannel] = useState<MessagingChannel>(initialChannel);
+
+  useEffect(() => {
+    if (opened) {
+      setActiveChannel(initialChannel);
+    }
+  }, [opened, initialChannel]);
   const [channelStatus, setChannelStatus] = useState<OtpStatusResponse | null>(initialStatus);
   const [generatedByChannel, setGeneratedByChannel] = useState<
     Partial<Record<MessagingChannel, OtpGenerateResponse>>

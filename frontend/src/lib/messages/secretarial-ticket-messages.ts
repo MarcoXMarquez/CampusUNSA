@@ -1,8 +1,8 @@
 export const secretarialTicketMessages = {
   entry: "Secretaría",
   entryDescription: "Eleva una consulta administrativa y sigue su respuesta.",
-  backToSettings: "Volver a Ajustes",
-  backToSettingsShort: "Ajustes",
+  backToSettings: "Volver a Tú",
+  backToSettingsShort: "Tú",
   backToHugo: "Hugo",
   backToList: "Volver a las solicitudes",
   studentTitle: "Consulta a secretaría",

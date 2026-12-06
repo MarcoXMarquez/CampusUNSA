@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { CalendarDots, CheckSquare, GearSix, Plus, Robot } from "@phosphor-icons/react";
+import { CalendarDots, CheckSquare, Plus, Robot, UserCircle } from "@phosphor-icons/react";
 import { taskSyncMessages as syncMessages } from "@/lib/messages/task-board-messages";
 import {
   applyLiquidGlassIntensity,
@@ -18,7 +18,7 @@ const leftTabs = [
 ] as const;
 const rightTabs = [
   { id: "hugo", Icon: Robot },
-  { id: "ajustes", Icon: GearSix },
+  { id: "ajustes", Icon: UserCircle },
 ] as const;
 const dockSlots = ["tareas", "horario", null, "hugo", "ajustes"] as const;
 
@@ -35,6 +35,7 @@ export interface BottomTabBarProps {
   onSelectTab: (tab: AppTab) => void;
   onOpenNewTask: () => void;
   hiddenByKeyboard?: boolean;
+  userAvatarUrl?: string | null;
 }
 
 /**
@@ -45,7 +46,9 @@ export function BottomTabBar({
   onSelectTab,
   onOpenNewTask,
   hiddenByKeyboard = false,
+  userAvatarUrl = null,
 }: BottomTabBarProps): React.JSX.Element {
+  const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
   useEffect(() => {
     const syncDockIntensity = () => {
       const saved = loadLiquidGlassIntensity();
@@ -143,6 +146,11 @@ export function BottomTabBar({
 
   function renderTab({ id, Icon }: (typeof leftTabs | typeof rightTabs)[number]) {
     const selected = visualTab === id;
+    const showAvatar =
+      id === "ajustes" &&
+      Boolean(userAvatarUrl && userAvatarUrl.trim().length > 0) &&
+      userAvatarUrl !== failedAvatarUrl;
+
     return (
       <button
         key={id}
@@ -154,7 +162,25 @@ export function BottomTabBar({
         onClick={() => onSelectTab(id)}
         className={`dock-tab relative z-10 mx-0.5 flex h-[52px] min-h-11 cursor-pointer flex-col items-center justify-center rounded-full transition-colors duration-200 ${selected ? "text-brand-action" : "text-ink-secondary"}`}
       >
-        <Icon aria-hidden="true" className="h-6 w-6" weight={selected ? "fill" : "regular"} />
+        {showAvatar ? (
+          <span
+            className={`flex h-6 w-6 items-center justify-center overflow-hidden rounded-full ${
+              selected ? "border-2 border-brand-action" : "border border-control"
+            }`}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={userAvatarUrl ?? ""}
+              alt=""
+              aria-hidden="true"
+              referrerPolicy="no-referrer"
+              onError={() => setFailedAvatarUrl(userAvatarUrl)}
+              className="h-full w-full object-cover"
+            />
+          </span>
+        ) : (
+          <Icon aria-hidden="true" className="h-6 w-6" weight={selected ? "fill" : "regular"} />
+        )}
         <span className={`text-ios-caption-2 mt-0.5 tracking-tight ${selected ? "font-semibold" : "font-medium"}`}>
           {syncMessages.nav[id]}
         </span>
