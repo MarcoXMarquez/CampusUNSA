@@ -25,6 +25,11 @@ const details = [
 
 const shortFollowUp = /^(?:y )?(?:cuando|hasta cuando|que plazo|en que fecha|cuanto (?:cuesta|pago|es)|(?:como|donde) pago|y? ?el codigo|que requisitos|que necesito|que (?:me )?piden|que (?:formulario|formato|ficha)|donde (?:lo )?(?:presento|entrego))(?: (?:esto|eso|para eso|el tramite|la solicitud))?$/;
 
+const greetingPattern =
+  /^(?=.*\b(?:hola|buenos?\s+dias|buenas?\s+tardes|buenas?\s+noches|que\s+tal|saludos|hey)\b)(?:(?:hola|buenos?\s+dias|buenas?\s+tardes|buenas?\s+noches|que\s+tal|saludos|hey|hugo|bot|asistente)\s*)+$/;
+const thanksPattern =
+  /^(?:muchas\s+)?(?:gracias|ok|vale|entendido|listo|perfecto|genial)(?:\s+(?:hugo|bot|asistente))?$/;
+
 const regulationSource = "https://transparencia.unsa.edu.pe/bitstream/handle/123456789/456/RCU-0127-2020.pdf?sequence=1&isAllowed=y";
 const reviewedRules = [
   { keys: [/\b(?:repet\w*|reprob\w*|desaprob\w*|jal\w*|veces puedo llevar)\b/, /\b(?:curso|materia|asignatura|vez|veces)\b/],
@@ -67,6 +72,22 @@ function procedureReply(procedure: AcademicProcedure, question: string): HugoEvi
 export function findHugoEvidence(question: string, previousProcedure?: string): HugoEvidence | null {
   const normalized = question.toLocaleLowerCase("es-PE").normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "").replace(/[¿?¡!.,]/g, " ").replace(/\s+/g, " ").trim();
+  if (greetingPattern.test(normalized)) {
+    return {
+      paragraphs: [
+        "Hola. Puedo ayudarte con trámites académicos frecuentes y reglamentos oficiales de la UNSA.",
+      ],
+      links: [],
+    };
+  }
+  if (thanksPattern.test(normalized)) {
+    return {
+      paragraphs: [
+        "De nada. Si necesitas consultar otro trámite o artículo del reglamento, escríbeme aquí.",
+      ],
+      links: [],
+    };
+  }
   const matchedProcedures = Object.entries(procedureTerms).filter(([, pattern]) => pattern.test(normalized));
   const matchedRules = reviewedRules.filter(({ keys }) => keys.every((term) => term.test(normalized)));
   if (matchedProcedures.length + matchedRules.length > 1) return null;

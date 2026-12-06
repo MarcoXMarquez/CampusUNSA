@@ -11,7 +11,7 @@ import {
   Plus,
 } from "@phosphor-icons/react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ApiRequestError, queryRegulations, type RegulationAnswer } from "@/lib/api-client";
+import { ApiRequestError, queryRegulations, type RegulationAnswer, type RegulationHistoryTurn } from "@/lib/api-client";
 import { findHugoEvidence, type HugoEvidence } from "@/lib/hugo-evidence";
 import { hugoMessages as m } from "@/lib/messages/hugo-messages";
 import { lostFoundMessages as lostFound } from "@/lib/messages/lost-found-messages";
@@ -42,8 +42,14 @@ const menuItemClass =
   "interactive-surface flex min-h-11 w-full items-center gap-3 px-4 py-3 text-left text-ios-subhead font-medium text-ink-primary";
 
 function indexedReply(response: RegulationAnswer): HugoEvidence | undefined {
-  const { citation, answer, status } = response;
-  if (status !== "answered" || !citation || !answer?.trim()) return undefined;
+  const { citation, answer, status, source_path } = response;
+  if (status !== "answered" || !answer?.trim()) return undefined;
+  if (!citation) {
+    if (source_path === "fast_path") {
+      return { paragraphs: [answer], links: [] };
+    }
+    return undefined;
+  }
   const url = new URL(citation.source_url);
   if (
     url.protocol !== "https:" ||
@@ -122,7 +128,7 @@ export function HugoChat({
 
   async function getReply(turn: Turn): Promise<void> {
     const local = findHugoEvidence(turn.question, procedureContext.current);
-    if (local && (local.procedureId || !isOnline || !token)) {
+    if (local && (local.procedureId || local.links.length === 0 || !isOnline || !token)) {
       procedureContext.current = local.procedureId;
       replaceTurn(turn.id, { status: "answered", reply: local });
       return;
@@ -136,8 +142,18 @@ export function HugoChat({
 
     const controller = new AbortController();
     request.current = controller;
+    const recentHistory: RegulationHistoryTurn[] = turns
+      .filter((item) => item.id !== turn.id && item.status === "answered" && item.reply?.paragraphs.length)
+      .slice(-2)
+      .flatMap((item) => [
+        { role: "student" as const, text: item.question.slice(0, 300) },
+        { role: "assistant" as const, text: (item.reply?.paragraphs[0] ?? "").slice(0, 300) },
+      ])
+      .filter((entry) => entry.text.length > 0);
     try {
-      const official = await queryRegulations(token, turn.question, controller.signal);
+      const official = recentHistory.length > 0
+        ? await queryRegulations(token, turn.question, controller.signal, recentHistory)
+        : await queryRegulations(token, turn.question, controller.signal);
       const reply = indexedReply(official) ?? local;
       if (!controller.signal.aborted) {
         replaceTurn(turn.id, reply ? { status: "answered", reply } : { status: "not-found" });
@@ -237,21 +253,23 @@ export function HugoChat({
                           {paragraph}
                         </p>
                       ))}
-                      <ul aria-label={m.sources} className="divide-y divide-subtle">
-                        {turn.reply.links.map(({ label, url }) => (
-                          <li key={url}>
-                            <a
-                              className="interactive-surface flex min-h-11 min-w-0 items-center gap-2 rounded-lg text-ios-footnote font-semibold text-brand-action"
-                              href={url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                            >
-                              <ArrowSquareOut aria-hidden="true" className="shrink-0" size={16} />
-                              <span className="line-clamp-2 break-words">{label}</span>
-                            </a>
-                          </li>
-                        ))}
-                      </ul>
+                      {turn.reply.links.length > 0 && (
+                        <ul aria-label={m.sources} className="divide-y divide-subtle">
+                          {turn.reply.links.map(({ label, url }) => (
+                            <li key={url}>
+                              <a
+                                className="interactive-surface flex min-h-11 min-w-0 items-center gap-2 rounded-lg text-ios-footnote font-semibold text-brand-action"
+                                href={url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                              >
+                                <ArrowSquareOut aria-hidden="true" className="shrink-0" size={16} />
+                                <span className="line-clamp-2 break-words">{label}</span>
+                              </a>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
                       {turn.reply.procedureId && onOpenGuide && (
                         <button
                           type="button"
