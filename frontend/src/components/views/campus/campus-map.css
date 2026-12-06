@@ -1,12 +1,28 @@
+.campus-glass {
+  background-color: rgb(var(--surface-card) / 0.84);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
 .campus-map .leaflet-container {
   @apply bg-surface-inset;
   touch-action: none;
+}
+
+.campus-map .leaflet-bottom.leaflet-right {
+  left: 8px;
+  right: auto;
 }
 
 .campus-map .leaflet-bar,
 .campus-map .leaflet-control-attribution,
 .campus-map .leaflet-tooltip {
   @apply border-subtle bg-surface-card text-ink-primary;
+}
+
+.campus-map .leaflet-control-attribution {
+  @apply rounded-md px-1.5 text-ios-caption-2;
+  background-color: rgb(var(--surface-card) / 0.8);
 }
 
 .campus-map .leaflet-control-attribution a {
@@ -35,15 +51,27 @@
 
 .campus-map .campus-map-pin::before {
   content: "";
-  @apply h-6 w-6 rounded-full border-2 border-surface-card bg-brand-cta;
+  @apply h-5 w-5 rounded-full border-2 border-surface-card bg-brand-cta;
+}
+
+.campus-map .campus-map-pin--engineering::before {
+  background-color: var(--course-accent-1);
+}
+
+.campus-map .campus-map-pin--biomedical::before {
+  background-color: var(--course-accent-4);
+}
+
+.campus-map .campus-map-pin--social::before {
+  background-color: var(--course-accent-3);
 }
 
 .campus-map .campus-map-pin--school::before {
-  @apply ring-4 ring-brand-action;
+  @apply h-6 w-6 bg-brand-cta ring-4 ring-brand-action/40;
 }
 
 @media (prefers-color-scheme: dark) {
   .campus-map .leaflet-tile-pane {
-    filter: brightness(0.85);
+    filter: brightness(0.82) contrast(1.06);
   }
 }

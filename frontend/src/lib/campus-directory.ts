@@ -11,7 +11,7 @@ export interface School {
   id: string;
   name: string;
   faculty: string;
-  campus: CampusId | null;
+  campus: CampusId;
   address: string;
   point?: Coordinates;
   aliases?: string;
@@ -81,14 +81,6 @@ export const SCHOOLS: readonly School[] = [
   ...schools("Enfermería", "biomedical", [
     ["nursing", "Enfermería", "Pabellón administrativo · Av. Alcides Carrión 501 B"],
   ]),
-  {
-    id: "agronomy",
-    name: "Agronomía",
-    faculty: "Agronomía",
-    campus: null,
-    address: "Urb. Aurora s/n · al costado del Estadio UNSA",
-    aliases: "Ingeniería Agronómica",
-  },
   ...schools("Ciencias Contables y Financieras", "social", [
     ["accounting", "Contabilidad", "Pabellón de Ciencias Contables y Financieras · Av. Venezuela"],
     ["finance", "Finanzas", "Pabellón de Ciencias Contables y Financieras · Av. Venezuela"],
