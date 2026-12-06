@@ -16,7 +16,7 @@ from app.models.user import User
 from app.schemas.otp import OtpChannel
 from app.services.messaging.gateway import MessagingGatewayProtocol, WhatsAppCloudGateway
 from app.services.messaging.task_queries import assignment_link
-from app.services.messaging.task_text import clean_title, deadline_in_lima, linked_identifier
+from app.services.messaging.task_text import clean_title, deadline_in_lima, evolution_recipient, linked_identifier
 
 logger = logging.getLogger(__name__)
 MAX_ATTEMPTS = 5
@@ -35,7 +35,11 @@ def dispatch_task_reminder(
     db: Session, gateway: MessagingGatewayProtocol, channel: OtpChannel, now: datetime,
 ) -> bool:
     """Lock one eligible assignment and verify the current pairing before delivery."""
-    identifier = linked_identifier(channel)
+    identifier = (
+        evolution_recipient()
+        if channel == "whatsapp" and not isinstance(gateway, WhatsAppCloudGateway)
+        else linked_identifier(channel)
+    )
     due_date = ClassroomAssignment.due_date
     window = (
         literal(1440) if channel == "whatsapp"

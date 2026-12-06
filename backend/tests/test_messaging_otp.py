@@ -102,6 +102,7 @@ def _make_user(
     user.role = "student"
     user.is_active = True
     user.phone_number = phone_number
+    user.whatsapp_lid = None
     user.telegram_chat_id = telegram_chat_id
     return user
 

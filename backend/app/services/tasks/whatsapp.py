@@ -17,7 +17,7 @@ from app.models.user import User
 from app.schemas.academic import CreateManualAssignmentRequest
 from app.schemas.otp import OtpChannel
 from app.schemas.task_parser import ParseTaskRequest
-from app.schemas.webhook import QueuedWhatsAppEvent
+from app.schemas.webhook import QueuedWhatsAppEvent, private_whatsapp_jid
 from app.services.academic.curriculum_resolver import DEFAULT_TERM, normalize_course_text
 from app.services.messaging.gateway import MessagingGatewayProtocol
 from app.services.messaging.task_conversation import (
@@ -32,7 +32,6 @@ from app.services.tasks.task_parser import NLPTaskParserService
 LIMA = ZoneInfo("America/Lima")
 MONTH_ABBREVIATIONS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
 PHONE_JID = re.compile(r"([1-9][0-9]{7,14})(?::[0-9]+)?@s\.whatsapp\.net")
-LID_JID = re.compile(r"[0-9]+(?::[0-9]+)?@lid")
 TaskOutcome = Literal["created", "duplicate", "clarification", "ignored", "listed", "help", "unlinked"]
 
 
@@ -51,14 +50,9 @@ def _extract_direct_sender_and_message(event: QueuedWhatsAppEvent) -> tuple[str,
     key = data.key
     if key.fromMe:
         return None
-    jid = key.remoteJid
-    if LID_JID.fullmatch(jid):
-        alternate = (key.model_extra or {}).get("remoteJidAlt")
-        if not isinstance(alternate, str):
-            return None
-        jid = alternate
-    phone = PHONE_JID.fullmatch(jid)
-    if phone is None:
+    phone = PHONE_JID.fullmatch(key.remoteJid)
+    recipient = f"+{phone[1]}" if phone else private_whatsapp_jid(key.remoteJid)
+    if recipient is None:
         return None
 
     text = data.message.get("conversation")
@@ -70,28 +64,35 @@ def _extract_direct_sender_and_message(event: QueuedWhatsAppEvent) -> tuple[str,
     text = text.strip()
     if not text or len(text) > 2000:
         return None
-    return f"+{phone[1]}", text
+    return recipient, text
+
+
+def _alternate_whatsapp_phone(event: QueuedWhatsAppEvent) -> str | None:
+    alternate = (event.payload.data.key.model_extra or {}).get("remoteJidAlt")
+    phone = PHONE_JID.fullmatch(alternate) if isinstance(alternate, str) else None
+    return f"+{phone[1]}" if phone else None
 
 
 def direct_sender_and_otp(event: QueuedWhatsAppEvent) -> tuple[str, str] | None:
     extracted = _extract_direct_sender_and_message(event)
     if extracted is None:
         return None
-    phone, text = extracted
+    recipient, text = extracted
     if not re.fullmatch(r"[0-9]{6}", text):
         return None
-    return phone, text
+    alternate = _alternate_whatsapp_phone(event) if recipient.endswith("@lid") else None
+    return alternate or recipient, text
 
 
 def direct_sender_and_text(event: QueuedWhatsAppEvent) -> tuple[str, str] | None:
     extracted = _extract_direct_sender_and_message(event)
     if extracted is None:
         return None
-    phone, text = extracted
+    recipient, text = extracted
     # Pairing codes belong to the OTP flow and must never reach the language model.
     if re.fullmatch(r"[0-9]{6}", text):
         return None
-    return phone, text
+    return recipient, text
 
 
 class TaskService:
@@ -108,7 +109,7 @@ class TaskService:
 
     def _find_student(self, channel: OtpChannel, recipient: str, *, lock: bool = False) -> User | None:
         query = select(User).where(
-            linked_identifier(channel) == recipient,
+            linked_identifier(channel, private_whatsapp=recipient.endswith("@lid")) == recipient,
             User.role == "student",
             User.is_active.is_(True),
         )
@@ -266,9 +267,13 @@ class TaskService:
         sender = direct_sender_and_text(event)
         if sender is None:
             return "ignored"
-        phone, text = sender
-        identity = "\0".join((event.payload.instance, phone, event.payload.data.key.id))
-        return await self._create("whatsapp", phone, text, event.received_at, identity)
+        recipient, text = sender
+        if recipient.endswith("@lid") and (alternate := _alternate_whatsapp_phone(event)):
+            with self.db.begin():
+                if self._find_student("whatsapp", recipient) is None:
+                    recipient = alternate
+        identity = "\0".join((event.payload.instance, recipient, event.payload.data.key.id))
+        return await self._create("whatsapp", recipient, text, event.received_at, identity)
 
     async def create_from_telegram(
         self, update_id: int, chat_id: str, text: str, received_at: datetime,
