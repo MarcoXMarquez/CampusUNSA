@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start -H 0.0.0.0 -p 3000",
     "lint": "next lint",
+    "postinstall": "node -e \"const fs=require('fs');if(fs.existsSync('node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs')){fs.mkdirSync('public/data',{recursive:true});fs.copyFileSync('node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs','public/data/maplibre-gl-worker.js');}\"",
     "test": "vitest run",
     "test:e2e": "playwright test"
   },
@@ -17,8 +18,9 @@
     "clsx": "^2.1.0",
     "date-fns": "^4.4.0",
     "konsta": "^4.0.1",
-    "leaflet": "1.9.4",
+    "maplibre-gl": "6.21.0",
     "next": "14.2.35",
+    "pmtiles": "4.5.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "tailwind-merge": "^2.2.2"
@@ -27,7 +29,6 @@
     "@playwright/test": "1.55.1",
     "@testing-library/jest-dom": "^6.4.2",
     "@testing-library/react": "^14.2.1",
-    "@types/leaflet": "1.9.21",
     "@types/node": "^20.11.30",
     "@types/react": "^18.2.69",
     "@types/react-dom": "^18.2.22",

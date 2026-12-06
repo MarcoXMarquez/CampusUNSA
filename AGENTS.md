@@ -21,7 +21,7 @@ All tool-specific configuration files act as direct shims pointing back to the d
 ## 2. Technology Stack
 
 * **Backend:** Python 3.11, FastAPI, SQLAlchemy 2.0, Pydantic v2, Alembic, Pytest.
-* **Frontend:** Next.js 14, React 18, TypeScript, Tailwind CSS, Konsta UI v4, Phosphor Icons, date-fns, Vitest, React Testing Library.
+* **Frontend:** Next.js 14, React 18, TypeScript, Tailwind CSS, Konsta UI v4, MapLibre GL JS + PMTiles, Phosphor Icons, date-fns, Vitest, React Testing Library.
 * **Database & Cache:** PostgreSQL 16 (relational ACID), Redis 7 (TTL caching for OTP and event queues).
 * **Messaging Gateway:** Evolution API (Node.js / Baileys).
 * **Infrastructure:** Docker Compose, GitHub Actions CI.
@@ -238,3 +238,9 @@ Before assuming requirements or designing contracts, consult formal documents in
 * **Design System:** [docs/design/DESIGN.md](docs/design/DESIGN.md)
 * **Palette and Typography:** [docs/design/apple-ios-palette-guideline.md](docs/design/apple-ios-palette-guideline.md)
 * **Surface and Elevation:** [docs/design/surface-elevation-guideline.md](docs/design/surface-elevation-guideline.md)
+* **Campus Navigation Architecture:** [docs/navigation.md](docs/navigation.md)
+
+### 6.1 Campus Navigation Engineering Directives
+* **Zero External Tiles or Routing APIs:** Campus maps MUST use MapLibre GL JS with the self-hosted Protomaps PMTiles archive (`frontend/public/data/unsa-arequipa.pmtiles`) and the client-side pedestrian graph (`frontend/public/data/unsa-walk-graph.json`) behind the `Router` interface (`frontend/src/lib/nav/graph.ts`). Do not query `tile.openstreetmap.org` or paid/keyed routing services.
+* **Privacy and Foreground-Only Tracking:** User coordinates must remain strictly on-device. Geolocation, compass listeners, Screen Wake Lock, and speech synthesis MUST stop immediately on exit, unmount, `visibilitychange` (`hidden`), or `pagehide`, prompting explicit resumption on return.
+* **MapLibre Style Tokens:** Keep MapLibre vector style JSON files under `frontend/public/data/` (never hardcode hex literals inside `frontend/src/components/`) and keep `frontend/public/data/maplibre-gl-worker.js` synchronized via the `postinstall` script.
