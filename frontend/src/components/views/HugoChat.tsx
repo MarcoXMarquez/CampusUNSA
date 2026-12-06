@@ -109,6 +109,7 @@ export function HugoChat({
   const [turns, setTurns] = useState<Turn[]>([]);
   const [menuOpen, setMenuOpen] = useState(false);
   const [ghostIndex, setGhostIndex] = useState(0);
+  const [inputFocused, setInputFocused] = useState(false);
 
   const menuMotion = useOverlayMotion(menuOpen);
   const nextId = useRef(1);
@@ -132,6 +133,12 @@ export function HugoChat({
       log.current.scrollTop = latestMessage.current.offsetTop;
     }
   }, [turns]);
+
+  useEffect(() => {
+    if (isKeyboardOpen && log.current) {
+      log.current.scrollTop = log.current.scrollHeight;
+    }
+  }, [isKeyboardOpen]);
 
   useEffect(() => {
     if (draft) return;
@@ -325,15 +332,24 @@ export function HugoChat({
         className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain focus-visible:outline-offset-2"
       >
         {turns.length === 0 ? (
-          <div className="flex min-h-full flex-col items-center justify-center px-5 pb-7 text-center">
-            <HugoPenguinIcon size={72} className="text-brand-action" />
+          <div
+            className={`flex min-h-full flex-col items-center justify-center px-5 text-center ${
+              isKeyboardOpen ? "pb-2" : "pb-7"
+            }`}
+          >
+            <HugoPenguinIcon
+              size={isKeyboardOpen ? 48 : 72}
+              className="text-brand-action"
+            />
             <h2
               id="hugo-chat-heading"
-              className="mt-3.5 text-ios-title-1 font-extrabold tracking-tight text-ink-primary"
+              className={`${
+                isKeyboardOpen ? "mt-2 text-ios-title-2" : "mt-3.5 text-ios-title-1"
+              } font-extrabold tracking-tight text-ink-primary`}
             >
               {m.emptyTitle}
             </h2>
-            <p className="mt-1.5 max-w-[26ch] text-ios-callout text-ink-secondary">
+            <p className="mt-1 max-w-[26ch] text-ios-callout text-ink-secondary">
               {m.emptySubtitle}
             </p>
           </div>
@@ -505,7 +521,7 @@ export function HugoChat({
         ref={menuContainer}
         className={`relative shrink-0 pt-2 ${
           isKeyboardOpen
-            ? "pb-[calc(env(safe-area-inset-bottom)+0.75rem)]"
+            ? "pb-2.5"
             : "pb-[calc(env(safe-area-inset-bottom)+5.75rem)]"
         }`}
       >
@@ -613,13 +629,17 @@ export function HugoChat({
               placeholder={m.placeholder}
               aria-label={m.question}
               className="h-full w-full rounded-full bg-transparent pl-4 pr-[52px] text-ios-body text-ink-primary placeholder:text-transparent outline-none"
+              onFocus={() => setInputFocused(true)}
+              onBlur={() => setInputFocused(false)}
               onChange={(event) => setDraft(event.currentTarget.value)}
             />
             {!draft && (
               <>
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-y-0 left-4 right-[52px] flex items-center overflow-hidden text-ios-body text-ink-secondary"
+                  className={`pointer-events-none absolute inset-y-0 left-4 right-[52px] flex items-center overflow-hidden text-ios-body text-ink-secondary transition-opacity ${
+                    inputFocused ? "opacity-50" : "opacity-100"
+                  }`}
                 >
                   <span ref={ghostTextRef} className="truncate">
                     {currentGhost}
@@ -628,6 +648,7 @@ export function HugoChat({
                 <button
                   type="button"
                   aria-label={m.useSuggestionAria}
+                  onMouseDown={(event) => event.preventDefault()}
                   onClick={applyGhostSuggestion}
                   className="absolute top-0.5 right-1 flex size-11 items-center justify-center rounded-full text-brand-action"
                 >

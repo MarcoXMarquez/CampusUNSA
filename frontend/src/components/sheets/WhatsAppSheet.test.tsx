@@ -307,4 +307,50 @@ describe("WhatsAppSheet omnichannel OTP linking", () => {
 
     expect(mockGenerateMessagingOtp).toHaveBeenCalledTimes(2);
   });
+
+  it("supports Cancelar, Cerrar (X), Escape, swipe-down dismissal, and resets inputs across channel tabs", async () => {
+    const onClose = vi.fn();
+    mockGenerateMessagingOtp
+      .mockResolvedValueOnce({
+        channel: "whatsapp",
+        otp_code: "482910",
+        expires_in_seconds: 300,
+        expires_at: "2026-12-06T20:00:00Z",
+        deep_link_url: "https://wa.me/51954123456?text=482910",
+        status: "PENDING",
+      })
+      .mockResolvedValueOnce({
+        channel: "telegram",
+        otp_code: "739104",
+        expires_in_seconds: 300,
+        expires_at: "2026-12-06T20:00:00Z",
+        deep_link_url: "https://t.me/CampusUNSABot?start=739104",
+        status: "PENDING",
+      });
+
+    render(
+      <WhatsAppSheet opened={true} onClose={onClose} token="jwt-student-1" />
+    );
+
+    const identifierInput = (await screen.findByLabelText(/Número de WhatsApp/i)) as HTMLInputElement;
+    fireEvent.change(identifierInput, { target: { value: "+51951222333" } });
+    expect(identifierInput.value).toBe("+51951222333");
+
+    fireEvent.click(screen.getByRole("tab", { name: /Telegram/i }));
+    const telegramInput = (await screen.findByLabelText(/ID de chat de Telegram/i)) as HTMLInputElement;
+    expect(telegramInput.value).toBe("");
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cerrar" }));
+    fireEvent.keyDown(window, { key: "Escape" });
+
+    const dialog = screen.getByRole("dialog", { name: /Asistente de Mensajería/i });
+    const handle = dialog.querySelector('[data-sheet-handle="true"]') as HTMLElement;
+    expect(handle).toBeTruthy();
+    fireEvent.touchStart(handle, { touches: [{ clientX: 120, clientY: 80 }] });
+    fireEvent.touchMove(handle, { touches: [{ clientX: 120, clientY: 220 }] });
+    fireEvent.touchEnd(handle);
+
+    expect(onClose).toHaveBeenCalledTimes(4);
+  });
 });

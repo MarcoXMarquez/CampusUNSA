@@ -196,4 +196,13 @@ describe("HugoChat", () => {
       { role: "assistant", text: expect.stringContaining("reglamentos oficiales") },
     ]);
   });
+
+  it("switches to compact layout without dead bottom safe-area padding when virtual keyboard is open", () => {
+    const { container } = render(
+      <HugoChat token="institutional" isOnline isKeyboardOpen onSignIn={vi.fn()} />
+    );
+    const composerWrapper = container.querySelector(".pb-2\\.5");
+    expect(composerWrapper).not.toBeNull();
+    expect(screen.getByRole("heading", { name: "¿En qué te ayudo?" })).toBeVisible();
+  });
 });

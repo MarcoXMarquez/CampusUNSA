@@ -508,7 +508,7 @@ describe("HorarioView component (Redesigned layout)", () => {
     });
   });
 
-  it("supports ArrowLeft/ArrowRight keyboard navigation on the day strip and undoable session deletion in Editar horario", () => {
+  it("supports ArrowLeft/ArrowRight keyboard navigation on the day strip and undoable session deletion in Editar horario", async () => {
     render(
       <HorarioView
         courses={[baseLinkedCourse]}
@@ -555,5 +555,22 @@ describe("HorarioView component (Redesigned layout)", () => {
 
     fireEvent.click(within(dialog).getByRole("button", { name: "Deshacer" }));
     expect(within(dialog).getByText("2 sesiones")).toBeDefined();
+
+    const timeInputs = dialog.querySelectorAll('input[type="time"]');
+    expect(timeInputs.length).toBeGreaterThanOrEqual(2);
+    expect(timeInputs[0].className).toContain("ios-time-input");
+
+    await waitFor(() => {
+      expect(dialog.parentElement?.className).toContain("schedule-open");
+    });
+
+    const handle = dialog.querySelector('[data-sheet-handle="true"]') as HTMLElement;
+    expect(handle).toBeTruthy();
+    fireEvent.touchStart(handle, { touches: [{ clientX: 120, clientY: 80 }] });
+    fireEvent.touchMove(handle, { touches: [{ clientX: 120, clientY: 220 }] });
+    fireEvent.touchEnd(handle);
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog", { name: /Editar horario/i })).toBeNull();
+    });
   });
 });
