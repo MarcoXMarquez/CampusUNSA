@@ -8,11 +8,15 @@ export const settingsMessages = {
   institutionalAccess: "Acceso exclusivo con cuenta @unsa.edu.pe",
   verifiedBadge: "Verificado",
   hub: {
+    connectionsSection: "Conexiones",
+    preferencesSection: "Preferencias",
     platforms: "Plataformas académicas",
+    platformsSubtitle: "Classroom y DUTIC",
     platformsActive: (count: number) =>
       count === 1 ? "1 activa" : `${count} activas`,
     platformsConnect: "Conectar",
     messaging: "Mensajería vinculada",
+    messagingSubtitle: "Hugo por chat",
     messagingUnlinked: "Vincular",
     secretariat: "Secretaría",
     secretariatStudentSub: "Mis trámites y solicitudes",
@@ -20,16 +24,22 @@ export const settingsMessages = {
     secretariatActiveCount: (count: number) =>
       count === 1 ? "1 en curso" : `${count} en curso`,
     notificationsAndAppearance: "Notificaciones y apariencia",
+    notificationsSummaryActive: (glassPercent: number) =>
+      `Alertas activas · Vidrio ${glassPercent}%`,
+    notificationsSummaryInactive: (glassPercent: number) =>
+      `Alertas desactivadas · Vidrio ${glassPercent}%`,
     accountAndData: "Cuenta y datos",
+    accountSubtitle: "Perfil, correo y datos sincronizados",
   },
   platforms: {
-    title: "Plataformas académicas",
+    title: "Plataformas",
     classroomTitle: "Google Classroom",
     classroomSubtitle: "Sincronización de cursos y tareas",
     moodleTitle: "DUTIC · Aula Virtual",
     moodleSubscribedSubtitle: "Calendario iCal de Moodle suscrito",
     moodleEmptySubtitle: "Conecta tu enlace iCal de Moodle",
     updateIcalAction: "Actualizar enlace iCal",
+    updateIcalSubtitle: "Vuelve a generar tu enlace privado",
     statusActive: "Conectado",
     statusSubscribed: "Suscrito",
     statusNeedsReauth: "Reconectar",
@@ -39,7 +49,7 @@ export const settingsMessages = {
       "Tus cursos y entregas se sincronizan automáticamente con tu cuenta institucional @unsa.edu.pe.",
   },
   messaging: {
-    title: "Mensajería vinculada",
+    title: "Mensajería",
     heroTitle: "Conecta tus canales con Hugo",
     heroDescription:
       "Recibe recordatorios de entregas y registra tareas personales enviando un mensaje por WhatsApp o Telegram.",
@@ -48,11 +58,12 @@ export const settingsMessages = {
     whatsappTitle: "WhatsApp",
     telegramTitle: "Telegram",
     activePrefix: "Activo",
-    unlinkedSubtitle: "Sin vincular · Toca para configurar",
+    unlinkedPill: "Sin vincular",
+    tapToConfigure: "Toca para configurar",
     telegramActiveHint: "Canal conectado con Hugo",
   },
   notifications: {
-    title: "Notificaciones y apariencia",
+    title: "Notificaciones",
   },
   account: {
     title: "Cuenta y datos",
@@ -71,6 +82,21 @@ export const settingsMessages = {
     removing: "Borrando...",
     signOut: "Cerrar sesión",
     version: "CampusUNSA v1.0",
+  },
+  confirmDialogs: {
+    cancel: "Cancelar",
+    clearTasksTitle: "Borrar tareas sincronizadas",
+    clearTasksBody:
+      "Se eliminarán las entregas importadas de Classroom y DUTIC. Tus tareas personales no se tocan.",
+    clearTasksConfirm: "Borrar tareas",
+    clearCoursesTitle: "Borrar cursos sincronizados",
+    clearCoursesBody:
+      "Se reiniciarán tus asignaturas y horarios importados. Podrás volver a sincronizarlos.",
+    clearCoursesConfirm: "Borrar cursos",
+    signOutTitle: "¿Cerrar sesión?",
+    signOutBody:
+      "Tendrás que ingresar de nuevo con tu cuenta institucional.",
+    signOutConfirm: "Cerrar sesión",
   },
   editProfile: {
     title: "Editar perfil",

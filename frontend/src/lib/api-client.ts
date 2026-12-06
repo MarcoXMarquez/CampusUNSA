@@ -850,10 +850,17 @@ export function setRegulationStatus(token: string, id: string, active: boolean):
   return requestRegulations(token, `/documents/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify({ active }) });
 }
 
+export interface PushReminderPreferences {
+  remind_24h: boolean;
+  remind_1h: boolean;
+  remind_15m: boolean;
+}
+
 export interface PushConfigPayload {
   configured: boolean;
   public_key: string | null;
   subscription_count: number;
+  preferences?: PushReminderPreferences;
 }
 
 export interface PushSubscriptionPayload {
@@ -896,6 +903,16 @@ async function requestPush<T>(token: string, path: string, options: RequestInit 
 
 export function fetchPushConfig(token: string): Promise<PushConfigPayload> {
   return requestPush(token, "/config");
+}
+
+export function updatePushPreferences(
+  token: string,
+  preferences: PushReminderPreferences,
+): Promise<PushReminderPreferences> {
+  return requestPush(token, "/preferences", {
+    method: "PATCH",
+    body: JSON.stringify(preferences),
+  });
 }
 
 export function registerPushSubscription(

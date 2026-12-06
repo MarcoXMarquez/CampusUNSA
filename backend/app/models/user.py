@@ -82,6 +82,24 @@ class User(Base):
         server_default=text("false"),
         nullable=False,
     )
+    push_remind_24h: Mapped[bool] = mapped_column(
+        Boolean,
+        default=True,
+        server_default=text("true"),
+        nullable=False,
+    )
+    push_remind_1h: Mapped[bool] = mapped_column(
+        Boolean,
+        default=True,
+        server_default=text("true"),
+        nullable=False,
+    )
+    push_remind_15m: Mapped[bool] = mapped_column(
+        Boolean,
+        default=True,
+        server_default=text("true"),
+        nullable=False,
+    )
     password_hash: Mapped[Optional[str]] = mapped_column(
         String(255),
         nullable=True,

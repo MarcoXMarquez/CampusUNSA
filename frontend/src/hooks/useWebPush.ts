@@ -6,6 +6,8 @@ import {
   registerPushSubscription,
   sendTestPushNotification,
   unregisterPushSubscription,
+  updatePushPreferences,
+  type PushReminderPreferences,
 } from "@/lib/api-client";
 import { pushMessages } from "@/lib/messages/push-messages";
 import {
@@ -34,18 +36,31 @@ export interface UseWebPushState {
   status: WebPushStatus;
   busy: boolean;
   testing: boolean;
+  savingPreferences: boolean;
+  preferences: PushReminderPreferences;
   feedback: string | null;
   error: string | null;
   enable: () => Promise<void>;
   disable: () => Promise<void>;
   sendTest: () => Promise<void>;
+  toggleWindow: (key: keyof PushReminderPreferences) => Promise<void>;
 }
+
+const DEFAULT_PUSH_PREFERENCES: PushReminderPreferences = {
+  remind_24h: true,
+  remind_1h: true,
+  remind_15m: true,
+};
 
 export function useWebPush({ token, isOnline }: UseWebPushOptions): UseWebPushState {
   const [status, setStatus] = useState<WebPushStatus>("loading");
   const [publicKey, setPublicKey] = useState<string | null>(null);
   const [busy, setBusy] = useState<boolean>(false);
   const [testing, setTesting] = useState<boolean>(false);
+  const [savingPreferences, setSavingPreferences] = useState<boolean>(false);
+  const [preferences, setPreferences] = useState<PushReminderPreferences>(
+    DEFAULT_PUSH_PREFERENCES
+  );
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -70,6 +85,9 @@ export function useWebPush({ token, isOnline }: UseWebPushOptions): UseWebPushSt
     try {
       if (isOnline) {
         const cfg = await fetchPushConfig(token);
+        if (cfg.preferences) {
+          setPreferences(cfg.preferences);
+        }
         if (!cfg.configured || !cfg.public_key) {
           setPublicKey(null);
           setStatus("unconfigured");
@@ -187,14 +205,44 @@ export function useWebPush({ token, isOnline }: UseWebPushOptions): UseWebPushSt
     }
   }, [token, isOnline]);
 
+  const toggleWindow = useCallback(
+    async (key: keyof PushReminderPreferences) => {
+      if (!token || !isOnline) {
+        setError(pushMessages.offlineHint);
+        return;
+      }
+      const previous = preferences;
+      const next: PushReminderPreferences = {
+        ...previous,
+        [key]: !previous[key],
+      };
+      setPreferences(next);
+      setSavingPreferences(true);
+      setError(null);
+      try {
+        const saved = await updatePushPreferences(token, next);
+        setPreferences(saved);
+      } catch (err: unknown) {
+        setPreferences(previous);
+        setError(err instanceof Error ? err.message : pushMessages.preferencesError);
+      } finally {
+        setSavingPreferences(false);
+      }
+    },
+    [token, isOnline, preferences]
+  );
+
   return {
     status,
     busy,
     testing,
+    savingPreferences,
+    preferences,
     feedback,
     error,
     enable,
     disable,
     sendTest,
+    toggleWindow,
   };
 }

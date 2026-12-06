@@ -54,11 +54,13 @@ describe("AjustesView (Tu personal profile hub)", () => {
     expect(screen.getByText("@marquez.mh")).toBeDefined();
     expect(screen.getByText("mmarquezhe@unsa.edu.pe")).toBeDefined();
 
+    expect(screen.getByText("Conexiones")).toBeDefined();
+    expect(screen.getByText("Preferencias")).toBeDefined();
     expect(screen.getByText("Plataformas académicas")).toBeDefined();
     expect(screen.getByText("Mensajería vinculada")).toBeDefined();
     expect(screen.getByRole("button", { name: "Secretaría" })).toBeDefined();
     expect(screen.getByText("Notificaciones y apariencia")).toBeDefined();
-    expect(screen.getAllByRole("button", { name: "Cuenta y datos" })).toHaveLength(2);
+    expect(screen.getByRole("button", { name: /Cuenta y datos/i })).toBeDefined();
 
     expect(screen.queryByText("Campus Ingenierias")).toBeNull();
     expect(screen.queryByText("FastAPI Core")).toBeNull();
@@ -82,9 +84,31 @@ describe("AjustesView (Tu personal profile hub)", () => {
     expect(screen.getByRole("slider", { name: "Intensidad de Liquid Glass" })).toBeDefined();
     fireEvent.click(screen.getByRole("button", { name: "Tú" }));
 
-    fireEvent.click(screen.getAllByRole("button", { name: "Cuenta y datos" })[0]);
+    fireEvent.click(screen.getByRole("button", { name: /Cuenta y datos/i }));
     expect(screen.getByText("Datos sincronizados")).toBeDefined();
     expect(screen.getByText("Cerrar sesión")).toBeDefined();
+  });
+
+  it("opens confirmation sheet before clearing synced tasks or signing out", async () => {
+    const onClearTasks = vi.fn().mockResolvedValue(undefined);
+    const onLogout = vi.fn();
+    renderTuView({ onClearTasks, onLogout });
+
+    fireEvent.click(screen.getByRole("button", { name: /Cuenta y datos/i }));
+    fireEvent.click(screen.getByText("Borrar tareas sincronizadas"));
+    expect(onClearTasks).not.toHaveBeenCalled();
+
+    const clearDialog = screen.getByRole("dialog", { name: "Borrar tareas sincronizadas" });
+    expect(clearDialog).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Borrar tareas" }));
+    await waitFor(() => expect(onClearTasks).toHaveBeenCalledTimes(1));
+
+    fireEvent.click(screen.getByRole("button", { name: "Cerrar sesión" }));
+    expect(onLogout).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog", { name: "¿Cerrar sesión?" })).toBeDefined();
+    const confirmButtons = screen.getAllByRole("button", { name: "Cerrar sesión" });
+    fireEvent.click(confirmButtons[confirmButtons.length - 1]);
+    expect(onLogout).toHaveBeenCalledTimes(1);
   });
 
   it("invokes onOpenSecretariat when Secretaria row is clicked", () => {
@@ -126,7 +150,7 @@ describe("AjustesView (Tu personal profile hub)", () => {
     const onChangePassword = vi.fn().mockResolvedValue(undefined);
     renderTuView({ onChangePassword });
 
-    fireEvent.click(screen.getAllByRole("button", { name: "Cuenta y datos" })[0]);
+    fireEvent.click(screen.getByRole("button", { name: /Cuenta y datos/i }));
     fireEvent.click(screen.getByText("Cambiar contraseña"));
 
     expect(screen.getByRole("dialog", { name: "Cambiar contraseña" })).toBeDefined();

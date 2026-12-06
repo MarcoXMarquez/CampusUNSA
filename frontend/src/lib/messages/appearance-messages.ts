@@ -7,14 +7,14 @@ export const appearanceMessages = {
   liquidGlassAria: "Intensidad de Liquid Glass",
   liquidGlassDescription:
     "Ajusta el equilibrio entre transparencia líquida y legibilidad esmerilada de la barra.",
+  previewLabel: "Vista previa",
   minLabel: "Esmerilado",
   midLabel: "Equilibrado",
   maxLabel: "Cristalino",
   resetAction: "Restablecer",
   levelLabel: (intensity: number): string => {
-    if (intensity <= 20) return "Esmerilado";
-    if (intensity >= 80) return "Cristalino";
-    if (intensity === 50) return "Equilibrado";
-    return "Personalizado";
+    if (intensity < 34) return "Esmerilado";
+    if (intensity < 67) return "Equilibrado";
+    return "Cristalino";
   },
 } as const;
