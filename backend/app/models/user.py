@@ -220,7 +220,7 @@ class UserProfile(Base):
         nullable=True,
     )
     avatar_url: Mapped[Optional[str]] = mapped_column(
-        String(500),
+        Text,
         nullable=True,
     )
 

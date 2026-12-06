@@ -21,10 +21,12 @@ from app.core.security import (
 )
 from app.models.user import User, UserProfile
 from app.schemas.auth import (
+    ChangePasswordRequest,
     EmailLoginRequest,
     GoogleAuthRequest,
     SetCredentialsRequest,
     TokenResponse,
+    UpdateProfileRequest,
     UserResponse,
 )
 from app.schemas.classroom import (
@@ -507,6 +509,141 @@ def get_my_profile(
     """
     Returns the profile and authentication claims of the currently logged-in user.
     """
+    return _serialize_user(current_user)
+
+
+_ALLOWED_AVATAR_DATA_PREFIXES = (
+    "data:image/webp;base64,",
+    "data:image/jpeg;base64,",
+    "data:image/png;base64,",
+)
+
+
+def _validate_avatar_url(raw_avatar_url: str) -> Optional[str]:
+    cleaned = raw_avatar_url.strip()
+    if not cleaned:
+        return None
+    if cleaned.startswith("https://") or cleaned.startswith(_ALLOWED_AVATAR_DATA_PREFIXES):
+        return cleaned
+    raise HTTPException(
+        status_code=status.HTTP_400_BAD_REQUEST,
+        detail={
+            "code": "INVALID_AVATAR_URL",
+            "message": "Avatar must be an https URL or a PNG, JPEG, or WebP data URI.",
+        },
+    )
+
+
+@router.patch("/me", response_model=UserResponse)
+def update_my_profile(
+    payload: UpdateProfileRequest,
+    current_user: User = Depends(_resolve_authenticated_user),
+    db: Session = Depends(get_db),
+) -> UserResponse:
+    """
+    Updates the authenticated user's visible name, unique username, or avatar image.
+    """
+    if current_user.profile is None:
+        fallback_name = current_user.email.split("@")[0]
+        profile = UserProfile(user_id=current_user.id, full_name=fallback_name)
+        current_user.profile = profile
+        db.add(profile)
+
+    if payload.full_name is not None:
+        cleaned_name = payload.full_name.strip()
+        if not cleaned_name:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail={
+                    "code": "INVALID_FULL_NAME",
+                    "message": "Visible name must not be empty.",
+                },
+            )
+        current_user.profile.full_name = cleaned_name
+
+    if payload.username is not None:
+        cleaned_username = payload.username.strip().lstrip("@").lower()
+        if not USERNAME_PATTERN.match(cleaned_username):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail={
+                    "code": "INVALID_USERNAME",
+                    "message": (
+                        "Username must be 3-32 characters using letters, numbers, "
+                        "dots, hyphens, or underscores."
+                    ),
+                },
+            )
+        existing_owner = (
+            db.query(User)
+            .filter(func.lower(User.username) == cleaned_username, User.id != current_user.id)
+            .first()
+        )
+        if existing_owner is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail={
+                    "code": "USERNAME_TAKEN",
+                    "message": "That username is already assigned to another account.",
+                },
+            )
+        current_user.username = cleaned_username
+
+    if payload.avatar_url is not None:
+        current_user.profile.avatar_url = _validate_avatar_url(payload.avatar_url)
+
+    db.commit()
+    db.refresh(current_user)
+    return _serialize_user(current_user)
+
+
+@router.post("/password", response_model=UserResponse)
+def change_account_password(
+    payload: ChangePasswordRequest,
+    current_user: User = Depends(_resolve_authenticated_user),
+    db: Session = Depends(get_db),
+) -> UserResponse:
+    """
+    Updates or sets the authenticated user's account password.
+    Requires verifying the current password whenever a password hash already exists.
+    """
+    if not getattr(current_user, "email_verified", False):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "code": "EMAIL_NOT_VERIFIED",
+                "message": "Verify ownership with Google Workspace before setting local credentials.",
+            },
+        )
+
+    if current_user.password_hash:
+        current_pw = (payload.current_password or "").strip()
+        if not current_pw or not verify_password(current_pw, current_user.password_hash):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail={
+                    "code": "INVALID_CURRENT_PASSWORD",
+                    "message": "Current password is incorrect.",
+                },
+            )
+
+    cleaned_new_password = payload.new_password.strip()
+    if len(cleaned_new_password) < 8:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={
+                "code": "WEAK_PASSWORD",
+                "message": "Password must be at least 8 characters long",
+            },
+        )
+
+    if settings.ENVIRONMENT.strip().lower() == "performance":
+        current_user.password_hash = hash_password(cleaned_new_password, iterations=1_000)
+    else:
+        current_user.password_hash = hash_password(cleaned_new_password)
+
+    db.commit()
+    db.refresh(current_user)
     return _serialize_user(current_user)
 
 

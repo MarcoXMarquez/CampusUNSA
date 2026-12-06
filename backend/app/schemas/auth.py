@@ -38,6 +38,23 @@ class SetCredentialsRequest(BaseModel):
     password: str = Field(..., min_length=8, max_length=128)
 
 
+class UpdateProfileRequest(BaseModel):
+    """
+    Payload sent by an authenticated user to update visible profile attributes.
+    """
+    full_name: Optional[str] = Field(default=None, max_length=255)
+    username: Optional[str] = Field(default=None, max_length=33)
+    avatar_url: Optional[str] = Field(default=None, max_length=100_000)
+
+
+class ChangePasswordRequest(BaseModel):
+    """
+    Payload sent by an authenticated user to set or update their account password.
+    """
+    current_password: Optional[str] = Field(default=None, max_length=128)
+    new_password: str = Field(..., min_length=8, max_length=128)
+
+
 class UserResponse(BaseModel):
     """
     Standard serialized representation of an authenticated User.
