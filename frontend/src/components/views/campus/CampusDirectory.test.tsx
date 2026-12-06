@@ -1,53 +1,97 @@
 import React from "react";
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CampusDirectory } from "./CampusDirectory";
 
 vi.mock("./CampusMap", () => ({
   CampusMap: ({ selected }: { selected: { label: string } | null }) => (
-    <div data-testid="map">{selected?.label}</div>
+    <div data-testid="map">{selected?.label ?? "all"}</div>
   ),
 }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 function search(value: string) {
   fireEvent.change(screen.getByRole("searchbox"), { target: { value } });
 }
 
 describe("CampusDirectory", () => {
-  it("offers all three campuses and shows their addresses without a session", () => {
+  it("renders area filter chips with counts, omits Directorio oficial and Agronomia, and filters by campus", () => {
     render(<CampusDirectory isOnline onBack={vi.fn()} />);
-    for (const campus of ["Ingenierías", "Biomédicas", "Sociales"]) {
-      expect(screen.getByRole("button", { name: campus })).toBeEnabled();
-    }
-    expect(within(screen.getByRole("region", { name: "Escuelas profesionales" })).getAllByRole("listitem")).toHaveLength(49);
-    fireEvent.click(screen.getByRole("button", { name: "Biomédicas" }));
-    expect(screen.getByRole("button", { name: "Biomédicas" })).toHaveAttribute("aria-pressed", "true");
+
+    expect(screen.queryByText(/directorio oficial/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/agronomía/i)).not.toBeInTheDocument();
+
+    const filterGroup = screen.getByRole("group", { name: "Filtrar por área" });
+    expect(within(filterGroup).getByRole("button", { name: /Todas.*48/i })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+    expect(within(filterGroup).getByRole("button", { name: /Ingenierías.*28/i })).toBeEnabled();
+    expect(within(filterGroup).getByRole("button", { name: /Biomédicas.*5/i })).toBeEnabled();
+    expect(within(filterGroup).getByRole("button", { name: /Sociales.*15/i })).toBeEnabled();
+
+    expect(screen.getAllByRole("listitem")).toHaveLength(48);
+
+    fireEvent.click(within(filterGroup).getByRole("button", { name: /Biomédicas/i }));
+    expect(within(filterGroup).getByRole("button", { name: /Biomédicas/i })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
     expect(screen.getByTestId("map")).toHaveTextContent("Biomédicas");
-    expect(screen.getByText("Av. Daniel Alcides Carrión s/n")).toBeInTheDocument();
+    expect(screen.getAllByRole("listitem")).toHaveLength(5);
     expect(screen.queryByRole("button", { name: /ingeniería de sistemas/i })).not.toBeInTheDocument();
   });
 
-  it("finds schools with accent-insensitive queries and selects their map location", () => {
+  it("expands a school inline with pending Como llegar modal and Copiar direccion action", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+
     render(<CampusDirectory isOnline onBack={vi.fn()} />);
     search("  ingenieria   SISTEMAS ");
-    fireEvent.click(screen.getByRole("button", { name: /ingeniería de sistemas/i }));
+
+    const schoolRow = screen.getByRole("button", { name: /ingeniería de sistemas/i });
+    expect(schoolRow).toHaveAttribute("aria-expanded", "false");
+
+    fireEvent.click(schoolRow);
+    expect(schoolRow).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByTestId("map")).toHaveTextContent("Ingeniería de Sistemas");
-    expect(screen.getByRole("heading", { name: "Ingeniería de Sistemas" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Cómo llegar" }));
+    expect(screen.getByRole("dialog", { name: "Cómo llegar" })).toBeInTheDocument();
+    expect(screen.getByText("Pendiente de implementación.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Cerrar" }));
+    expect(screen.queryByRole("dialog", { name: "Cómo llegar" })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Copiar dirección" }));
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalledWith("Av. Independencia con calle Paucarpata");
+      expect(screen.getByRole("button", { name: "Copiado" })).toBeInTheDocument();
+    });
+
+    // Tapping expanded row collapses it and clears map selection
+    fireEvent.click(schoolRow);
+    expect(schoolRow).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByTestId("map")).toHaveTextContent("all");
   });
 
-  it("keeps the official Agronomy address available offline and clears an empty search", () => {
+  it("keeps search functional offline and clears empty search queries", () => {
     render(<CampusDirectory isOnline={false} onBack={vi.fn()} />);
     expect(screen.getByText(/sin conexión/i)).toBeInTheDocument();
     expect(screen.queryByTestId("map")).not.toBeInTheDocument();
+
     search("zzzz");
-    expect(screen.getByText(/no encontramos escuelas/i)).toBeInTheDocument();
+    expect(screen.getByText("No hay escuelas que coincidan con tu búsqueda.")).toBeInTheDocument();
+
     fireEvent.click(screen.getByRole("button", { name: "Borrar búsqueda" }));
-    search("agronomia");
-    const result = screen.getByRole("button", { name: /agronomía/i });
-    expect(within(result).getByText(/urb\. aurora/i)).toBeInTheDocument();
+    expect(screen.getAllByRole("listitem")).toHaveLength(48);
   });
 
   it("leaves the directory through its back control", () => {
