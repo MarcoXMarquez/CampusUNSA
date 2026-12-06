@@ -86,6 +86,8 @@ export const settingsMessages = {
     savedNotice: "Perfil actualizado correctamente",
     errorFallback: "No se pudo actualizar tu perfil.",
     emptyNameError: "Ingresa tu nombre visible.",
+    invalidUsernameError:
+      "Usa entre 3 y 32 caracteres (letras, números, puntos, guiones o guion bajo).",
     photoProcessingError: "No se pudo procesar la imagen seleccionada.",
   },
   changePassword: {

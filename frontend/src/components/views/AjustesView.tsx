@@ -285,7 +285,7 @@ export function AjustesView({
               <button
                 type="button"
                 onClick={() => setSubScreen("platforms")}
-                className="interactive-surface flex min-h-13 w-full items-center gap-3 px-4 py-3 text-left"
+                className="interactive-surface flex min-h-[52px] w-full items-center gap-3 px-4 py-3 text-left"
               >
                 <GraduationCap
                   size={22}
@@ -309,7 +309,7 @@ export function AjustesView({
               <button
                 type="button"
                 onClick={() => setSubScreen("messaging")}
-                className="interactive-surface flex min-h-13 w-full items-center gap-3 border-t border-subtle px-4 py-3 text-left"
+                className="interactive-surface flex min-h-[52px] w-full items-center gap-3 border-t border-subtle px-4 py-3 text-left"
               >
                 <ChatCircleDots
                   size={22}
@@ -341,7 +341,7 @@ export function AjustesView({
                   type="button"
                   aria-label={messages.hub.secretariat}
                   onClick={onOpenSecretariat}
-                  className="interactive-surface flex min-h-13 w-full items-center gap-3 border-t border-subtle px-4 py-3 text-left"
+                  className="interactive-surface flex min-h-[52px] w-full items-center gap-3 border-t border-subtle px-4 py-3 text-left"
                 >
                   <FileText
                     size={22}
@@ -373,7 +373,7 @@ export function AjustesView({
               <button
                 type="button"
                 onClick={() => setSubScreen("notifications")}
-                className="interactive-surface flex min-h-13 w-full items-center gap-3 px-4 py-3 text-left"
+                className="interactive-surface flex min-h-[52px] w-full items-center gap-3 px-4 py-3 text-left"
               >
                 <Bell
                   size={22}
@@ -395,7 +395,7 @@ export function AjustesView({
               <button
                 type="button"
                 onClick={() => setSubScreen("account")}
-                className="interactive-surface flex min-h-13 w-full items-center gap-3 border-t border-subtle px-4 py-3 text-left"
+                className="interactive-surface flex min-h-[52px] w-full items-center gap-3 border-t border-subtle px-4 py-3 text-left"
               >
                 <User
                   size={22}
@@ -508,7 +508,7 @@ export function AjustesView({
               <button
                 type="button"
                 onClick={() => setIcalDialogOpened(true)}
-                className="interactive-surface flex min-h-13 w-full items-center justify-between gap-3 border-t border-subtle px-4 py-3 text-left"
+                className="interactive-surface flex min-h-[52px] w-full items-center justify-between gap-3 border-t border-subtle px-4 py-3 text-left"
               >
                 <span className="text-ios-callout font-medium text-ink-primary">
                   {messages.platforms.updateIcalAction}
@@ -539,7 +539,7 @@ export function AjustesView({
           {statusFeedback}
           <div className="px-4 pt-4">
             <div className="flex flex-col items-center pb-5 text-center">
-              <div className="mb-3.5 flex h-22 w-22 items-center justify-center rounded-full bg-surface-inset text-ink-primary">
+              <div className="mb-3.5 flex h-[88px] w-[88px] items-center justify-center rounded-full bg-surface-inset text-ink-primary">
                 <ChatCircleDots size={40} weight="regular" aria-hidden="true" />
               </div>
               <h2 className="text-ios-title-2 font-extrabold text-ink-primary">
@@ -733,7 +733,7 @@ export function AjustesView({
                   <button
                     type="button"
                     onClick={() => setChangePasswordOpened(true)}
-                    className="interactive-surface flex min-h-13 w-full items-center gap-3 border-t border-subtle px-4 py-3 text-left"
+                    className="interactive-surface flex min-h-[52px] w-full items-center gap-3 border-t border-subtle px-4 py-3 text-left"
                   >
                     <LockSimple
                       size={22}
@@ -859,7 +859,7 @@ export function AjustesView({
                 <button
                   type="button"
                   onClick={onLogout}
-                  className="interactive-surface flex min-h-13 w-full items-center gap-3 px-4 py-3 text-left text-brand-action"
+                  className="interactive-surface flex min-h-[52px] w-full items-center gap-3 px-4 py-3 text-left text-brand-action"
                 >
                   <SignOut size={22} weight="regular" className="shrink-0" aria-hidden="true" />
                   <span className="text-ios-callout font-semibold">

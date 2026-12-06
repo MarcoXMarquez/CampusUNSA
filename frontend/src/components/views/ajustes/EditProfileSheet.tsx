@@ -18,6 +18,7 @@ interface EditProfileSheetProps {
 }
 
 const AVATAR_OUTPUT_SIZE = 160;
+const USERNAME_PATTERN = /^[a-z0-9][a-z0-9._-]{2,31}$/;
 
 async function resizeAvatarImage(file: File): Promise<string> {
   const objectUrl = URL.createObjectURL(file);
@@ -104,14 +105,20 @@ export function EditProfileSheet({
     }
 
     const cleanedUsername = username.trim().replace(/^@+/, "").toLowerCase();
+    if (
+      (cleanedUsername.length > 0 || Boolean(user?.username)) &&
+      !USERNAME_PATTERN.test(cleanedUsername)
+    ) {
+      setError(messages.editProfile.invalidUsernameError);
+      return;
+    }
+
     const payload: UpdateProfileRequest = {
       full_name: cleanedName,
       avatar_url: avatarDraft === null ? "" : avatarDraft,
     };
     if (cleanedUsername) {
       payload.username = cleanedUsername;
-    } else if (user?.username) {
-      payload.username = "";
     }
     if (avatarDraft === (user?.avatar_url || user?.profile?.avatar_url || null)) {
       payload.avatar_url = user?.avatar_url || user?.profile?.avatar_url || null;

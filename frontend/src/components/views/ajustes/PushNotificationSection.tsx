@@ -84,14 +84,14 @@ export function PushNotificationSection({
                 aria-label={pushMessages.rowTitle}
                 disabled={busy || !isOnline}
                 onClick={() => void (isActive ? disable() : enable())}
-                className={`relative h-8 w-12 shrink-0 rounded-full transition-colors disabled:opacity-50 ${
+                className={`relative h-[31px] w-[51px] shrink-0 rounded-full transition-colors disabled:opacity-50 ${
                   isActive ? "bg-status-success" : "bg-surface-elevated"
                 }`}
               >
                 <span
                   aria-hidden="true"
-                  className={`block h-7 w-7 rounded-full bg-white shadow-layer-raised transition-transform ${
-                    isActive ? "translate-x-4.5" : "translate-x-0.5"
+                  className={`block h-[27px] w-[27px] rounded-full bg-white shadow-layer-raised transition-transform ${
+                    isActive ? "translate-x-5" : "translate-x-0.5"
                   }`}
                 />
               </button>
