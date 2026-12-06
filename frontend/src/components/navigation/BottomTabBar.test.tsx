@@ -31,7 +31,7 @@ describe("BottomTabBar liquid glass navigation dock", () => {
     const horarioBtn = screen.getByRole("button", { name: "Horario" });
     const createBtn = screen.getByRole("button", { name: "Crear nueva tarea" });
     const hugoBtn = screen.getByRole("button", { name: "Hugo" });
-    const ajustesBtn = screen.getByRole("button", { name: "Ajustes" });
+    const tuBtn = screen.getByRole("button", { name: "Tú" });
 
     expect(tareasBtn.getAttribute("aria-current")).toBe("page");
     expect(horarioBtn.getAttribute("aria-current")).toBeNull();
@@ -49,7 +49,7 @@ describe("BottomTabBar liquid glass navigation dock", () => {
     fireEvent.click(hugoBtn);
     expect(onSelectTab).toHaveBeenCalledWith("hugo");
 
-    fireEvent.click(ajustesBtn);
+    fireEvent.click(tuBtn);
     expect(onSelectTab).toHaveBeenCalledWith("ajustes");
 
     fireEvent.click(createBtn);
@@ -178,5 +178,37 @@ describe("BottomTabBar liquid glass navigation dock", () => {
     expect(footer.getAttribute("data-keyboard-hidden")).toBe("true");
     expect(footer.getAttribute("aria-hidden")).toBe("true");
     expect(footer.className).toContain("hidden");
+  });
+
+  it("renders circular user avatar in the Tu tab and falls back to UserCircle on error or absence", () => {
+    const { rerender } = render(
+      <BottomTabBar
+        activeTab="ajustes"
+        onSelectTab={vi.fn()}
+        onOpenNewTask={vi.fn()}
+        userAvatarUrl="https://example.com/avatar.webp"
+      />
+    );
+
+    const tuBtn = screen.getByRole("button", { name: "Tú" });
+    const img = tuBtn.querySelector("img");
+    expect(img).not.toBeNull();
+    expect(img?.getAttribute("src")).toBe("https://example.com/avatar.webp");
+    expect(img?.parentElement?.className).toContain("border-brand-action");
+
+    fireEvent.error(img as HTMLImageElement);
+    expect(tuBtn.querySelector("img")).toBeNull();
+    expect(tuBtn.querySelector("svg")).not.toBeNull();
+
+    rerender(
+      <BottomTabBar
+        activeTab="tareas"
+        onSelectTab={vi.fn()}
+        onOpenNewTask={vi.fn()}
+        userAvatarUrl={null}
+      />
+    );
+    expect(screen.getByRole("button", { name: "Tú" }).querySelector("img")).toBeNull();
+    expect(screen.getByRole("button", { name: "Tú" }).querySelector("svg")).not.toBeNull();
   });
 });

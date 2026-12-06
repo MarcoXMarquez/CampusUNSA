@@ -71,11 +71,12 @@ test("A-005 preserves a remembered login and keeps the user signed out after log
   }
   await page.getByRole("button", { name: signInButton, exact: true }).click();
 
-  const settings = page.getByRole("button", { name: "Ajustes", exact: true });
+  const settings = page.getByRole("button", { name: "Tú", exact: true });
   await expect(settings).toBeVisible();
   await page.reload({ waitUntil: "domcontentloaded" });
   await settings.click();
-  await page.getByText("Cerrar Sesión", { exact: true }).click();
+  await page.getByRole("button", { name: "Cuenta y datos" }).first().click();
+  await page.getByText("Cerrar sesión", { exact: true }).click();
   await expect(page.getByRole("heading", { name: signInHeading })).toBeVisible();
 
   await page.reload({ waitUntil: "domcontentloaded" });

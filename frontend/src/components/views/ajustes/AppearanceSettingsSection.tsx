@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { BlockTitle, List } from "konsta/react";
 import {
   applyLiquidGlassIntensity,
   DEFAULT_LIQUID_GLASS_INTENSITY,
@@ -14,7 +13,9 @@ import { appearanceMessages } from "@/lib/messages/appearance-messages";
  * Appearance settings section featuring the Apple-style Liquid Glass intensity slider.
  */
 export function AppearanceSettingsSection(): React.JSX.Element {
-  const [intensity, setIntensity] = useState<number>(DEFAULT_LIQUID_GLASS_INTENSITY);
+  const [intensity, setIntensity] = useState<number>(
+    DEFAULT_LIQUID_GLASS_INTENSITY
+  );
 
   useEffect(() => {
     const saved = loadLiquidGlassIntensity();
@@ -35,13 +36,18 @@ export function AppearanceSettingsSection(): React.JSX.Element {
   };
 
   return (
-    <>
-      <BlockTitle>{appearanceMessages.sectionTitle}</BlockTitle>
-      <List strong inset className="my-0">
-        <div className="px-4 py-3.5 space-y-2.5">
+    <section aria-labelledby="tu-appearance-section-title" className="space-y-2">
+      <h2
+        id="tu-appearance-section-title"
+        className="px-1 text-ios-footnote font-bold uppercase tracking-wide text-ink-secondary"
+      >
+        {appearanceMessages.sectionTitle}
+      </h2>
+      <div className="overflow-hidden rounded-2xl border border-subtle bg-surface-card">
+        <div className="space-y-2.5 px-4 py-3.5">
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-ios-body font-medium text-ink-primary">
+              <p className="text-ios-callout font-medium text-ink-primary">
                 {appearanceMessages.liquidGlassTitle}
               </p>
               <p className="text-ios-footnote text-ink-secondary">
@@ -49,7 +55,7 @@ export function AppearanceSettingsSection(): React.JSX.Element {
               </p>
             </div>
             <div className="shrink-0 text-right">
-              <span className="text-ios-subhead font-semibold text-brand-action tabular-nums">
+              <span className="text-ios-subhead font-semibold tabular-nums text-brand-action">
                 {intensity}%
               </span>
               <p className="text-ios-caption-2 text-ink-secondary">
@@ -66,7 +72,7 @@ export function AppearanceSettingsSection(): React.JSX.Element {
             step={1}
             value={intensity}
             onChange={(e) => handleIntensityChange(Number(e.target.value))}
-            className="w-full h-1.5 rounded-full bg-surface-inset accent-brand-action cursor-pointer"
+            className="h-1.5 w-full cursor-pointer rounded-full bg-surface-inset accent-brand-action"
           />
 
           <div className="flex items-center justify-between text-ios-caption-2 text-ink-secondary">
@@ -76,18 +82,18 @@ export function AppearanceSettingsSection(): React.JSX.Element {
           </div>
 
           {intensity !== DEFAULT_LIQUID_GLASS_INTENSITY && (
-            <div className="pt-1 flex justify-end">
+            <div className="flex justify-end pt-1">
               <button
                 type="button"
                 onClick={handleReset}
-                className="min-h-[36px] px-2 text-ios-footnote font-medium text-brand-action hover:underline cursor-pointer"
+                className="min-h-11 cursor-pointer px-2 text-ios-footnote font-medium text-brand-action hover:underline"
               >
                 {appearanceMessages.resetAction}
               </button>
             </div>
           )}
         </div>
-      </List>
-    </>
+      </div>
+    </section>
   );
 }

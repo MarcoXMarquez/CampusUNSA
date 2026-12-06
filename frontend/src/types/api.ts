@@ -1548,6 +1548,28 @@ export interface components {
             password: string;
         };
         /**
+         * UpdateProfileRequest
+         * @description Payload sent by an authenticated user to update visible profile attributes.
+         */
+        UpdateProfileRequest: {
+            /** Full Name */
+            full_name?: string | null;
+            /** Username */
+            username?: string | null;
+            /** Avatar Url */
+            avatar_url?: string | null;
+        };
+        /**
+         * ChangePasswordRequest
+         * @description Payload sent by an authenticated user to set or update their account password.
+         */
+        ChangePasswordRequest: {
+            /** Current Password */
+            current_password?: string | null;
+            /** New Password */
+            new_password: string;
+        };
+        /**
          * EnrollmentGroupUpdateRequest
          * @description Payload to update a student's personal theory and/or lab groups (A-F).
          */

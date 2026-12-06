@@ -7,8 +7,8 @@ import Script from "next/script";
 import { HoyView } from "@/components/views/HoyView";
 import { TareasSyncView } from "@/components/views/TareasSyncView";
 import { HorarioView } from "@/components/views/HorarioView";
-import { AjustesView } from "@/components/views/AjustesView";
-import { SecretarialTickets, SecretarialTicketsEntry, useTicketNotices } from "@/components/views/SecretarialTickets";
+import { AjustesView, type TuSubScreen } from "@/components/views/AjustesView";
+import { SecretarialTickets, useTicketNotices } from "@/components/views/SecretarialTickets";
 import { HugoAssistantView } from "@/components/views/HugoAssistantView";
 import { BottomTabBar, type AppTab } from "@/components/navigation/BottomTabBar";
 import { AuthFlow, type AuthFlowUser } from "@/components/AuthFlow";
@@ -23,6 +23,7 @@ import { useCampusSession } from "@/hooks/useCampusSession";
 import { useVirtualKeyboard } from "@/hooks/useVirtualKeyboard";
 import { writeSessionSnapshot } from "@/lib/offline-db";
 import {
+  changeAccountPassword,
   clearSyncedAssignments,
   clearSyncedCourses,
   exchangeClassroomCode,
@@ -35,9 +36,13 @@ import {
   subscribeMoodleIcal,
   syncClassroomCoursesAndTasks,
   syncMoodleIcalFeed,
+  updateUserProfile,
+  type ChangePasswordRequest,
   type CourseCatalogItem,
   type CourseScheduleBlock,
   type CourseScheduleBlockInput,
+  type UpdateProfileRequest,
+  type UserProfile,
 } from "@/lib/api-client";
 
 export function MainNavigation(): React.JSX.Element {
@@ -53,6 +58,8 @@ function NavigationContent(): React.JSX.Element {
   const [campusNavActive, setCampusNavActive] = useState(false);
   const [loginModalOpened, setLoginModalOpened] = useState<boolean>(false);
   const [ticketsOpen, setTicketsOpen] = useState(false);
+  const [tuInitialSubScreen, setTuInitialSubScreen] = useState<TuSubScreen>("home");
+  const [tuResetSignal, setTuResetSignal] = useState(0);
   const [newTaskModalOpened, setNewTaskModalOpened] = useState<boolean>(false);
   const [setupDismissed, setSetupDismissed] = useState<boolean>(false);
   const [integrationNotice, setIntegrationNotice] = useState<string | null>(null);
@@ -320,10 +327,84 @@ function NavigationContent(): React.JSX.Element {
   const handleLogoutAndReset = useCallback(() => {
     queryClient.removeQueries({ queryKey: ["secretarial"] });
     setTicketsOpen(false);
+    setTuInitialSubScreen("home");
     setActiveTab("tareas");
     setSetupDismissed(false);
     handleLogout();
   }, [handleLogout, queryClient]);
+
+  const handleSelectTab = useCallback(
+    (tab: AppTab) => {
+      if (tab === "ajustes") {
+        setTicketsOpen(false);
+        setTuInitialSubScreen("home");
+        if (activeTab === "ajustes") {
+          setTuResetSignal((prev) => prev + 1);
+        }
+      }
+      setActiveTab(tab);
+    },
+    [activeTab]
+  );
+
+  const handleOpenMoodlePlatforms = useCallback(() => {
+    setTicketsOpen(false);
+    setTuInitialSubScreen("platforms");
+    setTuResetSignal((prev) => prev + 1);
+    setActiveTab("ajustes");
+  }, []);
+
+  const handleUpdateProfile = useCallback(
+    async (payload: UpdateProfileRequest): Promise<UserProfile> => {
+      if (!token) {
+        throw new Error("Inicia sesión para editar tu perfil");
+      }
+      const updated = await updateUserProfile(token, payload);
+      setUser(updated);
+      void writeSessionSnapshot(token, {
+        user: updated,
+        classroomConnected,
+        classroomSyncStatus,
+        moodleIcalConnected,
+        moodleIcalSyncStatus,
+      });
+      return updated;
+    },
+    [
+      token,
+      setUser,
+      classroomConnected,
+      classroomSyncStatus,
+      moodleIcalConnected,
+      moodleIcalSyncStatus,
+    ]
+  );
+
+  const handleChangePassword = useCallback(
+    async (payload: ChangePasswordRequest): Promise<UserProfile> => {
+      if (!token) {
+        throw new Error("Inicia sesión para cambiar tu contraseña");
+      }
+      const updated = await changeAccountPassword(token, payload);
+      setUser(updated);
+      void writeSessionSnapshot(token, {
+        user: updated,
+        classroomConnected,
+        classroomSyncStatus,
+        moodleIcalConnected,
+        moodleIcalSyncStatus,
+      });
+      return updated;
+    },
+    [
+      token,
+      setUser,
+      classroomConnected,
+      classroomSyncStatus,
+      moodleIcalConnected,
+      moodleIcalSyncStatus,
+    ]
+  );
 
   const allSourcesSynced = classroomConnected && moodleIcalConnected;
 
@@ -432,9 +513,9 @@ function NavigationContent(): React.JSX.Element {
                   moodleSessionExpired={moodleSessionExpired}
                   syncError={syncError}
                   onRefresh={handleManualSync}
-                  onOpenSettings={() => setActiveTab("ajustes")}
+                  onOpenSettings={() => handleSelectTab("ajustes")}
                   onOpenSchedule={() => setActiveTab("horario")}
-                  onReconnectMoodle={() => setActiveTab("ajustes")}
+                  onReconnectMoodle={handleOpenMoodlePlatforms}
                   onCompletionChange={setCompletion}
                   completionPending={completionPending}
                   completionError={completionError}
@@ -452,7 +533,7 @@ function NavigationContent(): React.JSX.Element {
                 moodleSessionExpired={moodleSessionExpired}
                 syncError={syncError}
                 onRefresh={fetchAcademicData}
-                onReconnectMoodle={() => setActiveTab("ajustes")}
+                onReconnectMoodle={handleOpenMoodlePlatforms}
                 onOpenNewTask={handleOpenNewTask}
                 onSaveSchedule={handleSaveCourseSchedule}
                 onLoadCatalog={handleLoadCatalog}
@@ -499,9 +580,12 @@ function NavigationContent(): React.JSX.Element {
                   onClearCourses={handleClearCourses}
                   onLogout={handleLogoutAndReset}
                   onOpenLogin={() => setLoginModalOpened(true)}
-                  supportEntry={secretarialViewer && (
-                    <SecretarialTicketsEntry {...secretarialViewer} onOpen={() => setTicketsOpen(true)} />
-                  )}
+                  onOpenSecretariat={secretarialViewer ? () => setTicketsOpen(true) : undefined}
+                  secretariatStaff={secretarialViewer?.staff ?? false}
+                  onUpdateProfile={handleUpdateProfile}
+                  onChangePassword={handleChangePassword}
+                  initialSubScreen={tuInitialSubScreen}
+                  resetSignal={tuResetSignal}
                 />
               </div>
             ))}
@@ -511,9 +595,10 @@ function NavigationContent(): React.JSX.Element {
 
       <BottomTabBar
         activeTab={activeTab}
-        onSelectTab={setActiveTab}
+        onSelectTab={handleSelectTab}
         onOpenNewTask={() => handleOpenNewTask()}
         hiddenByKeyboard={isKeyboardOpen || (activeTab === "horario" && campusNavActive)}
+        userAvatarUrl={user?.avatar_url || user?.profile?.avatar_url || null}
       />
 
       <NewTaskSheet
