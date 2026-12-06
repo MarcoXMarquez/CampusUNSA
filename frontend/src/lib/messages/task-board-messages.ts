@@ -114,7 +114,7 @@ export const taskSyncMessages = {
     horario: "Horario",
     newTaskAria: "Crear nueva tarea",
     hugo: "Hugo",
-    ajustes: "Ajustes",
+    ajustes: "Tú",
   },
 } as const;
 

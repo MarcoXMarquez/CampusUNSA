@@ -70,6 +70,17 @@
   --auth-card: 255 255 255;
   --auth-step-bg: 243 220 224;
   --auth-hero-gradient: linear-gradient(160deg, #A8142C, #6F0B1D);
+
+  /* Tu Profile Cover & Fallback Avatar Tokens (Light) */
+  --tu-sky-top: #DCE6F0;
+  --tu-sky-bot: #EFEAE4;
+  --tu-misti-1: #B6BFC9;
+  --tu-misti-2: #95A0AE;
+  --tu-misti-snow: #FFFFFF;
+  --tu-sillar: #D7CFC7;
+  --tu-sillar-shade: #C2B8AE;
+  --tu-avatar-grad-start: #A8142C;
+  --tu-avatar-grad-end: #5E0817;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -130,6 +141,17 @@
     --auth-line: 58 47 50;
     --auth-card: 23 18 20;
     --auth-step-bg: 58 26 32;
+
+    /* Tu Profile Cover & Fallback Avatar Tokens (Dark) */
+    --tu-sky-top: #191B24;
+    --tu-sky-bot: #2A1E24;
+    --tu-misti-1: #343746;
+    --tu-misti-2: #252734;
+    --tu-misti-snow: #6E7385;
+    --tu-sillar: #342A2E;
+    --tu-sillar-shade: #261E21;
+    --tu-avatar-grad-start: #A8142C;
+    --tu-avatar-grad-end: #5E0817;
   }
 }
 

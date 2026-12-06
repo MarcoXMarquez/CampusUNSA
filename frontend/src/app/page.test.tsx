@@ -111,7 +111,7 @@ describe("HomePage Component", () => {
     });
   });
 
-  it("returns directly to Sign In screen (skipping onboarding slides) after logging out from Ajustes", async () => {
+  it("returns directly to Sign In screen (skipping onboarding slides) after logging out from Tu", async () => {
     localStorage.setItem("campusunsa_token", testToken);
     vi.stubGlobal(
       "fetch",
@@ -139,10 +139,11 @@ describe("HomePage Component", () => {
 
     render(<HomePage />);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Ajustes" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Tú" }));
     await waitFor(() => expect(screen.getByText("Marco Marquez")).toBeDefined());
 
-    fireEvent.click(screen.getByText(/Cerrar Sesión/i));
+    fireEvent.click(screen.getAllByRole("button", { name: "Cuenta y datos" })[0]);
+    fireEvent.click(screen.getByText(/Cerrar sesión/i));
 
     await waitFor(() => {
       expect(screen.getByText("¡Bienvenido de nuevo!")).toBeDefined();
@@ -159,7 +160,7 @@ describe("HomePage Component", () => {
     expect(screen.getByRole("button", { name: "Horario" })).toBeDefined();
     expect(screen.getByRole("button", { name: "Crear nueva tarea" })).toBeDefined();
     expect(screen.getByRole("button", { name: "Hugo" })).toBeDefined();
-    expect(screen.getByRole("button", { name: "Ajustes" })).toBeDefined();
+    expect(screen.getByRole("button", { name: "Tú" })).toBeDefined();
     expect(screen.getByText("Conecta tus plataformas")).toBeDefined();
     expect(screen.getByText("0 de 2 conectadas")).toBeDefined();
   });
@@ -233,22 +234,15 @@ describe("HomePage Component", () => {
     expect(screen.getByText("Conecta tus plataformas")).toBeDefined();
   });
 
-  it("renders the 3 campus geographical locations in Ajustes", async () => {
+  it("renders the Tu profile hub sections and omits removed campus and diagnostics sections", async () => {
     localStorage.setItem("campusunsa_token", testToken);
     render(<HomePage />);
-    fireEvent.click(await screen.findByText("Ajustes"));
-    expect(screen.getByText("Campus Ingenierias")).toBeDefined();
-    expect(screen.getByText("Campus Biomedicas")).toBeDefined();
-    expect(screen.getByText("Campus Sociales")).toBeDefined();
-  });
-
-  it("renders core infrastructure component indicators in Ajustes", async () => {
-    localStorage.setItem("campusunsa_token", testToken);
-    render(<HomePage />);
-    fireEvent.click(await screen.findByText("Ajustes"));
-    expect(screen.getByText("FastAPI Core")).toBeDefined();
-    expect(screen.getByText("PostgreSQL 16")).toBeDefined();
-    expect(screen.getByText("Redis 7 Store")).toBeDefined();
+    fireEvent.click(await screen.findByRole("button", { name: "Tú" }));
+    expect(screen.getByText("Plataformas académicas")).toBeDefined();
+    expect(screen.getByText("Mensajería vinculada")).toBeDefined();
+    expect(screen.getByText("Notificaciones y apariencia")).toBeDefined();
+    expect(screen.queryByText("Campus Ingenierias")).toBeNull();
+    expect(screen.queryByText("FastAPI Core")).toBeNull();
   });
 
   it("hydrates flat OpenAPI UserResponse full_name and integration statuses on session load", async () => {
@@ -277,10 +271,13 @@ describe("HomePage Component", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     render(<HomePage />);
-    fireEvent.click(screen.getByText("Ajustes"));
+    fireEvent.click(screen.getByRole("button", { name: "Tú" }));
 
     await waitFor(() => {
       expect(screen.getByText("Marco Marquez")).toBeDefined();
+    });
+    fireEvent.click(screen.getByText("Plataformas académicas"));
+    await waitFor(() => {
       expect(screen.getByText("Conectado")).toBeDefined();
       expect(screen.getByText("Suscrito")).toBeDefined();
     });
@@ -349,10 +346,11 @@ describe("HomePage Component", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     render(<HomePage />);
-    fireEvent.click(screen.getByText("Ajustes"));
+    fireEvent.click(screen.getByRole("button", { name: "Tú" }));
     await waitFor(() => expect(screen.getByText("Marco Marquez")).toBeDefined());
+    fireEvent.click(screen.getAllByRole("button", { name: "Cuenta y datos" })[0]);
 
-    fireEvent.click(screen.getByText("Borrar Tareas"));
+    fireEvent.click(screen.getByText("Borrar tareas sincronizadas"));
     await waitFor(() => {
       expect(
         fetchMock.mock.calls.some(
@@ -368,7 +366,7 @@ describe("HomePage Component", () => {
       JSON.parse(localStorage.getItem("campusunsa_board:42") ?? "{}").assignments
     ).toHaveLength(0);
 
-    fireEvent.click(screen.getByText("Borrar Cursos"));
+    fireEvent.click(screen.getByText("Borrar cursos sincronizados"));
     await waitFor(() => {
       expect(
         fetchMock.mock.calls.some(
@@ -413,16 +411,16 @@ describe("HomePage Component", () => {
     );
 
     const { container } = render(<HomePage />);
-    fireEvent.click(screen.getByText("Ajustes"));
-    await waitFor(() => expect(screen.getByText("Conectado")).toBeDefined());
+    fireEvent.click(screen.getByRole("button", { name: "Tú" }));
+    await waitFor(() => expect(screen.getByText("2 activas")).toBeDefined());
 
     expect(container.querySelector(".bg-emerald-100")).toBeNull();
-    fireEvent.click(screen.getAllByText("Asistente de WhatsApp")[0]);
+    fireEvent.click(screen.getByText("Mensajería vinculada"));
+    fireEvent.click(screen.getByRole("button", { name: "Vincular con código OTP" }));
     await waitFor(() => {
       expect(screen.getByLabelText("Código OTP de 6 dígitos")).toBeDefined();
     });
     expect(container.querySelector(".bg-emerald-100")).toBeNull();
-    expect(screen.getAllByText("Operativo").length).toBeGreaterThanOrEqual(3);
   });
 
   it("renders HorarioView inside Horario tab while preserving 5-tab bar and opening Nueva tarea sheet", async () => {
@@ -493,7 +491,7 @@ describe("HomePage Component", () => {
     expect(screen.getByRole("button", { name: "Horario" })).toBeDefined();
     expect(screen.getByRole("button", { name: "Crear nueva tarea" })).toBeDefined();
     expect(screen.getByRole("button", { name: "Hugo" })).toBeDefined();
-    expect(screen.getByRole("button", { name: "Ajustes" })).toBeDefined();
+    expect(screen.getByRole("button", { name: "Tú" })).toBeDefined();
 
     // Tapping course + Tarea button opens Nueva tarea sheet with course pre-selected
     fireEvent.click(
@@ -726,13 +724,14 @@ describe("HomePage Component", () => {
     );
 
     render(<HomePage />);
-    fireEvent.click(screen.getAllByRole("button", { name: "Ajustes" })[0]);
+    fireEvent.click(screen.getAllByRole("button", { name: "Tú" })[0]);
 
     await waitFor(() => {
-      expect(screen.getByText(/Cerrar Sesión/i)).toBeDefined();
+      expect(screen.getByText("Marco Student")).toBeDefined();
     });
 
-    fireEvent.click(screen.getByText(/Cerrar Sesión/i));
+    fireEvent.click(screen.getAllByRole("button", { name: "Cuenta y datos" })[0]);
+    fireEvent.click(screen.getByText(/Cerrar sesión/i));
 
     await waitFor(() => {
       expect(localStorage.getItem("campusunsa_token")).toBeNull();

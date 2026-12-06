@@ -23,6 +23,8 @@ export type OtpVerifyRequest = components["schemas"]["OtpVerifyRequest"];
 export type OtpVerifyResponse = components["schemas"]["OtpVerifyResponse"];
 export type OtpStatusResponse = components["schemas"]["OtpStatusResponse"];
 export type OtpUnlinkResponse = components["schemas"]["OtpUnlinkResponse"];
+export type UpdateProfileRequest = components["schemas"]["UpdateProfileRequest"];
+export type ChangePasswordRequest = components["schemas"]["ChangePasswordRequest"];
 
 export interface UserProfile extends Omit<UserResponse, "full_name"> {
   full_name?: string | null;
@@ -580,6 +582,42 @@ export async function setAccountCredentials(
     );
   }
   return (await response.json()) as UserProfile;
+}
+
+export async function updateUserProfile(
+  token: string,
+  payload: UpdateProfileRequest
+): Promise<UserProfile> {
+  const response = await fetch(`${getApiBaseUrl()}/auth/me`, {
+    method: "PATCH",
+    headers: buildHeaders(token, true),
+    body: JSON.stringify(payload),
+  });
+  if (!response.ok) {
+    throw new ApiRequestError(
+      await parseErrorMessage(response, "No se pudo actualizar tu perfil."),
+      response.status
+    );
+  }
+  return (await response.json()) as UserProfile;
+}
+
+export async function updateAccountCredentials(
+  token: string,
+  payload: ChangePasswordRequest
+): Promise<void> {
+  const response = await fetch(`${getApiBaseUrl()}/auth/password`, {
+    method: "POST",
+    headers: buildHeaders(token, true),
+    body: JSON.stringify(payload),
+  });
+  if (!response.ok) {
+    throw new ApiRequestError(
+      await parseErrorMessage(response, "No se pudo actualizar tu contraseña."),
+      response.status
+    );
+  }
+  await response.json().catch(() => null);
 }
 
 export async function fetchAcademicBoard(token: string, signal: AbortSignal): Promise<{

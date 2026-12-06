@@ -65,7 +65,7 @@ for (const role of ["student", "secretary"] as const) {
     await page.getByRole("button", { name: "Hugo", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Hugo", exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Secretaría", exact: true })).toHaveCount(0);
-    await page.getByRole("button", { name: "Ajustes", exact: true }).click();
+    await page.getByRole("button", { name: "Tú", exact: true }).click();
     await expect(page.getByRole("button", { name: "Secretaría", exact: true })).toBeVisible();
     await page.screenshot({ path: info.outputPath("settings-ticket-entry.png") });
     await page.getByRole("button", { name: "Secretaría", exact: true }).click();

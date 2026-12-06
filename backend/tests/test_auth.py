@@ -553,3 +553,231 @@ def test_login_with_google_requires_token_or_code(client: TestClient):
     """
     response = client.post("/api/v1/auth/google", json={})
     assert response.status_code == 422
+
+
+def test_patch_me_updates_profile_username_and_avatar(
+    client: TestClient,
+    mock_db_session: MagicMock,
+) -> None:
+    """
+    PATCH /api/v1/auth/me updates full_name, normalized username (stripping leading @),
+    and resized WebP data URL avatar_url.
+    """
+    user_id = uuid.UUID("b4f2c001-0000-0000-0000-000000000301")
+    user = User(
+        id=user_id,
+        email="mmarquezhe@unsa.edu.pe",
+        role="student",
+        username="oldname",
+        is_active=True,
+        email_verified=True,
+        password_hash=hash_password("Secret123!", iterations=1_000),
+    )
+    user.profile = UserProfile(user_id=user_id, full_name="Old Name", avatar_url=None)
+    token = create_access_token({"sub": str(user_id), "email": user.email, "role": "student"})
+
+    mock_db_session.query.return_value.filter.return_value.first.side_effect = [user, None]
+    avatar_data = "data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA="
+    response = client.patch(
+        "/api/v1/auth/me",
+        headers={"Authorization": f"Bearer {token}"},
+        json={
+            "full_name": "Marco Marquez",
+            "username": "@Marquez.MH",
+            "avatar_url": avatar_data,
+        },
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["full_name"] == "Marco Marquez"
+    assert data["username"] == "marquez.mh"
+    assert data["avatar_url"] == avatar_data
+
+
+def test_patch_me_clears_avatar_when_empty_string(
+    client: TestClient,
+    mock_db_session: MagicMock,
+) -> None:
+    """
+    PATCH /api/v1/auth/me clears avatar_url when empty string is passed.
+    """
+    user_id = uuid.UUID("b4f2c001-0000-0000-0000-000000000302")
+    user = User(
+        id=user_id,
+        email="mmarquezhe@unsa.edu.pe",
+        role="student",
+        username="marquez.mh",
+        is_active=True,
+        email_verified=True,
+    )
+    user.profile = UserProfile(
+        user_id=user_id,
+        full_name="Marco Marquez",
+        avatar_url="https://lh3.googleusercontent.com/avatar.jpg",
+    )
+    token = create_access_token({"sub": str(user_id), "email": user.email, "role": "student"})
+
+    mock_db_session.query.return_value.filter.return_value.first.return_value = user
+    response = client.patch(
+        "/api/v1/auth/me",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"avatar_url": ""},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["avatar_url"] is None
+
+
+def test_patch_me_rejects_duplicate_or_invalid_username(
+    client: TestClient,
+    mock_db_session: MagicMock,
+) -> None:
+    """
+    PATCH /api/v1/auth/me must reject invalid username patterns with 400 INVALID_USERNAME
+    and already-taken usernames with 409 USERNAME_TAKEN.
+    """
+    user_id = uuid.UUID("b4f2c001-0000-0000-0000-000000000303")
+    other_user = User(
+        id=uuid.UUID("b4f2c001-0000-0000-0000-000000000399"),
+        email="other@unsa.edu.pe",
+        role="student",
+        username="taken.user",
+        is_active=True,
+        email_verified=True,
+    )
+    user = User(
+        id=user_id,
+        email="mmarquezhe@unsa.edu.pe",
+        role="student",
+        username="marquez.mh",
+        is_active=True,
+        email_verified=True,
+    )
+    user.profile = UserProfile(user_id=user_id, full_name="Marco Marquez")
+    token = create_access_token({"sub": str(user_id), "email": user.email, "role": "student"})
+
+    mock_db_session.query.return_value.filter.return_value.first.return_value = user
+    invalid_resp = client.patch(
+        "/api/v1/auth/me",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"username": "a!"},
+    )
+    assert invalid_resp.status_code == 400
+    assert invalid_resp.json()["detail"]["code"] == "INVALID_USERNAME"
+
+    mock_db_session.query.return_value.filter.return_value.first.side_effect = [user, other_user]
+    taken_resp = client.patch(
+        "/api/v1/auth/me",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"username": "taken.user"},
+    )
+    assert taken_resp.status_code == 409
+    assert taken_resp.json()["detail"]["code"] == "USERNAME_TAKEN"
+
+
+@pytest.mark.parametrize(
+    "bad_url",
+    [
+        "javascript:alert(1)",
+        "http://example.com/avatar.png",
+        "data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=",
+    ],
+)
+def test_patch_me_rejects_unsafe_avatar_url(
+    client: TestClient,
+    mock_db_session: MagicMock,
+    bad_url: str,
+) -> None:
+    """
+    PATCH /api/v1/auth/me must reject non-https URLs and unsafe data URIs like SVG.
+    """
+    user_id = uuid.UUID("b4f2c001-0000-0000-0000-000000000304")
+    user = User(
+        id=user_id,
+        email="mmarquezhe@unsa.edu.pe",
+        role="student",
+        is_active=True,
+        email_verified=True,
+    )
+    user.profile = UserProfile(user_id=user_id, full_name="Marco Marquez")
+    token = create_access_token({"sub": str(user_id), "email": user.email, "role": "student"})
+
+    mock_db_session.query.return_value.filter.return_value.first.return_value = user
+    response = client.patch(
+        "/api/v1/auth/me",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"avatar_url": bad_url},
+    )
+    assert response.status_code == 400
+    assert response.json()["detail"]["code"] == "INVALID_AVATAR_URL"
+
+
+def test_change_password_requires_matching_current_password_and_updates_hash(
+    client: TestClient,
+    mock_db_session: MagicMock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """
+    POST /api/v1/auth/password verifies current_password when user already has a password
+    and updates password_hash when valid.
+    """
+    monkeypatch.setattr(settings, "ENVIRONMENT", "performance")
+    user_id = uuid.UUID("b4f2c001-0000-0000-0000-000000000305")
+    old_hash = hash_password("OldPassword123!", iterations=1_000)
+    user = User(
+        id=user_id,
+        email="mmarquezhe@unsa.edu.pe",
+        role="student",
+        username="marquez.mh",
+        is_active=True,
+        email_verified=True,
+        password_hash=old_hash,
+    )
+    user.profile = UserProfile(user_id=user_id, full_name="Marco Marquez")
+    token = create_access_token({"sub": str(user_id), "email": user.email, "role": "student"})
+
+    mock_db_session.query.return_value.filter.return_value.first.return_value = user
+    wrong_resp = client.post(
+        "/api/v1/auth/password",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"current_password": "WrongPassword!", "new_password": "NewPassword456!"},
+    )
+    assert wrong_resp.status_code == 400
+    assert wrong_resp.json()["detail"]["code"] == "INVALID_CURRENT_PASSWORD"
+
+    ok_resp = client.post(
+        "/api/v1/auth/password",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"current_password": "OldPassword123!", "new_password": "NewPassword456!"},
+    )
+    assert ok_resp.status_code == 200
+    assert ok_resp.json()["has_password"] is True
+    assert user.password_hash != old_hash
+
+
+def test_change_password_rejects_short_new_password(
+    client: TestClient,
+    mock_db_session: MagicMock,
+) -> None:
+    """
+    POST /api/v1/auth/password rejects passwords shorter than 8 characters.
+    """
+    user_id = uuid.UUID("b4f2c001-0000-0000-0000-000000000306")
+    user = User(
+        id=user_id,
+        email="mmarquezhe@unsa.edu.pe",
+        role="student",
+        is_active=True,
+        email_verified=True,
+        password_hash=None,
+    )
+    token = create_access_token({"sub": str(user_id), "email": user.email, "role": "student"})
+    mock_db_session.query.return_value.filter.return_value.first.return_value = user
+
+    response = client.post(
+        "/api/v1/auth/password",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"new_password": "short"},
+    )
+    assert response.status_code == 422
