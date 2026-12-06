@@ -602,10 +602,10 @@ export async function updateUserProfile(
   return (await response.json()) as UserProfile;
 }
 
-export async function changeAccountPassword(
+export async function updateAccountCredentials(
   token: string,
   payload: ChangePasswordRequest
-): Promise<UserProfile> {
+): Promise<void> {
   const response = await fetch(`${getApiBaseUrl()}/auth/password`, {
     method: "POST",
     headers: buildHeaders(token, true),
@@ -617,7 +617,7 @@ export async function changeAccountPassword(
       response.status
     );
   }
-  return (await response.json()) as UserProfile;
+  await response.json().catch(() => null);
 }
 
 export async function fetchAcademicBoard(token: string, signal: AbortSignal): Promise<{

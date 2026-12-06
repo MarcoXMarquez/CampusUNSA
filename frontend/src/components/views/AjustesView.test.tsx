@@ -34,7 +34,7 @@ function renderTuView(
       onOpenLogin={vi.fn()}
       onOpenSecretariat={vi.fn()}
       onUpdateProfile={vi.fn().mockResolvedValue(baseUser)}
-      onChangePassword={vi.fn().mockResolvedValue(baseUser)}
+      onChangePassword={vi.fn().mockResolvedValue(undefined)}
       {...overrides}
     />
   );
@@ -123,7 +123,7 @@ describe("AjustesView (Tu personal profile hub)", () => {
   });
 
   it("opens Cambiar contrasena sheet from Cuenta y datos, validates mismatch, and submits password change", async () => {
-    const onChangePassword = vi.fn().mockResolvedValue(baseUser);
+    const onChangePassword = vi.fn().mockResolvedValue(undefined);
     renderTuView({ onChangePassword });
 
     fireEvent.click(screen.getAllByRole("button", { name: "Cuenta y datos" })[0]);

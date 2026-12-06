@@ -23,7 +23,6 @@ import { useCampusSession } from "@/hooks/useCampusSession";
 import { useVirtualKeyboard } from "@/hooks/useVirtualKeyboard";
 import { writeSessionSnapshot } from "@/lib/offline-db";
 import {
-  changeAccountPassword,
   clearSyncedAssignments,
   clearSyncedCourses,
   exchangeClassroomCode,
@@ -36,6 +35,7 @@ import {
   subscribeMoodleIcal,
   syncClassroomCoursesAndTasks,
   syncMoodleIcalFeed,
+  updateAccountCredentials,
   updateUserProfile,
   type ChangePasswordRequest,
   type CourseCatalogItem,
@@ -381,29 +381,14 @@ function NavigationContent(): React.JSX.Element {
   );
 
   const handleChangePassword = useCallback(
-    async (payload: ChangePasswordRequest): Promise<UserProfile> => {
+    async (payload: ChangePasswordRequest): Promise<void> => {
       if (!token) {
         throw new Error("Inicia sesión para cambiar tu contraseña");
       }
-      const updated = await changeAccountPassword(token, payload);
-      setUser(updated);
-      void writeSessionSnapshot(token, {
-        user: updated,
-        classroomConnected,
-        classroomSyncStatus,
-        moodleIcalConnected,
-        moodleIcalSyncStatus,
-      });
-      return updated;
+      await updateAccountCredentials(token, payload);
+      await hydrateSession(token);
     },
-    [
-      token,
-      setUser,
-      classroomConnected,
-      classroomSyncStatus,
-      moodleIcalConnected,
-      moodleIcalSyncStatus,
-    ]
+    [token, hydrateSession]
   );
 
   const allSourcesSynced = classroomConnected && moodleIcalConnected;

@@ -62,7 +62,7 @@ interface AjustesViewProps {
   onOpenSecretariat?: () => void;
   secretariatStaff?: boolean;
   onUpdateProfile?: (payload: UpdateProfileRequest) => Promise<UserProfile>;
-  onChangePassword?: (payload: ChangePasswordRequest) => Promise<UserProfile>;
+  onChangePassword?: (payload: ChangePasswordRequest) => Promise<void>;
   initialSubScreen?: TuSubScreen;
   resetSignal?: number;
 }
