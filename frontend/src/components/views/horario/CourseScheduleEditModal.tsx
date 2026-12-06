@@ -5,6 +5,7 @@ import { CaretUpDown, Plus, Trash } from "@phosphor-icons/react";
 import { ModalPortal } from "@/components/sheets/ModalPortal";
 import type { AcademicCourse } from "@/hooks/useAcademicBoard";
 import { useModalOverlayLock } from "@/hooks/useModalOverlayLock";
+import { useSheetSwipeDismiss } from "@/hooks/useSheetSwipeDismiss";
 import type {
   CourseScheduleBlock,
   CourseScheduleBlockInput,
@@ -136,6 +137,12 @@ export function CourseScheduleEditModal({
     setIsOpen(false);
     window.setTimeout(onClose, Math.round(240 * scale));
   }, [editorSaving, onClose]);
+
+  const swipe = useSheetSwipeDismiss({
+    open: isOpen,
+    disabled: editorSaving,
+    onClose: requestClose,
+  });
 
   useEffect(() => {
     let raf2 = 0;
@@ -379,7 +386,7 @@ export function CourseScheduleEditModal({
   return (
     <ModalPortal>
       <div
-        className={`fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4 ${
+        className={`fixed inset-0 z-50 flex items-end justify-center pt-[calc(env(safe-area-inset-top,0px)+1rem)] touch-none sm:items-center sm:p-4 ${
           isOpen ? "schedule-open" : ""
         }`}
       >
@@ -390,16 +397,28 @@ export function CourseScheduleEditModal({
         />
 
         <form
+          ref={swipe.sheetRef}
+          style={swipe.style}
+          data-sheet-dragging={swipe.isDragging ? "true" : undefined}
+          data-modal-motion="sheet"
           role="dialog"
           aria-modal="true"
           aria-labelledby="schedule-editor-title"
           onSubmit={(e) => void handleSubmit(e)}
           onClick={(e) => e.stopPropagation()}
-          className="schedule-sh relative z-10 flex max-h-[82dvh] min-h-[340px] w-full max-w-md flex-col rounded-t-[28px] bg-canvas text-ink-primary shadow-layer-overlay sm:rounded-[28px]"
+          className="schedule-sh relative z-10 flex max-h-[calc(100dvh-env(safe-area-inset-top,0px)-1.5rem)] sm:max-h-[82dvh] min-h-[340px] w-full max-w-md flex-col overflow-hidden rounded-t-[28px] bg-canvas text-ink-primary shadow-layer-overlay sm:rounded-[28px]"
         >
-          <div className="mx-auto mt-2 h-[5px] w-9 shrink-0 rounded-full tu-pill-neutral" />
+          <div
+            data-sheet-handle="true"
+            className="shrink-0 pt-2.5 pb-1 cursor-grab active:cursor-grabbing"
+          >
+            <div
+              aria-hidden="true"
+              className="mx-auto h-[5px] w-9 rounded-full tu-pill-neutral"
+            />
+          </div>
 
-          <div className="px-5 pt-2 pb-1.5">
+          <div data-sheet-handle="true" className="shrink-0 px-5 pt-2 pb-1.5">
             <h2
               id="schedule-editor-title"
               className="text-ios-title-2 font-extrabold tracking-tight text-ink-primary"
@@ -416,7 +435,10 @@ export function CourseScheduleEditModal({
             </p>
           </div>
 
-          <div ref={scrollAreaRef} className="min-h-0 flex-1 overflow-y-auto px-4 pt-1 pb-5">
+          <div
+            ref={scrollAreaRef}
+            className="min-h-0 flex-1 overflow-y-auto overscroll-contain touch-pan-y px-4 pt-1 pb-5"
+          >
             <div className="mt-3 mb-2 flex items-center justify-between px-1 text-ios-footnote font-bold uppercase tracking-wider text-ink-secondary">
               <span>{messages.groupsSectionTitle}</span>
             </div>
@@ -594,7 +616,7 @@ export function CourseScheduleEditModal({
                     </div>
 
                     <div className="mt-2.5 grid grid-cols-2 gap-2.5">
-                      <label className="min-w-0 text-ios-footnote font-semibold text-ink-secondary">
+                      <label className="block min-w-0 max-w-full overflow-hidden text-ios-footnote font-semibold text-ink-secondary">
                         <span>{messages.sessionStartLabel}</span>
                         <input
                           type="time"
@@ -605,10 +627,10 @@ export function CourseScheduleEditModal({
                               start_time: e.target.value,
                             })
                           }
-                          className="tu-pill-neutral mt-1.5 min-h-[50px] w-full min-w-0 rounded-[12px] px-3.5 text-ios-body font-normal text-ink-primary outline-none focus:ring-2 focus:ring-brand-action"
+                          className="ios-time-input tu-pill-neutral mt-1.5 h-[48px] w-full max-w-full min-w-0 rounded-[12px] px-3 text-ios-callout font-normal text-ink-primary outline-none focus:ring-2 focus:ring-brand-action"
                         />
                       </label>
-                      <label className="min-w-0 text-ios-footnote font-semibold text-ink-secondary">
+                      <label className="block min-w-0 max-w-full overflow-hidden text-ios-footnote font-semibold text-ink-secondary">
                         <span>{messages.sessionEndLabel}</span>
                         <input
                           type="time"
@@ -619,7 +641,7 @@ export function CourseScheduleEditModal({
                               end_time: e.target.value,
                             })
                           }
-                          className="tu-pill-neutral mt-1.5 min-h-[50px] w-full min-w-0 rounded-[12px] px-3.5 text-ios-body font-normal text-ink-primary outline-none focus:ring-2 focus:ring-brand-action"
+                          className="ios-time-input tu-pill-neutral mt-1.5 h-[48px] w-full max-w-full min-w-0 rounded-[12px] px-3 text-ios-callout font-normal text-ink-primary outline-none focus:ring-2 focus:ring-brand-action"
                         />
                       </label>
                     </div>
@@ -636,7 +658,7 @@ export function CourseScheduleEditModal({
                     </div>
 
                     <div className="mt-2.5 grid grid-cols-2 gap-2.5">
-                      <label className="min-w-0 text-ios-footnote font-semibold text-ink-secondary">
+                      <label className="block min-w-0 max-w-full overflow-hidden text-ios-footnote font-semibold text-ink-secondary">
                         <span>{messages.sessionRoomLabel}</span>
                         <input
                           type="text"
@@ -648,10 +670,10 @@ export function CourseScheduleEditModal({
                               room: e.target.value,
                             })
                           }
-                          className="tu-pill-neutral mt-1.5 min-h-[50px] w-full min-w-0 rounded-[12px] px-3.5 text-ios-body font-normal text-ink-primary placeholder:text-ink-secondary outline-none focus:ring-2 focus:ring-brand-action"
+                          className="tu-pill-neutral mt-1.5 min-h-[48px] w-full min-w-0 rounded-[12px] px-3 text-ios-callout font-normal text-ink-primary placeholder:text-ink-secondary outline-none focus:ring-2 focus:ring-brand-action"
                         />
                       </label>
-                      <label className="min-w-0 text-ios-footnote font-semibold text-ink-secondary">
+                      <label className="block min-w-0 max-w-full overflow-hidden text-ios-footnote font-semibold text-ink-secondary">
                         <span>
                           {messages.sessionPavilionLabel}
                           <span className="sr-only"> (opcional)</span>
@@ -665,7 +687,7 @@ export function CourseScheduleEditModal({
                               pavilion: e.target.value,
                             })
                           }
-                          className="tu-pill-neutral mt-1.5 min-h-[50px] w-full min-w-0 rounded-[12px] px-3.5 text-ios-body font-normal text-ink-primary placeholder:text-ink-secondary outline-none focus:ring-2 focus:ring-brand-action"
+                          className="tu-pill-neutral mt-1.5 min-h-[48px] w-full min-w-0 rounded-[12px] px-3 text-ios-callout font-normal text-ink-primary placeholder:text-ink-secondary outline-none focus:ring-2 focus:ring-brand-action"
                         />
                       </label>
                     </div>

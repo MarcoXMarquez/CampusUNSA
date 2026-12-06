@@ -238,8 +238,18 @@ export function AjustesView({
     setTimeout(() => setActionError(null), 4000);
   };
 
-  const openMessagingSheet = (channel: MessagingChannel = "whatsapp") => {
-    setMessagingSheetChannel(channel);
+  const openMessagingSheet = (channel?: MessagingChannel) => {
+    if (!token) {
+      onOpenLogin();
+      return;
+    }
+    const targetChannel: MessagingChannel =
+      channel ??
+      (messagingStatus?.whatsapp_connected &&
+      !messagingStatus?.telegram_connected
+        ? "telegram"
+        : "whatsapp");
+    setMessagingSheetChannel(targetChannel);
     setWhatsappSheetOpened(true);
   };
 
@@ -675,7 +685,7 @@ export function AjustesView({
               </p>
               <button
                 type="button"
-                onClick={() => openMessagingSheet("whatsapp")}
+                onClick={() => openMessagingSheet()}
                 className="interactive-cta mt-4 min-h-[52px] w-full rounded-[14px] bg-brand-cta px-5 text-ios-headline font-bold text-white"
               >
                 {messages.messaging.ctaOtp}
