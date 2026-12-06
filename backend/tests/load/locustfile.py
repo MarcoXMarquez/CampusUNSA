@@ -274,6 +274,8 @@ class StudentBrowser(FastHttpUser):
             payload = {"decision": "approved", "pickup": "Synthetic private handoff"}
         elif case.path == "/api/v1/lost-found/{item_id}":
             payload = {"status": "returned"}
+        elif case.path == "/api/v1/push/preferences" and case.method == "PATCH":
+            payload = {"remind_24h": True, "remind_1h": True, "remind_15m": True}
         elif case.path == "/api/v1/push/subscriptions" and case.method == "POST":
             payload = {
                 "endpoint": f"https://fcm.googleapis.com/fcm/send/perf-{self.account['identity']}",
@@ -338,6 +340,8 @@ class StudentBrowser(FastHttpUser):
                     response.success()
                 elif case.path == "/api/v1/push/config":
                     assert body["configured"] is False and body["public_key"] is None
+                elif case.path == "/api/v1/push/preferences":
+                    assert body["remind_24h"] is True
                 elif case.path == "/api/v1/push/subscriptions":
                     assert body["subscribed"] is True and body["subscription_count"] >= 1
                 elif case.path == "/api/v1/push/test":
