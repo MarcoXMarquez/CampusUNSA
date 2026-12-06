@@ -58,7 +58,10 @@ class NLPTaskParserService:
                 clarification="Please clarify the date, time, and time zone for this task.",
                 source="fallback",
             )
-        if self.provider:
+        fully_resolved_locally = bool(
+            draft.title and draft.due_date and draft.course is not None
+        )
+        if self.provider and not fully_resolved_locally:
             try:
                 candidate = await self.provider.extract(request)
                 draft = TaskDraft.model_validate(candidate.model_dump())
