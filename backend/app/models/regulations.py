@@ -4,7 +4,8 @@ from datetime import datetime
 from uuid import UUID, uuid4
 
 from pgvector.sqlalchemy import VECTOR
-from sqlalchemy import Boolean, DateTime, ForeignKey, String, Text, UniqueConstraint, func
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, String, Text, UniqueConstraint, func
+from sqlalchemy.dialects.postgresql import TSVECTOR
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
@@ -30,7 +31,10 @@ class OfficialRegulation(Base):
 
 class RegulationArticle(Base):
     __tablename__ = "regulation_articles"
-    __table_args__ = (UniqueConstraint("regulation_id", "ordinal", name="uq_regulation_article_order"),)
+    __table_args__ = (
+        UniqueConstraint("regulation_id", "ordinal", name="uq_regulation_article_order"),
+        Index("ix_regulation_articles_search_vector", "search_vector", postgresql_using="gin"),
+    )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     regulation_id: Mapped[UUID] = mapped_column(ForeignKey("official_regulations.id", ondelete="CASCADE"))
@@ -38,4 +42,8 @@ class RegulationArticle(Base):
     number: Mapped[str] = mapped_column(String(12))
     page: Mapped[int]
     content: Mapped[str] = mapped_column(Text)
-    embedding: Mapped[list[float]] = mapped_column(VECTOR(EMBEDDING_DIMENSIONS))
+    embedding: Mapped[list[float] | None] = mapped_column(VECTOR(EMBEDDING_DIMENSIONS), nullable=True)
+    search_vector: Mapped[str | None] = mapped_column(
+        TSVECTOR().with_variant(Text(), "sqlite"),
+        nullable=True,
+    )
