@@ -19,6 +19,7 @@ describe("TareasSyncView component", () => {
     );
 
     expect(screen.getByRole("heading", { name: "Tareas" })).toBeDefined();
+    expect(screen.getByText("CAMPUS UNSA")).toBeDefined();
     expect(screen.getByText("Conecta tus plataformas")).toBeDefined();
     expect(screen.getByText("Plataformas")).toBeDefined();
     expect(screen.getByText("0 de 2 conectadas")).toBeDefined();
@@ -27,7 +28,7 @@ describe("TareasSyncView component", () => {
     expect(screen.getByRole("button", { name: "Vincular" })).toBeDefined();
 
     const mascot = screen.getByAltText("Mascota Pingüino CampusUNSA");
-    expect(mascot.getAttribute("src")).toBe("/images/onboarding/step-2-courses.webp");
+    expect(mascot.getAttribute("src")).toBe("/images/onboarding/penguin-hero.png");
 
     // Verify edge-to-edge full-screen presentation without synthetic phone frame chrome
     expect(container.innerHTML).not.toContain("9:41");

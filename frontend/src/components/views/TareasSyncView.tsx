@@ -1,10 +1,66 @@
 "use client";
 
 import React, { useState } from "react";
-import { ChalkboardTeacher, GraduationCap } from "@phosphor-icons/react";
 import { useModalOverlayLock } from "@/hooks/useModalOverlayLock";
 import { ModalPortal } from "@/components/sheets/ModalPortal";
 import { taskSyncMessages as messages } from "@/lib/messages/task-board-messages";
+
+function ClassroomBoardIcon(): React.JSX.Element {
+  return (
+    <svg
+      width="24"
+      height="24"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <rect x="3" y="4" width="18" height="12" rx="2.5" />
+      <path d="M8 20h8M12 16v4" />
+      <circle cx="12" cy="10" r="2" />
+    </svg>
+  );
+}
+
+function DuticCapIcon(): React.JSX.Element {
+  return (
+    <svg
+      width="24"
+      height="24"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="m2 9 10-5 10 5-10 5z" />
+      <path d="M6 11.5V16c0 1.5 2.7 3 6 3s6-1.5 6-3v-4.5M22 9v6" />
+    </svg>
+  );
+}
+
+function ChevronRightIcon(): React.JSX.Element {
+  return (
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="m9 5 7 7-7 7" />
+    </svg>
+  );
+}
 
 export interface TareasSyncViewProps {
   classroomConnected: boolean;
@@ -71,79 +127,78 @@ export function TareasSyncView({
 
   return (
     <div className="w-full min-h-dvh bg-canvas text-ink-primary select-none safe-areas">
-      <div className="w-full max-w-md mx-auto px-5 pt-4 pb-dock-content flex flex-col gap-6">
-        <header className="pt-1">
+      <div className="w-full max-w-[430px] mx-auto px-4 pt-5 pb-dock-content flex flex-col">
+        <header className="px-1 pb-4">
           <h1 className="text-ios-large-title font-extrabold tracking-tight text-ink-primary">
             {messages.headerTitle}
           </h1>
         </header>
 
-        {/* Centered Hero Banner */}
+        {/* Crimson Penguin Hero Card with safe text column preventing artwork overlap */}
         <section
           aria-label={messages.bannerTitle}
-          className="flex flex-col items-center text-center pt-1 pb-1"
+          className="relative overflow-hidden rounded-[28px] min-h-[208px] p-5 text-white auth-hero-bg flex items-center"
         >
-          <div className="w-20 h-20 mb-5 rounded-2xl bg-surface-elevated p-1 flex items-center justify-center border border-subtle overflow-hidden">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/images/onboarding/step-2-courses.webp"
-              alt={messages.bannerMascotAlt}
-              width={72}
-              height={72}
-              className="w-full h-full object-cover rounded-xl pointer-events-none"
-            />
+          <div className="relative z-10 w-full">
+            <span className="block text-ios-caption-2 font-extrabold tracking-[0.16em] uppercase text-white/85">
+              CAMPUS UNSA
+            </span>
+            <h2 className="mt-2 pr-[clamp(108px,32vw,132px)] text-ios-title-2 font-extrabold leading-[1.12] tracking-tight text-white">
+              {messages.bannerTitle}
+            </h2>
+            <p className="mt-2.5 pr-[clamp(136px,40vw,158px)] text-ios-footnote leading-relaxed text-white/90">
+              {messages.bannerDescription}
+            </p>
           </div>
-          <h2 className="text-ink-primary font-bold text-ios-title-3 tracking-tight">
-            {messages.bannerTitle}
-          </h2>
-          <p className="text-ink-secondary text-ios-subhead mt-2 leading-relaxed px-4 max-w-[300px]">
-            {messages.bannerDescription}
-          </p>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/images/onboarding/penguin-hero.png"
+            alt={messages.bannerMascotAlt}
+            className="absolute right-0 bottom-0 h-[clamp(146px,41vw,168px)] w-auto max-w-none pointer-events-none select-none"
+          />
         </section>
 
         {/* Platforms List Section */}
         <section
           aria-label={messages.connectionStatusLabel}
-          className="flex flex-col gap-2.5"
+          className="mt-7 flex flex-col gap-2.5"
         >
-          <div className="flex justify-between items-center px-1">
-            <span className="text-ink-primary font-semibold text-ios-callout">
+          <div className="flex justify-between items-baseline px-1">
+            <h3 className="text-ios-headline font-bold text-ink-primary">
               {messages.connectionStatusLabel}
-            </span>
-            <span className="text-ink-secondary text-ios-caption-1 font-normal">
+            </h3>
+            <span className="text-ios-footnote text-ink-secondary font-normal">
               {messages.connectionProgress(syncedCount)}
             </span>
           </div>
 
-          <div className="bg-surface-card rounded-2xl border border-subtle divide-y divide-subtle overflow-hidden">
+          <ul className="bg-surface-card rounded-[20px] border border-subtle divide-y divide-subtle overflow-hidden">
             {/* Item 1: Google Classroom */}
-            <article className="p-4 flex flex-col">
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-start space-x-3.5 flex-1 min-w-0">
-                  <div className="w-10 h-10 rounded-xl bg-surface-elevated flex-shrink-0 flex items-center justify-center text-ink-secondary border border-subtle">
-                    <ChalkboardTeacher size={20} weight="regular" aria-hidden="true" />
-                  </div>
-                  <div className="flex-1 min-w-0 pr-1">
-                    <h3 className="text-ink-primary font-semibold text-ios-subhead leading-snug">
-                      {messages.classroomTitle}
-                    </h3>
-                    <div className="flex items-center space-x-1.5 mt-0.5">
-                      <span
-                        aria-hidden="true"
-                        className={`w-1.5 h-1.5 rounded-full inline-block ${
-                          classroomConnected ? "bg-status-success" : "bg-ink-muted"
-                        }`}
-                      />
-                      <span
-                        className={`text-ios-caption-1 font-normal ${
-                          classroomConnected ? "text-status-success" : "text-ink-secondary"
-                        }`}
-                      >
-                        {classroomConnected
-                          ? messages.statusConnected
-                          : messages.statusDisconnected}
-                      </span>
-                    </div>
+            <li className="p-4 flex flex-col">
+              <div className="flex items-center gap-3">
+                <span className="flex-none w-11 h-11 rounded-xl bg-auth-step-bg text-auth-accent flex items-center justify-center">
+                  <ClassroomBoardIcon />
+                </span>
+                <div className="flex-1 min-w-0">
+                  <h4 className="text-ios-callout font-bold leading-tight text-ink-primary">
+                    {messages.classroomTitle}
+                  </h4>
+                  <div className="flex items-center gap-1.5 mt-0.5">
+                    <span
+                      aria-hidden="true"
+                      className={`w-1.5 h-1.5 rounded-full inline-block ${
+                        classroomConnected ? "bg-status-success" : "bg-ink-muted"
+                      }`}
+                    />
+                    <span
+                      className={`text-ios-footnote font-normal ${
+                        classroomConnected ? "text-status-success" : "text-ink-secondary"
+                      }`}
+                    >
+                      {classroomConnected
+                        ? messages.statusConnected
+                        : messages.statusDisconnected}
+                    </span>
                   </div>
                 </div>
 
@@ -151,7 +206,7 @@ export function TareasSyncView({
                   type="button"
                   onClick={onLinkClassroom}
                   disabled={classroomConnected}
-                  className="self-start shrink-0 min-h-[44px] px-4 py-2 rounded-full bg-brand-cta interactive-cta disabled:bg-surface-elevated disabled:text-ink-secondary text-white text-ios-caption-1 font-semibold tracking-wide transition-all duration-150 active:scale-95 cursor-pointer disabled:cursor-default"
+                  className="shrink-0 min-h-[44px] px-4 rounded-xl bg-auth-primary text-white text-ios-subhead font-bold transition-all duration-150 active:opacity-80 active:scale-[0.98] disabled:bg-surface-elevated disabled:text-ink-secondary cursor-pointer disabled:cursor-default"
                 >
                   {classroomConnected
                     ? messages.classroomConnectedButton
@@ -159,46 +214,44 @@ export function TareasSyncView({
                 </button>
               </div>
 
-              <p className="text-ink-secondary text-ios-caption-1 mt-2.5 pl-[54px] leading-relaxed">
+              <p className="text-ink-secondary text-ios-footnote mt-3 pl-[56px] leading-relaxed">
                 {messages.classroomDescription}
               </p>
-            </article>
+            </li>
 
             {/* Item 2: DUTIC (Aula Virtual) */}
-            <article className="p-4 flex flex-col">
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-start space-x-3.5 flex-1 min-w-0">
-                  <div className="w-10 h-10 rounded-xl bg-surface-elevated flex-shrink-0 flex items-center justify-center text-ink-secondary border border-subtle">
-                    <GraduationCap size={20} weight="regular" aria-hidden="true" />
-                  </div>
-                  <div className="flex-1 min-w-0 pr-1">
-                    <h3 className="text-ink-primary font-semibold text-ios-subhead leading-snug">
-                      {messages.duticTitle}
-                    </h3>
-                    <div className="flex items-center space-x-1.5 mt-0.5">
-                      <span
-                        aria-hidden="true"
-                        className={`w-1.5 h-1.5 rounded-full inline-block ${
-                          moodleIcalConnected ? "bg-status-success" : "bg-ink-muted"
-                        }`}
-                      />
-                      <span
-                        className={`text-ios-caption-1 font-normal ${
-                          moodleIcalConnected ? "text-status-success" : "text-ink-secondary"
-                        }`}
-                      >
-                        {moodleIcalConnected
-                          ? messages.statusConnected
-                          : messages.statusDisconnected}
-                      </span>
-                    </div>
+            <li className="p-4 flex flex-col">
+              <div className="flex items-center gap-3">
+                <span className="flex-none w-11 h-11 rounded-xl bg-auth-step-bg text-auth-accent flex items-center justify-center">
+                  <DuticCapIcon />
+                </span>
+                <div className="flex-1 min-w-0">
+                  <h4 className="text-ios-callout font-bold leading-tight text-ink-primary">
+                    {messages.duticTitle}
+                  </h4>
+                  <div className="flex items-center gap-1.5 mt-0.5">
+                    <span
+                      aria-hidden="true"
+                      className={`w-1.5 h-1.5 rounded-full inline-block ${
+                        moodleIcalConnected ? "bg-status-success" : "bg-ink-muted"
+                      }`}
+                    />
+                    <span
+                      className={`text-ios-footnote font-normal ${
+                        moodleIcalConnected ? "text-status-success" : "text-ink-secondary"
+                      }`}
+                    >
+                      {moodleIcalConnected
+                        ? messages.statusConnected
+                        : messages.statusDisconnected}
+                    </span>
                   </div>
                 </div>
 
                 <button
                   type="button"
                   onClick={openIcalModal}
-                  className="self-start shrink-0 min-h-[44px] px-4 py-2 rounded-full bg-brand-cta interactive-cta text-white text-ios-caption-1 font-semibold tracking-wide transition-all duration-150 active:scale-95 cursor-pointer"
+                  className="shrink-0 min-h-[44px] px-4 rounded-xl bg-auth-primary text-white text-ios-subhead font-bold transition-all duration-150 active:opacity-80 active:scale-[0.98] cursor-pointer"
                 >
                   {moodleIcalConnected
                     ? messages.duticConnectedButton
@@ -206,27 +259,28 @@ export function TareasSyncView({
                 </button>
               </div>
 
-              <div className="pl-[54px] mt-2.5 flex flex-col items-start">
-                <p className="text-ink-secondary text-ios-caption-1 leading-relaxed">
+              <div className="pl-[56px] mt-3 flex flex-col items-start">
+                <p className="text-ink-secondary text-ios-footnote leading-relaxed">
                   {messages.duticDescription}
                 </p>
                 <button
                   type="button"
                   aria-label={messages.duticHelpAriaLabel}
                   onClick={() => setTutorialModalOpen(true)}
-                  className="mt-1 min-h-[44px] inline-flex items-center text-left text-brand-action text-ios-caption-1 font-medium hover:underline tracking-tight cursor-pointer"
+                  className="mt-0.5 min-h-[44px] inline-flex items-center gap-0.5 text-left text-auth-accent text-ios-footnote font-semibold hover:underline cursor-pointer"
                 >
-                  {messages.duticHelpLink}
+                  <span>{messages.duticHelpLink}</span>
+                  <ChevronRightIcon />
                 </button>
               </div>
-            </article>
-          </div>
+            </li>
+          </ul>
 
           {(syncedCount >= 1 || hasExistingTasks) && onContinueToBoard && (
             <button
               type="button"
               onClick={onContinueToBoard}
-              className="w-full min-h-[46px] mt-2 px-4 py-2.5 rounded-xl bg-brand-cta interactive-cta text-white text-ios-subhead font-semibold cursor-pointer"
+              className="w-full min-h-[48px] mt-2 px-4 py-2.5 rounded-xl bg-auth-primary text-white text-ios-subhead font-bold transition-opacity active:opacity-85 cursor-pointer"
             >
               Continuar al tablero
             </button>
