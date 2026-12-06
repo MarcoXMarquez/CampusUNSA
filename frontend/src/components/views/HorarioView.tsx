@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowClockwise, CaretRight, MapTrifold } from "@phosphor-icons/react";
+import { ArrowClockwise, MapTrifold } from "@phosphor-icons/react";
 import type { AcademicAssignment } from "@/components/sheets/TaskDetailSheet";
 import type { AcademicCourse } from "@/hooks/useAcademicBoard";
 import type {
@@ -12,8 +12,8 @@ import type {
 import { resolveNextClass } from "@/lib/schedule-calculator";
 import { formatAcademicTitle } from "@/lib/text-format";
 import { horarioMessages as messages, taskBoardMessages } from "@/lib/messages/task-board-messages";
-import { StudyTools } from "@/components/study/StudyTools";
 import { NextClassHeroCard } from "./horario/NextClassHeroCard";
+import { WeeklyScheduleCard } from "./horario/WeeklyScheduleCard";
 import { CourseListSection } from "./horario/CourseListSection";
 import { CourseScheduleEditModal } from "./horario/CourseScheduleEditModal";
 import { LinkCourseSourceModal } from "./horario/LinkCourseSourceModal";
@@ -32,8 +32,6 @@ export interface HorarioViewProps {
   moodleSessionExpired: boolean;
   syncError: string | null;
   currentTime?: Date;
-  token?: string | null;
-  onSignIn?: () => void;
   onRefresh: () => void;
   onReconnectMoodle: () => void;
   onOpenNewTask: (course?: AcademicCourse) => void;
@@ -62,7 +60,7 @@ export interface HorarioViewProps {
 }
 
 /**
- * Primary schedule view ("Horario") showing the upcoming class hero card, enrolled courses, and editing modals.
+ * Primary schedule view ("Horario") showing the next-class hero card, weekly agenda, enrolled courses, and editing modals.
  */
 export function HorarioView({
   courses,
@@ -73,8 +71,6 @@ export function HorarioView({
   moodleSessionExpired,
   syncError,
   currentTime,
-  token = null,
-  onSignIn,
   onRefresh,
   onReconnectMoodle,
   onOpenNewTask,
@@ -93,6 +89,7 @@ export function HorarioView({
       campusButton.current?.focus();
     }
   }, [campusOpen]);
+
   const [liveClock, setLiveClock] = useState<Date>(() => currentTime ?? new Date());
   useEffect(() => {
     if (currentTime) {
@@ -159,11 +156,14 @@ export function HorarioView({
   if (campusOpen) {
     return (
       <div data-motion-enter="push">
-        <CampusDirectory isOnline={isOnline} onBack={() => {
-      restoreCampusFocus.current = true;
-      setReturningFromCampus(true);
-      setCampusOpen(false);
-    }} />
+        <CampusDirectory
+          isOnline={isOnline}
+          onBack={() => {
+            restoreCampusFocus.current = true;
+            setReturningFromCampus(true);
+            setCampusOpen(false);
+          }}
+        />
       </div>
     );
   }
@@ -177,10 +177,11 @@ export function HorarioView({
       onTouchEnd={handleTouchEnd}
       className="w-full min-h-dvh bg-canvas text-ink-primary safe-areas pb-dock-content overflow-x-hidden"
     >
-      <div className="w-full max-w-md mx-auto px-5 pt-8">
+      <div className="w-full max-w-md mx-auto px-4 pt-6">
         {(pullDistance > 12 || syncing) && (
           <div
-            role="status" data-motion-enter="status"
+            role="status"
+            data-motion-enter="status"
             className="mb-3 flex items-center justify-center gap-2 text-ios-caption-1 text-ink-secondary"
           >
             <ArrowClockwise
@@ -193,16 +194,26 @@ export function HorarioView({
           </div>
         )}
 
-        <header className="mb-5">
+        <header className="mb-4 flex items-center justify-between gap-3 px-1">
           <h1 className="text-ios-large-title font-extrabold tracking-tight text-ink-primary">
             {messages.title}
           </h1>
+          <button
+            ref={campusButton}
+            type="button"
+            onClick={() => setCampusOpen(true)}
+            aria-label={campusMessages.title}
+            className="interactive-surface w-11 h-11 rounded-full bg-surface-card border border-subtle flex items-center justify-center text-brand-action shrink-0 cursor-pointer"
+          >
+            <MapTrifold size={22} aria-hidden="true" />
+          </button>
         </header>
 
         {/* Mandatory State Notices */}
         {!isOnline && (
           <p
-            role="status" data-motion-enter="status"
+            role="status"
+            data-motion-enter="status"
             className="mb-4 rounded-2xl bg-surface-card border border-subtle px-4 py-3 text-ios-subhead text-ink-secondary"
           >
             {taskBoardMessages.offline}
@@ -219,7 +230,8 @@ export function HorarioView({
         )}
         {syncError && (
           <div
-            role="alert" data-motion-enter="status"
+            role="alert"
+            data-motion-enter="status"
             className="mb-4 rounded-2xl bg-surface-card border border-subtle p-4 text-ios-subhead text-ink-primary flex items-center justify-between gap-3"
           >
             <p className="text-ink-secondary">{taskBoardMessages.syncError}</p>
@@ -234,13 +246,6 @@ export function HorarioView({
           </div>
         )}
 
-        <button ref={campusButton} type="button" onClick={() => setCampusOpen(true)}
-          className="interactive-surface mb-4 flex min-h-12 w-full items-center gap-3 rounded-2xl border border-subtle bg-surface-card px-4 text-left text-ios-body font-semibold">
-          <MapTrifold size={22} aria-hidden="true" className="shrink-0 text-brand-action" />
-          <span className="flex-1">{campusMessages.title}</span>
-          <CaretRight size={16} aria-hidden="true" className="shrink-0 text-ink-secondary" />
-        </button>
-
         <NextClassHeroCard
           nextClass={nextClass}
           courseTitle={nextClassCourseTitle}
@@ -249,11 +254,10 @@ export function HorarioView({
           onCloseVerAula={() => setVerAulaOpen(false)}
         />
 
-        <StudyTools token={token} isOnline={isOnline} onSignIn={onSignIn} />
-
         {loading && courses.length === 0 ? (
           <div
-            role="status" data-motion-enter="status"
+            role="status"
+            data-motion-enter="status"
             aria-label={messages.loading}
             className="animate-pulse space-y-4"
           >
@@ -269,13 +273,21 @@ export function HorarioView({
             ))}
           </div>
         ) : (
-          <CourseListSection
-            linkedCourses={linkedCourses}
-            pendingCourses={pendingCourses}
-            onOpenNewTask={onOpenNewTask}
-            onEditSchedule={setEditingCourse}
-            onOpenPendingLinker={setLinkingCourse}
-          />
+          <>
+            {linkedCourses.length > 0 && (
+              <WeeklyScheduleCard
+                linkedCourses={linkedCourses}
+                currentTime={effectiveNow}
+              />
+            )}
+            <CourseListSection
+              linkedCourses={linkedCourses}
+              pendingCourses={pendingCourses}
+              onOpenNewTask={onOpenNewTask}
+              onEditSchedule={setEditingCourse}
+              onOpenPendingLinker={setLinkingCourse}
+            />
+          </>
         )}
       </div>
 
