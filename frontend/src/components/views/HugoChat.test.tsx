@@ -15,12 +15,18 @@ function send(question: string) {
 }
 
 describe("HugoChat", () => {
-  it("renders a clean centered empty state without suggestion chips", () => {
+  it("renders a clean centered empty state without suggestion chips and fills input via Usar esta pregunta", () => {
     render(<HugoChat token={null} isOnline onSignIn={vi.fn()} />);
     expect(screen.getByRole("heading", { name: "¿En qué te ayudo?" })).toBeVisible();
-    expect(screen.getByText("Reglamentos y trámites de la UNSA, siempre con fuentes.")).toBeVisible();
+    expect(screen.getByText("Reglamentos y trámites de la UNSA.")).toBeVisible();
+    expect(screen.queryByText("Siempre con fuentes")).toBeNull();
     expect(screen.getByPlaceholderText("Pregúntale a Hugo")).toBeVisible();
     expect(screen.queryByRole("button", { name: "¿Cómo retiro un curso?" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Usar esta pregunta" }));
+    expect(screen.getByRole("textbox", { name: "Pregunta para Hugo" })).toHaveValue(
+      "¿Cómo retiro un curso?"
+    );
   });
 
   it("answers a guide and a regulation in one conversation without a ticket action", async () => {
