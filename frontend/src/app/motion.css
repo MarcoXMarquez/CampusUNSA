@@ -1,11 +1,14 @@
 
 /* Motion is scoped to the changing surface so the dock and active controls stay stable. */
 :root {
+  --ease-ios: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --k: 1;
   --motion-fast: 160ms;
   --motion-content: 240ms;
   --motion-sheet: 350ms;
   --motion-out: 220ms;
-  --motion-ease: cubic-bezier(0.2, 0.75, 0.25, 1);
+  --motion-ease: var(--ease-ios);
   --motion-settle: cubic-bezier(0.22, 0.85, 0.28, 1.12);
 }
 
@@ -208,5 +211,297 @@
 
   .animate-pulse {
     animation: none;
+  }
+}
+
+/* 1. Day Strip (Horario > Semana) */
+.day-strip {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  padding: 10px;
+}
+
+.day-pill {
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  left: 10px;
+  width: calc((100% - 20px - (var(--day-count, 5) - 1) * 4px) / var(--day-count, 5));
+  border-radius: 14px;
+  background: rgb(var(--brand-cta));
+  transform: translateX(calc(var(--i, 0) * (100% + 4px)));
+  transition: transform calc(240ms * var(--k, 1)) var(--ease-ios);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.day-tab {
+  position: relative;
+  z-index: 1;
+  transition: color calc(180ms * var(--k, 1)) ease-out;
+}
+
+/* 2. Reusable Sliding Segmented Control */
+.seg-track {
+  position: relative;
+  display: grid;
+  padding: 4px;
+  border-radius: 12px;
+  background: rgb(var(--surface-inset));
+}
+
+.seg-thumb {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc((100% - 8px) / var(--seg-count, 3));
+  border-radius: 9px;
+  background: rgb(var(--surface-card));
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.12);
+  transform: translateX(calc(var(--i, 0) * 100%));
+  transition: transform calc(240ms * var(--k, 1)) var(--ease-ios);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.seg-btn {
+  position: relative;
+  z-index: 1;
+  transition: color calc(180ms * var(--k, 1)) ease-out;
+}
+
+/* 3. Lupa Search Row (Tareas > course filter row) */
+.lupa-row {
+  position: relative;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lupa-dd {
+  flex: 1;
+  min-width: 0;
+  height: 56px;
+  border-radius: 16px;
+  opacity: 1;
+  transform: translateX(0);
+  transition:
+    opacity calc(140ms * var(--k, 1)) ease-out,
+    transform calc(200ms * var(--k, 1)) var(--ease-ios);
+}
+
+.lupa-row.is-open .lupa-dd {
+  opacity: 0;
+  transform: translateX(-8px);
+  pointer-events: none;
+}
+
+.lupa-lp {
+  position: relative;
+  z-index: 2;
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  opacity: 1;
+  transform: scale(1);
+  transition:
+    opacity calc(100ms * var(--k, 1)) ease-out,
+    transform calc(100ms * var(--k, 1)) ease-out;
+}
+
+.lupa-row.is-open .lupa-lp {
+  opacity: 0;
+  transform: scale(0.9);
+  pointer-events: none;
+}
+
+.lupa-sf {
+  position: absolute;
+  inset: 0;
+  right: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  border-radius: 16px;
+  background: rgb(var(--surface-card));
+  box-shadow: inset 0 0 0 2px transparent;
+  clip-path: inset(0 0 0 calc(100% - 56px) round 16px);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    right calc(200ms * var(--k, 1)) var(--ease-ios),
+    clip-path calc(200ms * var(--k, 1)) var(--ease-ios),
+    opacity calc(120ms * var(--k, 1)) ease-out,
+    box-shadow calc(120ms * var(--k, 1)) ease-out;
+}
+
+.lupa-row.is-open .lupa-sf {
+  right: 88px;
+  clip-path: inset(0 0 0 0 round 16px);
+  opacity: 1;
+  pointer-events: auto;
+  box-shadow: inset 0 0 0 2px rgb(var(--brand-action));
+  transition:
+    right calc(260ms * var(--k, 1)) var(--ease-ios),
+    clip-path calc(260ms * var(--k, 1)) var(--ease-ios),
+    opacity calc(100ms * var(--k, 1)) ease-out calc(40ms * var(--k, 1)),
+    box-shadow calc(120ms * var(--k, 1)) ease-out calc(140ms * var(--k, 1));
+}
+
+.lupa-sf-inner {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity calc(100ms * var(--k, 1)) ease-out;
+}
+
+.lupa-row.is-open .lupa-sf-inner {
+  opacity: 1;
+  transition: opacity calc(100ms * var(--k, 1)) ease-out calc(90ms * var(--k, 1));
+}
+
+.lupa-cn {
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 76px;
+  padding: 0 8px;
+  opacity: 0;
+  transform: translateX(12px);
+  pointer-events: none;
+  transition:
+    opacity calc(140ms * var(--k, 1)) ease-out,
+    transform calc(180ms * var(--k, 1)) var(--ease-in);
+}
+
+.lupa-row.is-open .lupa-cn {
+  opacity: 1;
+  transform: translateX(0);
+  pointer-events: auto;
+  transition:
+    opacity calc(100ms * var(--k, 1)) ease-out calc(70ms * var(--k, 1)),
+    transform calc(200ms * var(--k, 1)) var(--ease-ios) calc(70ms * var(--k, 1));
+}
+
+/* 4. Hugo Penguin & Chat Animations */
+.hugo-penguin-eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: hugo-blink 4.5s infinite;
+}
+
+@keyframes hugo-blink {
+  0%, 94%, 100% { transform: scaleY(1); }
+  97% { transform: scaleY(0.1); }
+}
+
+.hugo-thinking .hugo-penguin-eyes {
+  animation: hugo-look 1.2s ease-in-out infinite;
+}
+
+@keyframes hugo-look {
+  0%, 100% { transform: translateX(-1.6px); }
+  50% { transform: translateX(1.6px); }
+}
+
+.hugo-dots {
+  display: inline-flex;
+  gap: 4px;
+  margin-left: 6px;
+  vertical-align: middle;
+}
+
+.hugo-dots i {
+  display: block;
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: rgb(var(--ink-secondary));
+  animation: hugo-dot 1s infinite;
+}
+
+.hugo-dots i:nth-child(2) { animation-delay: 0.15s; }
+.hugo-dots i:nth-child(3) { animation-delay: 0.3s; }
+
+@keyframes hugo-dot {
+  0%, 60%, 100% { opacity: 0.3; }
+  30% { opacity: 1; }
+}
+
+.hugo-msg-in {
+  animation: hugo-enter calc(240ms * var(--k, 1)) var(--ease-ios) backwards;
+}
+
+@keyframes hugo-enter {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* 5. Schedule Editor Bottom Sheet */
+.schedule-bd {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity calc(240ms * var(--k, 1)) ease-out;
+}
+
+.schedule-sh {
+  transform: translateY(100%);
+  transition: transform calc(240ms * var(--k, 1)) var(--ease-ios);
+}
+
+.schedule-open .schedule-bd {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.schedule-open .schedule-sh {
+  transform: translateY(0);
+  transition: transform calc(320ms * var(--k, 1)) var(--ease-ios);
+}
+
+.schedule-session-new {
+  animation: hugo-enter calc(240ms * var(--k, 1)) var(--ease-ios) backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --k: 0;
+  }
+
+  .day-pill,
+  .day-tab,
+  .seg-thumb,
+  .seg-btn,
+  .lupa-dd,
+  .lupa-lp,
+  .lupa-sf,
+  .lupa-sf-inner,
+  .lupa-cn,
+  .schedule-bd,
+  .schedule-sh {
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+  }
+
+  .hugo-penguin-eyes,
+  .hugo-thinking .hugo-penguin-eyes,
+  .hugo-dots i {
+    animation: none !important;
+  }
+
+  .hugo-msg-in,
+  .schedule-session-new {
+    animation-duration: 0.01ms !important;
   }
 }

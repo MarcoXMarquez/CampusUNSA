@@ -380,4 +380,24 @@ describe("Stitch Tareas board (HoyView)", () => {
     expect(screen.getByText("Desarrollo de Software para Juegos B")).toBeDefined();
     expect(screen.queryByText("ENTREGA DE INFORME ISO")).toBeNull();
   });
+
+  it("updates segmented thumb index and closes lupa search on Escape", () => {
+    render(<HoyView {...baseProps} />);
+    const segGroup = screen.getByRole("group", { name: "Filtrar por tipo" });
+    expect(segGroup.style.getPropertyValue("--i")).toBe("0");
+
+    fireEvent.click(screen.getByRole("button", { name: "Teoría" }));
+    expect(segGroup.style.getPropertyValue("--i")).toBe("1");
+
+    fireEvent.click(screen.getByRole("button", { name: "Lab" }));
+    expect(segGroup.style.getPropertyValue("--i")).toBe("2");
+
+    const lupaBtn = screen.getByRole("button", { name: "Buscar tareas" });
+    expect(lupaBtn.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(lupaBtn);
+
+    const searchInput = screen.getByPlaceholderText("Buscar por título o curso...");
+    fireEvent.keyDown(searchInput, { key: "Escape" });
+    expect(screen.getByRole("button", { name: "Filtrar por curso" })).toBeDefined();
+  });
 });

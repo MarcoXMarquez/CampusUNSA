@@ -1,7 +1,7 @@
 export const hugoMessages = {
   chatTitle: "Pregúntale a Hugo",
   emptyTitle: "¿En qué te ayudo?",
-  emptySubtitle: "Reglamentos y trámites de la UNSA, siempre con fuentes.",
+  emptySubtitle: "Reglamentos y trámites de la UNSA.",
   introduction: "Consulta los reglamentos y trámites de la UNSA. Cada respuesta incluye las fuentes que puedes revisar.",
   transcript: "Conversación con Hugo",
   student: "Tú",
@@ -10,6 +10,8 @@ export const hugoMessages = {
   placeholder: "Pregúntale a Hugo",
   send: "Enviar pregunta",
   thinking: "Buscando en las fuentes oficiales",
+  thinkingLabel: "Buscando en el reglamento",
+  useSuggestionAria: "Usar esta pregunta",
   sources: "Fuentes oficiales",
   guidance: "Ver guía paso a paso",
   toolsMenu: "Herramientas de Hugo",
@@ -27,6 +29,13 @@ export const hugoMessages = {
   retry: "Reintentar",
   requirements: "Antes de empezar, reúne los requisitos.",
   suggestions: ["¿Cómo retiro un curso?", "¿Qué pasa si jalo un curso tres veces?"],
+  ghostSuggestions: [
+    "¿Cómo retiro un curso?",
+    "¿Qué pasa si jalo un curso tres veces?",
+    "¿Cómo rectifico mi matrícula?",
+    "¿Cómo solicito exoneración de pagos?",
+    "¿Cómo accedo a la biblioteca virtual?",
+  ],
   regulationSummaries: {
     repetition: "Si desapruebas la misma materia tres veces, la UNSA te separa temporalmente por un año. Al volver, solo puedes matricularte en esa materia. Si la desapruebas por cuarta vez, procede el retiro definitivo.",
     minimumCredits: "Para conservar la condición de estudiante regular debes matricularte en al menos 12 créditos por semestre, salvo que te falten menos créditos para terminar la carrera.",

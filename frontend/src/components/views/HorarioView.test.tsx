@@ -507,4 +507,53 @@ describe("HorarioView component (Redesigned layout)", () => {
       });
     });
   });
+
+  it("supports ArrowLeft/ArrowRight keyboard navigation on the day strip and undoable session deletion in Editar horario", () => {
+    render(
+      <HorarioView
+        courses={[baseLinkedCourse]}
+        assignments={baseAssignments}
+        loading={false}
+        syncing={false}
+        isOnline={true}
+        moodleSessionExpired={false}
+        syncError={null}
+        currentTime={new Date("2026-11-16T08:15:00-05:00")}
+        onRefresh={vi.fn()}
+        onReconnectMoodle={vi.fn()}
+        onOpenNewTask={vi.fn()}
+      />
+    );
+
+    const tablist = screen.getByRole("tablist", { name: "Semana" });
+    const mondayTab = within(tablist).getByRole("tab", { name: "Lunes" });
+    expect(tablist.style.getPropertyValue("--i")).toBe("0");
+
+    fireEvent.keyDown(mondayTab, { key: "ArrowRight" });
+    expect(tablist.style.getPropertyValue("--i")).toBe("1");
+    expect(within(tablist).getByRole("tab", { name: "Martes" }).getAttribute("aria-selected")).toBe("true");
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Editar horario de Desarrollo de Software para Juegos",
+      })
+    );
+
+    const dialog = screen.getByRole("dialog", { name: /Editar horario/i });
+    const dayGroup = within(dialog).getAllByRole("group", { name: "Día" })[0];
+    expect(within(dayGroup).getAllByRole("button")).toHaveLength(5);
+    expect(within(dayGroup).queryByRole("button", { name: "Sábado" })).toBeNull();
+    expect(within(dayGroup).queryByRole("button", { name: "Domingo" })).toBeNull();
+
+    const saveBtn = within(dialog).getByRole("button", { name: "Guardar horario" }) as HTMLButtonElement;
+    expect(saveBtn.disabled).toBe(true);
+
+    const deleteButtons = within(dialog).getAllByRole("button", { name: "Eliminar sesión" });
+    fireEvent.click(deleteButtons[0]);
+    expect(within(dialog).getByText("Sesión eliminada")).toBeDefined();
+    expect(within(dialog).getByText("1 sesión")).toBeDefined();
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Deshacer" }));
+    expect(within(dialog).getByText("2 sesiones")).toBeDefined();
+  });
 });
