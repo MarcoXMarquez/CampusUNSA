@@ -195,6 +195,11 @@ def test_push_api_crud_and_test_notification_flow(
             "configured": True,
             "public_key": public_b64,
             "subscription_count": 0,
+            "preferences": {
+                "remind_24h": True,
+                "remind_1h": True,
+                "remind_15m": True,
+            },
         }
 
         endpoint = "https://web.push.apple.com/device-001"
@@ -306,3 +311,105 @@ def test_web_push_reminders_fire_at_24h_1h_15m_without_duplicates_and_clean_410(
     push_db.commit()
     assert dispatch_web_push_reminder(push_db, sender, NOW) is True
     assert push_db.query(PushSubscription).count() == 0
+
+
+def test_push_preferences_patch_and_scheduler_window_filtering(
+    push_db: Session, push_student: User, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    private_b64, public_b64 = generate_vapid_keypair()
+    monkeypatch.setattr(settings, "VAPID_PRIVATE_KEY", SecretStr(private_b64))
+    monkeypatch.setattr(settings, "VAPID_PUBLIC_KEY", public_b64)
+    monkeypatch.setattr(settings, "VAPID_SUBJECT", "mailto:soporte@campusunsa.edu.pe")
+
+    active_user: User = push_student
+    app.dependency_overrides[get_db] = lambda: push_db
+    app.dependency_overrides[get_current_user] = lambda: active_user
+
+    try:
+        client = TestClient(app)
+        patch_resp = client.patch(
+            "/api/v1/push/preferences",
+            json={"remind_24h": True, "remind_1h": False, "remind_15m": False},
+        )
+        assert patch_resp.status_code == 200
+        assert patch_resp.json() == {
+            "remind_24h": True,
+            "remind_1h": False,
+            "remind_15m": False,
+        }
+
+        cfg = client.get("/api/v1/push/config")
+        assert cfg.status_code == 200
+        assert cfg.json()["preferences"] == {
+            "remind_24h": True,
+            "remind_1h": False,
+            "remind_15m": False,
+        }
+
+        external_user = User(
+            email="external.user@gmail.com",
+            role="student",
+            is_active=True,
+            email_verified=True,
+        )
+        active_user = external_user
+        forbidden = client.patch(
+            "/api/v1/push/preferences",
+            json={"remind_24h": False, "remind_1h": True, "remind_15m": True},
+        )
+        assert forbidden.status_code == 403
+        assert forbidden.json()["detail"]["code"] == "DOMAIN_NOT_ALLOWED"
+    finally:
+        app.dependency_overrides.clear()
+
+    push_db.refresh(push_student)
+    _, p256dh_b64, auth_b64 = _fake_browser_keys()
+    sub = PushSubscription(
+        user_id=push_student.id,
+        endpoint="https://fcm.googleapis.com/fcm/send/pref-dev-1",
+        p256dh=p256dh_b64,
+        auth=auth_b64,
+    )
+    task_24h = ClassroomAssignment(
+        user_id=push_student.id,
+        classroom_assignment_id="hw-pref-24h",
+        title="Tarea 24h",
+        state="PUBLISHED",
+        origin="classroom",
+        is_completed=False,
+        due_date=NOW + timedelta(hours=23),
+    )
+    task_1h = ClassroomAssignment(
+        user_id=push_student.id,
+        classroom_assignment_id="hw-pref-1h",
+        title="Tarea 1h",
+        state="PUBLISHED",
+        origin="classroom",
+        is_completed=False,
+        due_date=NOW + timedelta(minutes=45),
+    )
+    task_15m = ClassroomAssignment(
+        user_id=push_student.id,
+        classroom_assignment_id="hw-pref-15m",
+        title="Tarea 15m",
+        state="PUBLISHED",
+        origin="classroom",
+        is_completed=False,
+        due_date=NOW + timedelta(minutes=10),
+    )
+    push_db.add_all([sub, task_24h, task_1h, task_15m])
+    push_db.commit()
+
+    sender = MagicMock(spec=WebPushSender)
+    sent_payloads: list[PushPayload] = []
+
+    async def _fake_send(_sub: PushSubscription, payload: PushPayload) -> str:
+        sent_payloads.append(payload)
+        return "sent"
+
+    sender.send_to_subscription = AsyncMock(side_effect=_fake_send)
+
+    assert dispatch_web_push_reminder(push_db, sender, NOW) is True
+    assert dispatch_web_push_reminder(push_db, sender, NOW) is False
+    assert len(sent_payloads) == 1
+    assert "Tarea 24h" in sent_payloads[0].body

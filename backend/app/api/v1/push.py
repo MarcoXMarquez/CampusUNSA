@@ -15,6 +15,7 @@ from app.models.push_subscription import PushSubscription
 from app.models.user import User
 from app.schemas.push import (
     PushConfigResponse,
+    PushPreferencesPayload,
     PushSubscriptionCreate,
     PushSubscriptionDelete,
     PushSubscriptionResponse,
@@ -29,6 +30,14 @@ from app.services.messaging.web_push import (
 router = APIRouter()
 Database = Annotated[Session, Depends(get_db)]
 AuthenticatedUser = Annotated[User, Depends(get_current_user)]
+
+
+def _user_push_preferences(user: User) -> PushPreferencesPayload:
+    return PushPreferencesPayload(
+        remind_24h=bool(getattr(user, "push_remind_24h", True)),
+        remind_1h=bool(getattr(user, "push_remind_1h", True)),
+        remind_15m=bool(getattr(user, "push_remind_15m", True)),
+    )
 
 
 @router.get("/config", response_model=PushConfigResponse)
@@ -48,7 +57,24 @@ def get_push_config(
         configured=sender is not None,
         public_key=sender.public_key_b64 if sender is not None else None,
         subscription_count=int(count),
+        preferences=_user_push_preferences(current_user),
     )
+
+
+@router.patch("/preferences", response_model=PushPreferencesPayload)
+def update_push_preferences(
+    payload: PushPreferencesPayload,
+    db: Database,
+    current_user: AuthenticatedUser,
+) -> PushPreferencesPayload:
+    """Update per-user Web Push reminder window preferences (24h, 1h, 15m)."""
+    validate_institutional_email(current_user.email)
+    current_user.push_remind_24h = payload.remind_24h
+    current_user.push_remind_1h = payload.remind_1h
+    current_user.push_remind_15m = payload.remind_15m
+    db.commit()
+    db.refresh(current_user)
+    return _user_push_preferences(current_user)
 
 
 @router.post(
@@ -143,9 +169,24 @@ async def send_test_push_notification(
     if not subscriptions:
         return PushTestResponse(sent=0, removed=0, failed=0)
 
+    prefs = _user_push_preferences(current_user)
+    active_windows = [
+        label
+        for enabled, label in (
+            (prefs.remind_24h, "24 h"),
+            (prefs.remind_1h, "1 h"),
+            (prefs.remind_15m, "15 min"),
+        )
+        if enabled
+    ]
+    test_body = (
+        f"Te avisaremos {', '.join(active_windows)} antes de cada entrega pendiente."
+        if active_windows
+        else "Alertas activadas en este dispositivo (sin ventanas previas seleccionadas)."
+    )
     payload = PushPayload(
         title="CampusUNSA · Notificaciones activas",
-        body="Te avisaremos 24 h, 1 h y 15 min antes de cada entrega pendiente.",
+        body=test_body,
         url="/",
         tag="campusunsa-test",
     )

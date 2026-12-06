@@ -142,8 +142,10 @@ describe("HomePage Component", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Tú" }));
     await waitFor(() => expect(screen.getByText("Marco Marquez")).toBeDefined());
 
-    fireEvent.click(screen.getAllByRole("button", { name: "Cuenta y datos" })[0]);
+    fireEvent.click(screen.getAllByRole("button", { name: /Cuenta y datos/i })[0]);
     fireEvent.click(screen.getByText(/Cerrar sesión/i));
+    const signOutButtons = screen.getAllByRole("button", { name: "Cerrar sesión" });
+    fireEvent.click(signOutButtons[signOutButtons.length - 1]);
 
     await waitFor(() => {
       expect(screen.getByText("¡Bienvenido de nuevo!")).toBeDefined();
@@ -348,9 +350,10 @@ describe("HomePage Component", () => {
     render(<HomePage />);
     fireEvent.click(screen.getByRole("button", { name: "Tú" }));
     await waitFor(() => expect(screen.getByText("Marco Marquez")).toBeDefined());
-    fireEvent.click(screen.getAllByRole("button", { name: "Cuenta y datos" })[0]);
+    fireEvent.click(screen.getAllByRole("button", { name: /Cuenta y datos/i })[0]);
 
     fireEvent.click(screen.getByText("Borrar tareas sincronizadas"));
+    fireEvent.click(screen.getByRole("button", { name: "Borrar tareas" }));
     await waitFor(() => {
       expect(
         fetchMock.mock.calls.some(
@@ -367,6 +370,7 @@ describe("HomePage Component", () => {
     ).toHaveLength(0);
 
     fireEvent.click(screen.getByText("Borrar cursos sincronizados"));
+    fireEvent.click(screen.getByRole("button", { name: "Borrar cursos" }));
     await waitFor(() => {
       expect(
         fetchMock.mock.calls.some(
@@ -730,8 +734,10 @@ describe("HomePage Component", () => {
       expect(screen.getByText("Marco Student")).toBeDefined();
     });
 
-    fireEvent.click(screen.getAllByRole("button", { name: "Cuenta y datos" })[0]);
+    fireEvent.click(screen.getAllByRole("button", { name: /Cuenta y datos/i })[0]);
     fireEvent.click(screen.getByText(/Cerrar sesión/i));
+    const signOutButtons = screen.getAllByRole("button", { name: "Cerrar sesión" });
+    fireEvent.click(signOutButtons[signOutButtons.length - 1]);
 
     await waitFor(() => {
       expect(localStorage.getItem("campusunsa_token")).toBeNull();

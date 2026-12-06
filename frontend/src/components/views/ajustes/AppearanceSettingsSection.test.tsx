@@ -22,6 +22,7 @@ describe("AppearanceSettingsSection Liquid Glass intensity slider", () => {
 
     expect(slider.value).toBe("50");
     expect(screen.getByText("50%")).toBeDefined();
+    expect(screen.getByText("Vista previa")).toBeDefined();
 
     fireEvent.change(slider, { target: { value: "100" } });
     expect(slider.value).toBe("100");

@@ -1,13 +1,12 @@
 "use client";
 
-import React, { useId, useState } from "react";
-import { GearSix, PencilSimple, User } from "@phosphor-icons/react";
+import React, { useState } from "react";
+import { CheckCircle, PencilSimple, User } from "@phosphor-icons/react";
 import { getUserDisplayName, type UserProfile } from "@/lib/api-client";
 import { settingsMessages as messages } from "@/lib/messages/settings-messages";
 
 interface TuCoverHeaderProps {
   user: UserProfile | null;
-  onOpenAccount: () => void;
   onOpenEditProfile: () => void;
   onOpenLogin: () => void;
 }
@@ -20,15 +19,14 @@ function getInitials(displayName: string): string {
 }
 
 /**
- * Panoramic Arequipa Misti and sillar cover header with overlapping circular avatar for the Tu hub.
+ * Minimalist "Tu" header with crimson Arequipa Misti hero card, overlapping circular avatar,
+ * handle, and verified institutional email badge.
  */
 export function TuCoverHeader({
   user,
-  onOpenAccount,
   onOpenEditProfile,
   onOpenLogin,
 }: TuCoverHeaderProps): React.JSX.Element {
-  const gradId = useId();
   const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
 
   const displayName = getUserDisplayName(user);
@@ -38,60 +36,36 @@ export function TuCoverHeader({
   const handle = user?.username ? `@${user.username}` : null;
 
   return (
-    <header>
-      <div
-        className="relative h-36 overflow-hidden"
-        style={{
-          background:
-            "linear-gradient(180deg, var(--tu-sky-top), var(--tu-sky-bot))",
-        }}
-      >
+    <header className="px-4 pt-5 pb-1">
+      <h1 className="px-1 pb-3.5 text-ios-large-title font-extrabold tracking-tight text-ink-primary">
+        {messages.title}
+      </h1>
+
+      <section className="tu-hero-card relative overflow-hidden rounded-[28px] px-4 pt-6 pb-5 text-center text-white shadow-layer-raised">
         <svg
-          className="absolute inset-0 h-full w-full"
-          viewBox="0 0 390 152"
-          preserveAspectRatio="xMidYMid slice"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-[90px] w-full opacity-90"
+          viewBox="0 0 360 90"
+          preserveAspectRatio="none"
           aria-hidden="true"
         >
           <path
-            d="M0 112 L78 72 L134 94 L196 36 L258 92 L322 68 L390 104 L390 152 L0 152 Z"
-            fill="var(--tu-misti-1)"
+            d="M0 90V62l40-22 36 24 52-34 40 40 34-14 44-18 38 26 38-20 38 22v24z"
+            fill="var(--tu-hero-misti-back)"
           />
           <path
-            d="M168 62 L196 36 L224 62 L208 56 L196 64 L184 56 Z"
-            fill="var(--tu-misti-snow)"
-            opacity="0.72"
-          />
-          <path
-            d="M0 124 L108 102 L196 116 L296 98 L390 118 L390 152 L0 152 Z"
-            fill="var(--tu-misti-2)"
-            opacity="0.6"
-          />
-          <path d="M0 132 H390 V152 H0 Z" fill="var(--tu-sillar)" />
-          <path
-            d="M24 152 V138 A14 14 0 0 1 52 138 V152 M72 152 V138 A14 14 0 0 1 100 138 V152 M290 152 V138 A14 14 0 0 1 318 138 V152 M338 152 V138 A14 14 0 0 1 366 138 V152"
-            fill="var(--tu-sillar-shade)"
+            d="M0 90V74l60-18 50 22 56-36 24 32 70-26 100 30v12z"
+            fill="var(--tu-hero-misti-front)"
           />
         </svg>
 
-        <div className="relative z-10 flex items-center justify-between px-4 pt-4">
-          <h1 className="text-ios-large-title font-extrabold text-ink-primary">
-            {messages.title}
-          </h1>
-          <button
-            type="button"
-            aria-label={messages.accountShortcutAria}
-            onClick={onOpenAccount}
-            className="interactive-surface flex h-11 w-11 items-center justify-center rounded-full border border-subtle bg-surface-card/85 text-ink-primary backdrop-blur-md"
-          >
-            <GearSix size={22} weight="regular" aria-hidden="true" />
-          </button>
-        </div>
-      </div>
-
-      {user ? (
-        <div className="relative z-20 -mt-12 flex flex-col items-center px-4 pb-4 text-center">
-          <div className="relative h-24 w-24">
-            <div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-full border-4 border-canvas bg-surface-elevated shadow-layer-raised">
+        {user ? (
+          <div className="relative z-10 flex flex-col items-center">
+            <button
+              type="button"
+              aria-label={messages.editAvatarAria}
+              onClick={onOpenEditProfile}
+              className="interactive-surface relative flex h-[84px] w-[84px] items-center justify-center rounded-full bg-white text-ios-title-1 font-extrabold text-brand-cta ring-4 ring-white/35"
+            >
               {showAvatarImage ? (
                 /* eslint-disable-next-line @next/next/no-img-element */
                 <img
@@ -99,78 +73,51 @@ export function TuCoverHeader({
                   alt={messages.avatarAlt}
                   referrerPolicy="no-referrer"
                   onError={() => setFailedAvatarUrl(avatarUrl)}
-                  className="h-full w-full object-cover"
+                  className="h-full w-full rounded-full object-cover"
                 />
               ) : (
-                <svg
-                  viewBox="0 0 100 100"
-                  className="h-full w-full"
-                  aria-hidden="true"
-                >
-                  <defs>
-                    <linearGradient id={gradId} x1="0" y1="0" x2="1" y2="1">
-                      <stop offset="0%" stopColor="var(--tu-avatar-grad-start)" />
-                      <stop offset="100%" stopColor="var(--tu-avatar-grad-end)" />
-                    </linearGradient>
-                  </defs>
-                  <rect width="100" height="100" fill={`url(#${gradId})`} />
-                  <text
-                    x="50"
-                    y="58"
-                    textAnchor="middle"
-                    fill="currentColor"
-                    className="text-ios-title-2 font-extrabold text-white"
-                  >
-                    {initials}
-                  </text>
-                </svg>
+                <span>{initials}</span>
               )}
-            </div>
-            <button
-              type="button"
-              aria-label={messages.editAvatarAria}
-              onClick={onOpenEditProfile}
-              className="interactive-surface absolute -bottom-1 -right-1 flex h-11 w-11 items-center justify-center rounded-full"
-            >
-              <span className="flex h-8 w-8 items-center justify-center rounded-full border border-subtle bg-surface-card text-ink-primary shadow-layer-raised">
-                <PencilSimple size={15} weight="bold" aria-hidden="true" />
+              <span
+                aria-hidden="true"
+                className="absolute -right-0.5 -bottom-0.5 flex h-[30px] w-[30px] items-center justify-center rounded-full border-2 border-white bg-brand-cta text-white"
+              >
+                <PencilSimple size={14} weight="bold" aria-hidden="true" />
               </span>
             </button>
-          </div>
 
-          <h2 className="mt-2.5 text-ios-title-2 font-extrabold text-ink-primary">
-            {displayName}
-          </h2>
-          {handle && (
-            <p className="mt-0.5 text-ios-subhead font-medium text-ink-secondary">
-              {handle}
+            <h2 className="mt-3 text-ios-title-2 font-extrabold tracking-tight text-white">
+              {displayName}
+            </h2>
+            {handle && (
+              <p className="mt-0.5 text-ios-subhead text-white/85">{handle}</p>
+            )}
+            <span className="mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-1.5 text-ios-footnote font-semibold text-white">
+              <CheckCircle size={15} weight="regular" aria-hidden="true" />
+              <span className="truncate">{user.email}</span>
+            </span>
+          </div>
+        ) : (
+          <div className="relative z-10 flex flex-col items-center py-1">
+            <div className="flex h-[72px] w-[72px] items-center justify-center rounded-full bg-white/20 text-white">
+              <User size={34} weight="regular" aria-hidden="true" />
+            </div>
+            <h2 className="mt-3 text-ios-title-3 font-extrabold text-white">
+              {messages.signIn}
+            </h2>
+            <p className="mt-1 text-ios-footnote text-white/85">
+              {messages.institutionalAccess}
             </p>
-          )}
-          <span className="mt-1.5 inline-flex items-center rounded-full bg-surface-hero px-3 py-1 text-ios-caption-1 font-semibold text-brand-action">
-            {user.email}
-          </span>
-        </div>
-      ) : (
-        <div className="relative z-20 -mt-10 px-4 pb-4">
-          <button
-            type="button"
-            onClick={onOpenLogin}
-            className="interactive-surface flex w-full items-center gap-3 rounded-2xl border border-subtle bg-surface-card p-4 text-left shadow-layer-raised"
-          >
-            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-surface-hero text-brand-action">
-              <User size={24} weight="regular" aria-hidden="true" />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-ios-headline font-semibold text-ink-primary">
-                {messages.signIn}
-              </span>
-              <span className="block text-ios-footnote text-ink-secondary">
-                {messages.institutionalAccess}
-              </span>
-            </span>
-          </button>
-        </div>
-      )}
+            <button
+              type="button"
+              onClick={onOpenLogin}
+              className="interactive-surface mt-3.5 min-h-11 rounded-full bg-white px-5 text-ios-subhead font-bold text-brand-cta"
+            >
+              {messages.signIn}
+            </button>
+          </div>
+        )}
+      </section>
     </header>
   );
 }

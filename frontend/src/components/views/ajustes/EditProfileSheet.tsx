@@ -138,7 +138,7 @@ export function EditProfileSheet({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-sm sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center sm:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget && !saving) onClose();
       }}
@@ -148,31 +148,31 @@ export function EditProfileSheet({
         aria-modal="true"
         aria-label={messages.editProfile.title}
         onSubmit={(e) => void handleSubmit(e)}
-        className="w-full max-w-md rounded-t-3xl border-t border-subtle bg-surface-sheet px-5 pt-4 pb-8 shadow-layer-overlay sm:rounded-3xl sm:border"
+        className="w-full max-w-md rounded-t-[26px] bg-canvas px-4 pt-2 pb-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] shadow-layer-overlay sm:rounded-[26px]"
       >
-        <div className="mb-4 flex items-center justify-between gap-2">
+        <div className="mb-2 grid min-h-[50px] grid-cols-[1fr_auto_1fr] items-center">
           <button
             type="button"
             disabled={saving}
             onClick={onClose}
-            className="min-h-11 px-2 text-ios-callout font-medium text-brand-action disabled:opacity-50"
+            className="min-h-11 justify-self-start px-1 text-ios-body font-normal text-brand-action disabled:opacity-50"
           >
             {messages.editProfile.cancel}
           </button>
-          <h2 className="text-ios-headline font-bold text-ink-primary">
+          <h2 className="text-center text-ios-headline font-bold text-ink-primary">
             {messages.editProfile.title}
           </h2>
           <button
             type="submit"
             disabled={saving}
-            className="min-h-11 px-2 text-ios-callout font-semibold text-brand-action disabled:opacity-50"
+            className="min-h-11 justify-self-end px-1 text-ios-body font-bold text-brand-action disabled:opacity-50"
           >
             {saving ? messages.editProfile.saving : messages.editProfile.save}
           </button>
         </div>
 
-        <div className="mb-4 flex flex-col items-center">
-          <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-full border-2 border-subtle bg-surface-hero text-ios-title-2 font-extrabold text-brand-action">
+        <div className="mb-3 flex flex-col items-center">
+          <div className="flex h-[84px] w-[84px] items-center justify-center overflow-hidden rounded-full bg-surface-card text-ios-title-1 font-extrabold text-brand-cta shadow-layer-raised">
             {avatarDraft ? (
               /* eslint-disable-next-line @next/next/no-img-element */
               <img
@@ -192,11 +192,11 @@ export function EditProfileSheet({
             onChange={(e) => void handleFileChange(e)}
             className="hidden"
           />
-          <div className="mt-2.5 flex items-center gap-2">
+          <div className="mt-3 flex items-center gap-2">
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="interactive-surface min-h-11 rounded-full bg-surface-inset px-4 text-ios-footnote font-semibold text-brand-action"
+              className="interactive-surface tu-pill-neutral min-h-11 rounded-full px-4 text-ios-subhead font-semibold text-ink-primary"
             >
               {messages.editProfile.changePhoto}
             </button>
@@ -204,7 +204,7 @@ export function EditProfileSheet({
               <button
                 type="button"
                 onClick={() => setAvatarDraft(null)}
-                className="interactive-surface min-h-11 rounded-full px-3 text-ios-footnote font-medium text-ink-secondary"
+                className="interactive-surface tu-pill-neutral min-h-11 rounded-full px-4 text-ios-subhead font-semibold text-ink-primary"
               >
                 {messages.editProfile.removePhoto}
               </button>
@@ -217,7 +217,7 @@ export function EditProfileSheet({
             role="alert"
             className="mb-3 flex items-center gap-2 rounded-xl border border-urgent-edge bg-surface-urgent px-3 py-2 text-ios-footnote text-status-urgent"
           >
-            <WarningCircle size={18} weight="regular" className="shrink-0" />
+            <WarningCircle size={18} weight="regular" className="shrink-0" aria-hidden="true" />
             <span>{error}</span>
           </div>
         )}
@@ -226,7 +226,7 @@ export function EditProfileSheet({
           <div>
             <label
               htmlFor="tu-edit-fullname"
-              className="mb-1.5 block text-ios-footnote font-semibold text-ink-secondary"
+              className="mx-1 mb-1.5 block text-ios-footnote text-ink-secondary"
             >
               {messages.editProfile.fullNameLabel}
             </label>
@@ -236,13 +236,13 @@ export function EditProfileSheet({
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
               placeholder={messages.editProfile.fullNamePlaceholder}
-              className="min-h-11 w-full rounded-xl border border-subtle bg-surface-inset px-3.5 text-ios-callout text-ink-primary"
+              className="min-h-[50px] w-full rounded-[14px] bg-surface-card px-3.5 text-ios-body text-ink-primary outline-none"
             />
           </div>
           <div>
             <label
               htmlFor="tu-edit-username"
-              className="mb-1.5 block text-ios-footnote font-semibold text-ink-secondary"
+              className="mx-1 mb-1.5 block text-ios-footnote text-ink-secondary"
             >
               {messages.editProfile.usernameLabel}
             </label>
@@ -254,7 +254,7 @@ export function EditProfileSheet({
               placeholder={messages.editProfile.usernamePlaceholder}
               autoCapitalize="none"
               autoCorrect="off"
-              className="min-h-11 w-full rounded-xl border border-subtle bg-surface-inset px-3.5 text-ios-callout text-ink-primary"
+              className="min-h-[50px] w-full rounded-[14px] bg-surface-card px-3.5 text-ios-body text-ink-primary outline-none"
             />
           </div>
         </div>

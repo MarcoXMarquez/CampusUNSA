@@ -72,6 +72,14 @@
   --auth-hero-gradient: linear-gradient(160deg, #A8142C, #6F0B1D);
 
   /* Tu Profile Cover & Fallback Avatar Tokens (Light) */
+  --tu-hero-gradient: linear-gradient(160deg, #A8142C, #6F0B1D);
+  --tu-hero-misti-back: rgba(255, 255, 255, 0.10);
+  --tu-hero-misti-front: rgba(0, 0, 0, 0.18);
+  --tu-tile-bg: rgba(186, 19, 26, 0.09);
+  --tu-tile-danger-bg: rgba(255, 59, 48, 0.12);
+  --tu-pill-ok-bg: rgba(52, 199, 89, 0.16);
+  --tu-pill-neutral-bg: rgba(120, 120, 128, 0.12);
+  --tu-glass-preview-bg: linear-gradient(120deg, #A8142C, #F59E0B 55%, #3B82F6);
   --tu-sky-top: #DCE6F0;
   --tu-sky-bot: #EFEAE4;
   --tu-misti-1: #B6BFC9;
@@ -143,6 +151,14 @@
     --auth-step-bg: 58 26 32;
 
     /* Tu Profile Cover & Fallback Avatar Tokens (Dark) */
+    --tu-hero-gradient: linear-gradient(160deg, #A8142C, #6F0B1D);
+    --tu-hero-misti-back: rgba(255, 255, 255, 0.10);
+    --tu-hero-misti-front: rgba(0, 0, 0, 0.22);
+    --tu-tile-bg: rgba(255, 123, 131, 0.16);
+    --tu-tile-danger-bg: rgba(255, 69, 58, 0.18);
+    --tu-pill-ok-bg: rgba(52, 199, 89, 0.20);
+    --tu-pill-neutral-bg: rgba(120, 120, 128, 0.28);
+    --tu-glass-preview-bg: linear-gradient(120deg, #A8142C, #F59E0B 55%, #3B82F6);
     --tu-sky-top: #191B24;
     --tu-sky-bot: #2A1E24;
     --tu-misti-1: #343746;
@@ -348,4 +364,36 @@ html[data-auth-hero-tinted="true"] body {
   letter-spacing: -0.02em;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
+}
+
+/* Scoped Tu Hub & Settings Redesign Helpers */
+.tu-hero-card {
+  background: var(--tu-hero-gradient);
+}
+
+.tu-icon-tile {
+  background: var(--tu-tile-bg);
+}
+
+.tu-icon-tile-danger {
+  background: var(--tu-tile-danger-bg);
+}
+
+.tu-pill-ok {
+  background: var(--tu-pill-ok-bg);
+}
+
+.tu-pill-neutral {
+  background: var(--tu-pill-neutral-bg);
+}
+
+.tu-glass-preview-stage {
+  background: var(--tu-glass-preview-bg);
+}
+
+.tu-glass-preview-pill {
+  background: rgb(var(--lg-dock-tint) / var(--lg-dock-opacity, 0.58));
+  backdrop-filter: blur(var(--lg-dock-blur, 12px)) saturate(var(--lg-dock-saturate, 180%));
+  -webkit-backdrop-filter: blur(var(--lg-dock-blur, 12px)) saturate(var(--lg-dock-saturate, 180%));
+  border: 1px solid rgb(var(--lg-dock-border));
 }
