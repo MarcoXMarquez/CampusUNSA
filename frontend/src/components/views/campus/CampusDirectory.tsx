@@ -10,10 +10,17 @@ import {
   NavigationArrow,
   X,
 } from "@phosphor-icons/react";
-import { CAMPUSES, SCHOOLS, type CampusId, type MapSelection, type School } from "@/lib/campus-directory";
+import {
+  CAMPUSES,
+  SCHOOLS,
+  resolveSchoolDestination,
+  type CampusId,
+  type MapSelection,
+  type School,
+} from "@/lib/campus-directory";
 import { campusMessages as messages } from "@/lib/messages/campus-messages";
-import { useModalOverlayLock } from "@/hooks/useModalOverlayLock";
-import { ModalPortal } from "@/components/sheets/ModalPortal";
+import type { NavigationDestination } from "@/lib/nav/session";
+import { NavigationView } from "@/components/nav/NavigationView";
 import { CampusMap } from "./CampusMap";
 
 const campuses: readonly CampusId[] = ["engineering", "biomedical", "social"];
@@ -39,18 +46,26 @@ const CAMPUS_COUNTS: Record<CampusId, number> = {
   social: SCHOOLS.filter((s) => s.campus === "social").length,
 };
 
-export function CampusDirectory({ isOnline, onBack }: { isOnline: boolean; onBack: () => void }) {
+export interface CampusDirectoryProps {
+  isOnline: boolean;
+  onBack: () => void;
+  onNavigationActiveChange?: (active: boolean) => void;
+}
+
+export function CampusDirectory({
+  isOnline,
+  onBack,
+  onNavigationActiveChange,
+}: CampusDirectoryProps) {
   const [filter, setFilter] = useState<CampusId | null>(null);
   const [query, setQuery] = useState("");
   const [school, setSchool] = useState<School | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [directionsOpen, setDirectionsOpen] = useState(false);
+  const [navDestination, setNavDestination] = useState<NavigationDestination | null>(null);
 
   const heading = useRef<HTMLHeadingElement>(null);
   const searchInput = useRef<HTMLInputElement>(null);
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useModalOverlayLock(directionsOpen);
 
   useEffect(() => {
     heading.current?.focus();
@@ -61,6 +76,13 @@ export function CampusDirectory({ isOnline, onBack }: { isOnline: boolean; onBac
     };
   }, []);
 
+  useEffect(() => {
+    onNavigationActiveChange?.(navDestination !== null);
+    return () => {
+      onNavigationActiveChange?.(false);
+    };
+  }, [navDestination, onNavigationActiveChange]);
+
   const selectCampus = useCallback((campus: CampusId | null) => {
     setFilter(campus);
     setSchool(null);
@@ -68,6 +90,16 @@ export function CampusDirectory({ isOnline, onBack }: { isOnline: boolean; onBac
 
   const toggleSchool = (entry: School) => {
     setSchool((current) => (current?.id === entry.id ? null : entry));
+  };
+
+  const handleOpenNavigation = (entry: School) => {
+    const resolved = resolveSchoolDestination(entry);
+    setNavDestination({
+      schoolId: entry.id,
+      schoolName: entry.name,
+      point: resolved.point,
+      isApproximate: resolved.isApproximate,
+    });
   };
 
   const handleCopyAddress = async (entry: School) => {
@@ -103,7 +135,9 @@ export function CampusDirectory({ isOnline, onBack }: { isOnline: boolean; onBac
   const activeCampus = activeSchool ? activeSchool.campus : filter;
   const campusInfo = activeCampus ? CAMPUSES[activeCampus] : null;
   const target = useMemo<MapSelection | null>(() => {
-    const point = activeSchool?.point ?? campusInfo?.point;
+    const point = activeSchool
+      ? resolveSchoolDestination(activeSchool).point
+      : campusInfo?.point;
     const label = activeSchool?.name ?? campusInfo?.name;
     return point && label ? { point, label, campus: activeCampus ?? undefined } : null;
   }, [activeCampus, campusInfo, activeSchool]);
@@ -119,14 +153,17 @@ export function CampusDirectory({ isOnline, onBack }: { isOnline: boolean; onBac
     [results],
   );
 
+  if (navDestination) {
+    return (
+      <NavigationView
+        destination={navDestination}
+        onExit={() => setNavDestination(null)}
+      />
+    );
+  }
+
   const searchBar = (
-    <div
-      className={`flex h-11 items-center gap-2 rounded-[14px] px-3 text-ink-secondary focus-within:ring-2 focus-within:ring-brand-action ${
-        isOnline
-          ? "campus-glass shadow-layer-raised"
-          : "border border-subtle bg-surface-inset/70"
-      }`}
-    >
+    <div className="campus-glass shadow-layer-raised flex h-11 items-center gap-2 rounded-[14px] px-3 text-ink-secondary focus-within:ring-2 focus-within:ring-brand-action">
       <label htmlFor="school-search" className="sr-only">
         {messages.search}
       </label>
@@ -179,20 +216,19 @@ export function CampusDirectory({ isOnline, onBack }: { isOnline: boolean; onBac
         {messages.title}
       </h1>
 
-      <section aria-label={messages.location} className="mx-4 shrink-0">
-        {isOnline ? (
-          <div className="relative h-[272px] overflow-hidden rounded-[24px] border border-subtle bg-surface-inset">
-            <CampusMap selected={target} onSelectCampus={selectCampus} />
-            <div className="absolute left-2.5 right-2.5 top-2.5 z-[600]">{searchBar}</div>
-          </div>
-        ) : (
-          <div className="space-y-2.5 rounded-[24px] border border-subtle bg-surface-card p-3">
-            {searchBar}
-            <p role="status" className="px-1 text-ios-subhead text-ink-secondary">
-              {messages.offline}
-            </p>
-          </div>
+      <section aria-label={messages.location} className="mx-4 shrink-0 space-y-2">
+        {!isOnline && (
+          <p
+            role="status"
+            className="rounded-2xl border border-subtle bg-surface-card px-3.5 py-2 text-ios-footnote text-ink-secondary"
+          >
+            {messages.offline}
+          </p>
         )}
+        <div className="relative h-[272px] overflow-hidden rounded-[24px] border border-subtle bg-surface-inset">
+          <CampusMap selected={target} onSelectCampus={selectCampus} />
+          <div className="absolute left-2.5 right-2.5 top-2.5 z-[600]">{searchBar}</div>
+        </div>
       </section>
 
       <div className="flex-1 min-h-0 overflow-y-auto px-4 pb-dock-content">
@@ -316,7 +352,7 @@ export function CampusDirectory({ isOnline, onBack }: { isOnline: boolean; onBac
                                     {entry.address}
                                   </p>
                                   <p className="mt-0.5 text-ios-caption-1 text-ink-muted">
-                                    {!entry.point
+                                    {!entry.point && !entry.entrance
                                       ? messages.campusReference
                                       : messages.addressReference}
                                   </p>
@@ -325,7 +361,7 @@ export function CampusDirectory({ isOnline, onBack }: { isOnline: boolean; onBac
                               <div className="flex gap-2">
                                 <button
                                   type="button"
-                                  onClick={() => setDirectionsOpen(true)}
+                                  onClick={() => handleOpenNavigation(entry)}
                                   className="interactive-cta inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-brand-cta px-2.5 text-ios-footnote font-bold text-white cursor-pointer"
                                 >
                                   <NavigationArrow size={16} aria-hidden="true" className="shrink-0" />
@@ -360,44 +396,6 @@ export function CampusDirectory({ isOnline, onBack }: { isOnline: boolean; onBac
           )}
         </section>
       </div>
-
-      {directionsOpen && (
-        <ModalPortal>
-          <div
-            className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-4 backdrop-blur-sm dark:bg-black/75 sm:items-center"
-            onClick={() => setDirectionsOpen(false)}
-          >
-            <div
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="campus-directions-placeholder-title"
-              onClick={(event) => event.stopPropagation()}
-              className="w-full max-w-md space-y-4 rounded-2xl border border-subtle bg-surface-sheet p-5 text-ink-primary shadow-layer-overlay"
-            >
-              <div>
-                <h2
-                  id="campus-directions-placeholder-title"
-                  className="text-ios-headline font-bold text-ink-primary"
-                >
-                  {messages.directions}
-                </h2>
-                <p className="mt-2 text-ios-subhead leading-relaxed text-ink-secondary">
-                  {messages.directionsPlaceholder}
-                </p>
-              </div>
-              <div className="flex justify-end">
-                <button
-                  type="button"
-                  onClick={() => setDirectionsOpen(false)}
-                  className="interactive-cta min-h-[44px] rounded-xl bg-brand-cta px-4 py-2 text-ios-caption-1 font-semibold text-white cursor-pointer"
-                >
-                  {messages.close}
-                </button>
-              </div>
-            </div>
-          </div>
-        </ModalPortal>
-      )}
     </div>
   );
 }

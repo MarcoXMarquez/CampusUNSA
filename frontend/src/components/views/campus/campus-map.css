@@ -4,74 +4,129 @@
   backdrop-filter: blur(14px);
 }
 
-.campus-map .leaflet-container {
-  @apply bg-surface-inset;
-  touch-action: none;
+.campus-map .maplibregl-canvas {
+  outline: none;
 }
 
-.campus-map .leaflet-bottom.leaflet-right {
+.campus-map .maplibregl-ctrl-bottom-left {
+  bottom: 6px;
   left: 8px;
-  right: auto;
 }
 
-.campus-map .leaflet-bar,
-.campus-map .leaflet-control-attribution,
-.campus-map .leaflet-tooltip {
-  @apply border-subtle bg-surface-card text-ink-primary;
+.campus-map--nav .maplibregl-ctrl-bottom-left {
+  bottom: 94px;
+  left: 10px;
 }
 
-.campus-map .leaflet-control-attribution {
-  @apply rounded-md px-1.5 text-ios-caption-2;
-  background-color: rgb(var(--surface-card) / 0.8);
+.campus-map .maplibregl-ctrl-attrib {
+  @apply rounded-md border border-subtle px-1.5 text-ios-caption-2 text-ink-secondary;
+  background-color: rgb(var(--surface-card) / 0.82);
 }
 
-.campus-map .leaflet-control-attribution a {
+.campus-map .maplibregl-ctrl-attrib a {
   @apply text-brand-action;
 }
 
-.campus-map .leaflet-tooltip-top::before {
-  @apply border-t-surface-card;
+.campus-marker-campus {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 4px 10px 4px 7px;
+  border-radius: 9999px;
+  border: 1px solid rgb(var(--border-subtle));
+  background-color: rgb(var(--surface-card) / 0.94);
+  color: rgb(var(--ink-primary));
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
 }
 
-.campus-map .leaflet-tooltip-bottom::before {
-  @apply border-b-surface-card;
+.campus-marker-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 9999px;
+  flex-shrink: 0;
+  border: 2px solid rgb(var(--surface-card));
 }
 
-.campus-map .leaflet-tooltip-left::before {
-  @apply border-l-surface-card;
-}
-
-.campus-map .leaflet-tooltip-right::before {
-  @apply border-r-surface-card;
-}
-
-.campus-map .campus-map-pin {
-  @apply grid place-items-center rounded-full;
-}
-
-.campus-map .campus-map-pin::before {
-  content: "";
-  @apply h-5 w-5 rounded-full border-2 border-surface-card bg-brand-cta;
-}
-
-.campus-map .campus-map-pin--engineering::before {
+.campus-marker-dot--engineering {
   background-color: var(--course-accent-1);
 }
 
-.campus-map .campus-map-pin--biomedical::before {
+.campus-marker-dot--biomedical {
   background-color: var(--course-accent-4);
 }
 
-.campus-map .campus-map-pin--social::before {
+.campus-marker-dot--social {
   background-color: var(--course-accent-3);
 }
 
-.campus-map .campus-map-pin--school::before {
-  @apply h-6 w-6 bg-brand-cta ring-4 ring-brand-action/40;
+.campus-marker-school {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  pointer-events: none;
 }
 
-@media (prefers-color-scheme: dark) {
-  .campus-map .leaflet-tile-pane {
-    filter: brightness(0.82) contrast(1.06);
-  }
+.campus-marker-school__pill {
+  padding: 4px 10px;
+  border-radius: 9999px;
+  background-color: rgb(var(--brand-cta));
+  color: rgb(255 255 255);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.1;
+  white-space: nowrap;
+  max-width: 210px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.campus-marker-school__dot {
+  width: 20px;
+  height: 20px;
+  border-radius: 9999px;
+  background-color: rgb(var(--brand-cta));
+  border: 3px solid rgb(255 255 255);
+  box-shadow: 0 0 0 4px rgb(var(--brand-action) / 0.3);
+}
+
+.nav-user-puck {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.nav-user-puck__cone {
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  width: 34px;
+  height: 34px;
+  transform: translateX(-50%);
+  border-radius: 9999px 9999px 0 0;
+  background: radial-gradient(
+    circle at 50% 100%,
+    rgb(var(--brand-action) / 0.42) 0%,
+    rgb(var(--brand-action) / 0) 72%
+  );
+  clip-path: polygon(50% 100%, 8% 0%, 92% 0%);
+}
+
+.nav-user-puck__dot {
+  position: relative;
+  z-index: 2;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background-color: rgb(var(--brand-action));
+  border: 3px solid rgb(255 255 255);
+  box-shadow: 0 0 0 5px rgb(var(--brand-action) / 0.24);
 }

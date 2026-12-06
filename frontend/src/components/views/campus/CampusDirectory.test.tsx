@@ -10,6 +10,10 @@ vi.mock("./CampusMap", () => ({
   ),
 }));
 
+vi.mock("@/components/nav/NavigationMap", () => ({
+  NavigationMap: () => <div data-testid="nav-map" />,
+}));
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -29,7 +33,7 @@ describe("CampusDirectory", () => {
     const filterGroup = screen.getByRole("group", { name: "Filtrar por área" });
     expect(within(filterGroup).getByRole("button", { name: /Todas.*48/i })).toHaveAttribute(
       "aria-pressed",
-      "true"
+      "true",
     );
     expect(within(filterGroup).getByRole("button", { name: /Ingenierías.*28/i })).toBeEnabled();
     expect(within(filterGroup).getByRole("button", { name: /Biomédicas.*5/i })).toBeEnabled();
@@ -40,21 +44,22 @@ describe("CampusDirectory", () => {
     fireEvent.click(within(filterGroup).getByRole("button", { name: /Biomédicas/i }));
     expect(within(filterGroup).getByRole("button", { name: /Biomédicas/i })).toHaveAttribute(
       "aria-pressed",
-      "true"
+      "true",
     );
     expect(screen.getByTestId("map")).toHaveTextContent("Biomédicas");
     expect(screen.getAllByRole("listitem")).toHaveLength(5);
     expect(screen.queryByRole("button", { name: /ingeniería de sistemas/i })).not.toBeInTheDocument();
   });
 
-  it("expands a school inline with pending Como llegar modal and Copiar direccion action", async () => {
+  it("expands a school inline, copies address, and launches full-screen NavigationView on Como llegar", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", {
       value: { writeText },
       configurable: true,
     });
+    const onNavChange = vi.fn();
 
-    render(<CampusDirectory isOnline onBack={vi.fn()} />);
+    render(<CampusDirectory isOnline onBack={vi.fn()} onNavigationActiveChange={onNavChange} />);
     search("  ingenieria   SISTEMAS ");
 
     const schoolRow = screen.getByRole("button", { name: /ingeniería de sistemas/i });
@@ -64,28 +69,26 @@ describe("CampusDirectory", () => {
     expect(schoolRow).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByTestId("map")).toHaveTextContent("Ingeniería de Sistemas");
 
-    fireEvent.click(screen.getByRole("button", { name: "Cómo llegar" }));
-    expect(screen.getByRole("dialog", { name: "Cómo llegar" })).toBeInTheDocument();
-    expect(screen.getByText("Pendiente de implementación.")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Cerrar" }));
-    expect(screen.queryByRole("dialog", { name: "Cómo llegar" })).not.toBeInTheDocument();
-
     fireEvent.click(screen.getByRole("button", { name: "Copiar dirección" }));
     await waitFor(() => {
       expect(writeText).toHaveBeenCalledWith("Av. Independencia con calle Paucarpata");
       expect(screen.getByRole("button", { name: "Copiado" })).toBeInTheDocument();
     });
 
-    // Tapping expanded row collapses it and clears map selection
-    fireEvent.click(schoolRow);
-    expect(schoolRow).toHaveAttribute("aria-expanded", "false");
-    expect(screen.getByTestId("map")).toHaveTextContent("all");
+    fireEvent.click(screen.getByRole("button", { name: "Cómo llegar" }));
+    expect(screen.getByTestId("campus-navigation-view")).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Navegar hasta el pabellón" })).toBeInTheDocument();
+    expect(onNavChange).toHaveBeenCalledWith(true);
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    expect(screen.queryByTestId("campus-navigation-view")).not.toBeInTheDocument();
+    expect(onNavChange).toHaveBeenLastCalledWith(false);
   });
 
-  it("keeps search functional offline and clears empty search queries", () => {
+  it("keeps offline map and search functional while showing offline notice", () => {
     render(<CampusDirectory isOnline={false} onBack={vi.fn()} />);
     expect(screen.getByText(/sin conexión/i)).toBeInTheDocument();
-    expect(screen.queryByTestId("map")).not.toBeInTheDocument();
+    expect(screen.getByTestId("map")).toBeInTheDocument();
 
     search("zzzz");
     expect(screen.getByText("No hay escuelas que coincidan con tu búsqueda.")).toBeInTheDocument();

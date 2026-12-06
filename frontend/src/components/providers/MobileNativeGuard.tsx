@@ -17,7 +17,10 @@ const NON_TEXT_INPUT_TYPES = new Set([
 const SWIPE_DOWN_DISMISS_PX = 24;
 
 function isInsideInteractiveMap(target: EventTarget | null): boolean {
-  return target instanceof Element && Boolean(target.closest(".leaflet-container"));
+  return (
+    target instanceof Element &&
+    Boolean(target.closest(".maplibregl-map, .leaflet-container"))
+  );
 }
 
 export function isEditableElement(el: Element | null): el is HTMLElement {

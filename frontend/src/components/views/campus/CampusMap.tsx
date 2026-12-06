@@ -1,52 +1,56 @@
 "use client";
 
-import { prefersReducedMotion } from "@/hooks/useOverlayMotion";
 import React, { useEffect, useRef, useState } from "react";
 import { Minus, Plus } from "@phosphor-icons/react";
-import type { Map as LeafletMap } from "leaflet";
-import { CAMPUSES, type CampusId, type MapSelection } from "@/lib/campus-directory";
+import type * as maplibregl from "maplibre-gl";
+import { prefersReducedMotion } from "@/hooks/useOverlayMotion";
+import { CAMPUSES, UNSA_NAV_BBOX, type CampusId, type MapSelection } from "@/lib/campus-directory";
 import { campusMessages as messages } from "@/lib/messages/campus-messages";
-import "leaflet/dist/leaflet.css";
+import {
+  ensurePmtilesProtocol,
+  isDarkColorScheme,
+  resolveMapStyleUrl,
+  warmOfflineMapAssets,
+} from "@/lib/nav/maplibre-setup";
+import "maplibre-gl/dist/maplibre-gl.css";
 import "./campus-map.css";
 
 const campusIds: readonly CampusId[] = ["engineering", "biomedical", "social"];
-type Leaflet = typeof import("leaflet");
-type TooltipDirection = "top" | "bottom" | "left" | "right";
 
-const campusLabels: Record<CampusId, TooltipDirection> = {
-  engineering: "left",
-  biomedical: "right",
-  social: "bottom",
-};
+function createCampusMarkerElement(id: CampusId, label: string, onClick: () => void): HTMLButtonElement {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "campus-marker-campus shadow-layer-raised";
+  button.setAttribute("aria-label", label);
 
-function addPin(
-  library: Leaflet,
-  map: LeafletMap,
-  point: MapSelection["point"],
-  label: string,
-  kind: "campus" | "school",
-  direction: TooltipDirection = "top",
-  campusModifier?: CampusId,
-) {
-  const tooltip = document.createElement("span");
-  tooltip.textContent = label;
-  const modifierClass = campusModifier ? ` campus-map-pin--${campusModifier}` : "";
-  return library
-    .marker([...point], {
-      icon: library.divIcon({
-        className: `campus-map-pin campus-map-pin--${kind}${modifierClass}`,
-        iconSize: [44, 44],
-      }),
-      title: label,
-      alt: label,
-      keyboard: kind === "campus",
-    })
-    .addTo(map)
-    .bindTooltip(tooltip, {
-      direction,
-      permanent: kind === "campus",
-      offset: kind === "school" ? [0, -14] : [0, 0],
-    });
+  const dot = document.createElement("span");
+  dot.className = `campus-marker-dot campus-marker-dot--${id}`;
+  dot.setAttribute("aria-hidden", "true");
+
+  const text = document.createElement("span");
+  text.textContent = label;
+
+  button.append(dot, text);
+  button.addEventListener("click", (event) => {
+    event.stopPropagation();
+    onClick();
+  });
+  return button;
+}
+
+function createSchoolMarkerElement(label: string): HTMLDivElement {
+  const wrapper = document.createElement("div");
+  wrapper.className = "campus-marker-school";
+
+  const pill = document.createElement("span");
+  pill.className = "campus-marker-school__pill shadow-layer-raised";
+  pill.textContent = label;
+
+  const dot = document.createElement("span");
+  dot.className = "campus-marker-school__dot";
+
+  wrapper.append(pill, dot);
+  return wrapper;
 }
 
 export function CampusMap({
@@ -56,97 +60,155 @@ export function CampusMap({
   selected: MapSelection | null;
   onSelectCampus: (id: CampusId) => void;
 }) {
-  const container = useRef<HTMLDivElement>(null);
-  const [readyMap, setReadyMap] = useState<{ map: LeafletMap; library: Leaflet } | null>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const onSelectRef = useRef(onSelectCampus);
+  onSelectRef.current = onSelectCampus;
+
+  const [ready, setReady] = useState<{
+    map: maplibregl.Map;
+    lib: typeof maplibregl;
+  } | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    const element = container.current;
-    if (!element) return;
-    let disposed = false;
-    let map: LeafletMap | undefined;
-    let timeout: ReturnType<typeof setTimeout> | undefined;
+    warmOfflineMapAssets();
+  }, []);
 
-    void import("leaflet")
-      .then((library) => {
+  useEffect(() => {
+    const element = containerRef.current;
+    if (!element) return;
+
+    let disposed = false;
+    let mapInstance: maplibregl.Map | null = null;
+    let mediaQuery: MediaQueryList | null = null;
+    const markers: maplibregl.Marker[] = [];
+
+    const handleSchemeChange = (event: MediaQueryListEvent) => {
+      mapInstance?.setStyle(resolveMapStyleUrl(event.matches));
+    };
+
+    void import("maplibre-gl")
+      .then((mod) => {
         if (disposed) return;
-        map = library.map(element, {
-          scrollWheelZoom: false,
-          zoomControl: false,
+        const lib = mod;
+        ensurePmtilesProtocol(lib);
+
+        const dark = isDarkColorScheme();
+        mapInstance = new lib.Map({
+          container: element,
+          style: resolveMapStyleUrl(dark),
+          center: [CAMPUSES.engineering.point[1], CAMPUSES.engineering.point[0]],
+          zoom: 15,
           minZoom: 12,
           maxZoom: 19,
+          maxBounds: [
+            [UNSA_NAV_BBOX[0] - 0.01, UNSA_NAV_BBOX[1] - 0.01],
+            [UNSA_NAV_BBOX[2] + 0.01, UNSA_NAV_BBOX[3] + 0.01],
+          ],
+          attributionControl: false,
         });
-        map.attributionControl.setPrefix(false);
-        let hasTiles = false;
-        timeout = setTimeout(() => setStatus(hasTiles ? "ready" : "error"), 12000);
-        library
-          .tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-            attribution: '<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>',
-            maxZoom: 19,
-          })
-          .on("tileload", () => {
-            hasTiles = true;
-          })
-          .on("load", () => {
-            clearTimeout(timeout);
-            setStatus(hasTiles ? "ready" : "error");
-          })
-          .addTo(map);
-        for (const id of campusIds) {
-          const campus = CAMPUSES[id];
-          addPin(library, map, campus.point, campus.name, "campus", campusLabels[id], id).on(
-            "click",
-            () => onSelectCampus(id),
-          );
+
+        mapInstance.addControl(
+          new lib.AttributionControl({ compact: true }),
+          "bottom-left",
+        );
+
+        mapInstance.on("load", () => {
+          if (disposed || !mapInstance) return;
+          for (const id of campusIds) {
+            const campus = CAMPUSES[id];
+            const el = createCampusMarkerElement(id, campus.name, () => onSelectRef.current(id));
+            const marker = new lib.Marker({ element: el, anchor: "center" })
+              .setLngLat([campus.point[1], campus.point[0]])
+              .addTo(mapInstance);
+            markers.push(marker);
+          }
+          setReady({ map: mapInstance, lib });
+          setStatus("ready");
+        });
+
+        mapInstance.on("error", () => {
+          if (!disposed && !mapInstance?.loaded()) {
+            setStatus("error");
+          }
+        });
+
+        if (typeof window !== "undefined" && typeof window.matchMedia === "function") {
+          mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
+          mediaQuery.addEventListener?.("change", handleSchemeChange);
         }
-        setReadyMap({ map, library });
       })
       .catch(() => {
         if (!disposed) setStatus("error");
       });
+
     return () => {
       disposed = true;
-      clearTimeout(timeout);
-      map?.remove();
+      mediaQuery?.removeEventListener?.("change", handleSchemeChange);
+      for (const marker of markers) {
+        marker.remove();
+      }
+      mapInstance?.remove();
+      setReady(null);
     };
-  }, [attempt, onSelectCampus]);
+  }, [attempt]);
 
   useEffect(() => {
-    if (!readyMap) return;
-    const { map, library } = readyMap;
-    const animate = map.getZoom() !== undefined && !prefersReducedMotion();
-    map.stop();
+    if (!ready) return;
+    const { map, lib } = ready;
+    const duration = prefersReducedMotion() ? 0 : 380;
+
     if (!selected) {
-      map.fitBounds(
-        campusIds.map((id) => [...CAMPUSES[id].point] as [number, number]),
-        { paddingTopLeft: [28, 64], paddingBottomRight: [56, 28], animate },
-      );
+      const bounds = new lib.LngLatBounds();
+      for (const id of campusIds) {
+        const [lat, lon] = CAMPUSES[id].point;
+        bounds.extend([lon, lat]);
+      }
+      map.fitBounds(bounds, {
+        padding: { top: 72, right: 56, bottom: 56, left: 52 },
+        duration,
+      });
       return;
     }
-    map.setView([...selected.point], 17, { animate, duration: 0.38 });
-    if (selected.campus && selected.point === CAMPUSES[selected.campus].point) return;
-    const marker = addPin(library, map, selected.point, selected.label, "school");
-    marker.openTooltip();
+
+    const [lat, lon] = selected.point;
+    map.easeTo({
+      center: [lon, lat],
+      zoom: 17,
+      bearing: 0,
+      pitch: 0,
+      duration,
+    });
+
+    if (selected.campus && selected.point === CAMPUSES[selected.campus].point) {
+      return;
+    }
+
+    const el = createSchoolMarkerElement(selected.label);
+    const schoolMarker = new lib.Marker({ element: el, anchor: "bottom" })
+      .setLngLat([lon, lat])
+      .addTo(map);
+
     return () => {
-      marker.remove();
+      schoolMarker.remove();
     };
-  }, [readyMap, selected]);
+  }, [ready, selected]);
 
   return (
     <div className="campus-map relative isolate h-full w-full overflow-hidden bg-surface-inset">
       <div
-        ref={container}
+        ref={containerRef}
         role="region"
         aria-label={messages.communityMap}
         className="h-full w-full"
       />
-      {readyMap && status === "ready" && (
+      {ready && status === "ready" && (
         <div className="campus-glass shadow-layer-raised absolute bottom-2.5 right-2.5 z-[500] grid divide-y divide-subtle overflow-hidden rounded-[14px] border border-subtle text-brand-action">
           <button
             type="button"
             aria-label={messages.zoomIn}
-            onClick={() => readyMap.map.zoomIn(1, { animate: !prefersReducedMotion() })}
+            onClick={() => ready.map.zoomIn({ duration: prefersReducedMotion() ? 0 : 200 })}
             className="interactive-surface grid h-11 w-11 place-items-center cursor-pointer"
           >
             <Plus size={20} weight="bold" aria-hidden="true" />
@@ -154,7 +216,7 @@ export function CampusMap({
           <button
             type="button"
             aria-label={messages.zoomOut}
-            onClick={() => readyMap.map.zoomOut(1, { animate: !prefersReducedMotion() })}
+            onClick={() => ready.map.zoomOut({ duration: prefersReducedMotion() ? 0 : 200 })}
             className="interactive-surface grid h-11 w-11 place-items-center cursor-pointer"
           >
             <Minus size={20} weight="bold" aria-hidden="true" />
@@ -176,7 +238,7 @@ export function CampusMap({
               <button
                 type="button"
                 onClick={() => {
-                  setReadyMap(null);
+                  setReady(null);
                   setStatus("loading");
                   setAttempt((value) => value + 1);
                 }}
