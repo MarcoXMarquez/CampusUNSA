@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { HorarioView } from "./HorarioView";
 import type { AcademicAssignment } from "@/components/sheets/TaskDetailSheet";
@@ -66,13 +66,13 @@ const baseAssignments: AcademicAssignment[] = [
   },
 ];
 
-describe("HorarioView component (Stitch layout)", () => {
+describe("HorarioView component (Redesigned layout)", () => {
   afterEach(() => {
     cleanup();
     vi.clearAllMocks();
   });
 
-  it("renders mandatory loading skeletons, empty guidance, offline, expired, and error states", () => {
+  it("renders mandatory loading skeletons, empty guidance, offline, expired, and error states without study tools", () => {
     const onRefresh = vi.fn();
     const onReconnectMoodle = vi.fn();
 
@@ -91,6 +91,9 @@ describe("HorarioView component (Stitch layout)", () => {
       />
     );
     expect(screen.getByRole("status", { name: "Cargando horario" })).toBeDefined();
+    expect(screen.queryByText("Temporizador Pomodoro")).toBeNull();
+    expect(screen.queryByText("Suscribir mi horario")).toBeNull();
+    expect(screen.getByRole("button", { name: "Mapa universitario" })).toBeDefined();
 
     rerender(
       <HorarioView
@@ -139,7 +142,7 @@ describe("HorarioView component (Stitch layout)", () => {
     expect(titles.some((el) => el.className.includes("line-clamp-2"))).toBe(true);
   });
 
-  it("renders Stitch Siguiente card with location, Ver aula placeholder modal, and live countdown", () => {
+  it("renders crimson next-class hero card with chips, Ver aula modal, and live countdown", () => {
     const mondayMorning = new Date("2026-11-16T08:15:00-05:00");
     const { rerender } = render(
       <HorarioView
@@ -206,7 +209,89 @@ describe("HorarioView component (Stitch layout)", () => {
     expect(screen.getByText(/Siguiente clase · Lun 08:40/)).toBeDefined();
   });
 
-  it("renders Mis cursos count and grouped session rows without Semana toggle, deliveries counter, or Editar horario button", () => {
+  it("renders Semana Mon-Fri by default, shows Sat/Sun only when scheduled, marks current day, and keeps daily rows read-only", () => {
+    const wednesdayMorning = new Date("2026-11-18T09:00:00-05:00");
+    const { rerender } = render(
+      <HorarioView
+        courses={[baseLinkedCourse]}
+        assignments={baseAssignments}
+        loading={false}
+        syncing={false}
+        isOnline={true}
+        moodleSessionExpired={false}
+        syncError={null}
+        currentTime={wednesdayMorning}
+        onRefresh={vi.fn()}
+        onReconnectMoodle={vi.fn()}
+        onOpenNewTask={vi.fn()}
+      />
+    );
+
+    const tablist = screen.getByRole("tablist", { name: "Semana" });
+    const tabs = within(tablist).getAllByRole("tab");
+    expect(tabs).toHaveLength(5);
+    expect(within(tablist).queryByRole("tab", { name: "Sábado" })).toBeNull();
+    expect(within(tablist).queryByRole("tab", { name: "Domingo" })).toBeNull();
+
+    // Current day (Wednesday) is selected by default
+    const wedTab = within(tablist).getByRole("tab", { name: "Miércoles" });
+    expect(wedTab.getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByText("Miércoles")).toBeDefined();
+    expect(screen.getByText(/Laboratorio · Grupo B · Lab 4/)).toBeDefined();
+
+    // Daily agenda rows are informational only (not buttons and clicking does not open editor)
+    const agendaRegion = screen.getByTestId("weekly-agenda-list");
+    expect(within(agendaRegion).queryAllByRole("button")).toHaveLength(0);
+    fireEvent.click(within(agendaRegion).getByText("Desarrollo de Software para Juegos"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    // Switching to Tuesday shows empty day notice
+    fireEvent.click(within(tablist).getByRole("tab", { name: "Martes" }));
+    expect(screen.getByText("Martes")).toBeDefined();
+    expect(screen.getByText("Sin clases este día.")).toBeDefined();
+
+    // Adding a Saturday session reveals Sábado tab while Domingo remains hidden
+    const courseWithSaturday: AcademicCourse = {
+      ...baseLinkedCourse,
+      schedule_blocks: [
+        ...(baseLinkedCourse.schedule_blocks ?? []),
+        {
+          id: "blk-sat",
+          course_code: "1705275",
+          term: "2026B",
+          component_type: "LABORATORIO",
+          group_code: "B",
+          day_of_week: 6,
+          start_time: "09:00",
+          end_time: "11:00",
+          room: "Lab 2",
+        },
+      ],
+    };
+
+    rerender(
+      <HorarioView
+        courses={[courseWithSaturday]}
+        assignments={baseAssignments}
+        loading={false}
+        syncing={false}
+        isOnline={true}
+        moodleSessionExpired={false}
+        syncError={null}
+        currentTime={wednesdayMorning}
+        onRefresh={vi.fn()}
+        onReconnectMoodle={vi.fn()}
+        onOpenNewTask={vi.fn()}
+      />
+    );
+
+    const updatedTablist = screen.getByRole("tablist", { name: "Semana" });
+    expect(within(updatedTablist).getAllByRole("tab")).toHaveLength(6);
+    expect(within(updatedTablist).getByRole("tab", { name: "Sábado" })).toBeDefined();
+    expect(within(updatedTablist).queryByRole("tab", { name: "Domingo" })).toBeNull();
+  });
+
+  it("renders Mis cursos count, day badges, Editar horario footer, dashed empty card, and Tarea quick action", () => {
     const onOpenNewTask = vi.fn();
     const emptyScheduleCourse: AcademicCourse = {
       ...baseLinkedCourse,
@@ -237,18 +322,19 @@ describe("HorarioView component (Stitch layout)", () => {
     expect(screen.queryByText("NEGOCIOS ELECTRONICOS")).toBeNull();
 
     expect(screen.getAllByText("Teoría · Grupo A").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText(/Lunes 08:40–10:20 · Aula 204/)).toBeDefined();
+    expect(screen.getByText("08:40–10:20 · Aula 204 · Pabellón Matilde Pérez")).toBeDefined();
+    expect(screen.getByText("LUN")).toBeDefined();
     expect(screen.getByText("Laboratorio · Grupo B")).toBeDefined();
-    expect(screen.getByText(/Miércoles 15:50–17:30 · Lab 4/)).toBeDefined();
+    expect(screen.getByText("15:50–17:30 · Lab 4")).toBeDefined();
+    expect(screen.getByText("MIÉ")).toBeDefined();
+    expect(screen.getByText("Editar horario")).toBeDefined();
+    expect(screen.getByText("Sin sesiones registradas · Agregar horario")).toBeDefined();
 
-    expect(screen.queryByRole("button", { name: "Semana" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Por curso" })).toBeNull();
-    expect(screen.queryByRole("button", { name: /^Editar horario$/i })).toBeNull();
-    expect(screen.queryByText("Editar horario")).toBeNull();
-    expect(screen.queryByText(/entregas/i)).toBeNull();
-
-    const addButtons = screen.getAllByRole("button", { name: "+ Tarea" });
-    fireEvent.click(addButtons[0]);
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Nueva tarea en Desarrollo de Software para Juegos",
+      })
+    );
     expect(onOpenNewTask).toHaveBeenCalledWith(baseLinkedCourse);
   });
 
@@ -330,33 +416,41 @@ describe("HorarioView component (Stitch layout)", () => {
     expect(onRefresh).toHaveBeenCalledOnce();
   });
 
-  it("renders compact PENDING_LINK section and links external source to official course", async () => {
-    const pendingCourse: AcademicCourse = {
-      id: "src-pending-1",
-      classroom_course_id: "ext-99",
-      name: "Curso 26B_20-CG-Teoria",
-      origin: "moodle",
+  it("renders grouped Pendientes de vincular with expandable list and links external source to official course", async () => {
+    const makePending = (idx: number, name: string, origin: "moodle" | "classroom"): AcademicCourse => ({
+      id: `src-pending-${idx}`,
+      classroom_course_id: `ext-${idx}`,
+      name,
+      origin,
       course_code: null,
       mapping_status: "PENDING_LINK",
       sources: [
         {
-          source_id: "src-pending-1",
-          origin: "moodle",
-          external_course_id: "ext-99",
-          raw_name: "Curso 26B_20-CG-Teoria",
+          source_id: `src-pending-${idx}`,
+          origin,
+          external_course_id: `ext-${idx}`,
+          raw_name: name,
           component_type: "TEORIA",
           mapping_status: "PENDING_LINK",
         },
       ],
       schedule_blocks: [],
       created_at: "2026-11-01T00:00:00Z",
-    };
+    });
+
+    const pendingCourses = [
+      makePending(1, "Curso 26B_20-CG-Teoria", "moodle"),
+      makePending(2, "2026 Lab Redes B", "classroom"),
+      makePending(3, "DSJ - Lab", "classroom"),
+      makePending(4, "Lab GPS C", "classroom"),
+      makePending(5, "TI2026A-LAB(A)", "classroom"),
+    ];
 
     const onLinkPendingSource = vi.fn().mockResolvedValue(undefined);
 
     render(
       <HorarioView
-        courses={[baseLinkedCourse, pendingCourse]}
+        courses={[baseLinkedCourse, ...pendingCourses]}
         assignments={baseAssignments}
         catalogCourses={[
           {
@@ -388,10 +482,18 @@ describe("HorarioView component (Stitch layout)", () => {
       />
     );
 
-    expect(screen.getByText("Cursos pendientes de vincular")).toBeDefined();
+    expect(screen.getByText("Pendientes de vincular")).toBeDefined();
+    expect(screen.getByText("5")).toBeDefined();
     expect(screen.getByText("Curso 26B_20-CG-Teoria")).toBeDefined();
+    expect(screen.queryByText("Lab GPS C")).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "Vincular curso" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ver 2 más" }));
+    expect(screen.getByText("Lab GPS C")).toBeDefined();
+    expect(screen.getByText("TI2026A-LAB(A)")).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Ver menos" }));
+    expect(screen.queryByText("Lab GPS C")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Vincular Curso 26B_20-CG-Teoria" }));
     expect(screen.getByRole("dialog", { name: "Vincular curso al catálogo" })).toBeDefined();
 
     fireEvent.click(screen.getByRole("button", { name: /1703239/i }));

@@ -314,3 +314,16 @@ html[data-auth-hero-tinted="true"] body {
   font-weight: 800;
   color: rgb(255 255 255 / 0.16);
 }
+
+/* Scoped Horario Redesign Presentation Helpers */
+.horario-hero-bg {
+  background: var(--auth-hero-gradient);
+}
+
+.horario-hero-clock {
+  font-size: 2.5rem;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
