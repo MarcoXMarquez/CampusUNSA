@@ -61,8 +61,17 @@ test("NAV-001 routes with mocked geolocation, pauses on visibilitychange hidden,
   page.on("request", (req) => {
     const url = req.url();
     const postData = req.postData() ?? "";
+    let isOsmTileHost = false;
+    try {
+      const { hostname } = new URL(url);
+      isOsmTileHost =
+        hostname === "tile.openstreetmap.org" ||
+        hostname.endsWith(".tile.openstreetmap.org");
+    } catch {
+      isOsmTileHost = false;
+    }
     if (
-      url.includes("tile.openstreetmap.org") ||
+      isOsmTileHost ||
       url.includes("-16.40485") ||
       url.includes("-71.52562") ||
       postData.includes("-16.40485") ||
