@@ -1,5 +1,8 @@
 export type CampusId = "engineering" | "biomedical" | "social";
-type Coordinates = readonly [latitude: number, longitude: number];
+export type Coordinates = readonly [latitude: number, longitude: number];
+
+/** Geographic bounding box [minLon, minLat, maxLon, maxLat] for UNSA campuses + ~1.5 km buffer. */
+export const UNSA_NAV_BBOX = [-71.55, -16.428, -71.504, -16.389] as const;
 
 export const CAMPUSES = {
   engineering: { name: "Ingenierías", address: "Av. Independencia s/n", point: [-16.405455, -71.524754] },
@@ -7,14 +10,83 @@ export const CAMPUSES = {
   social: { name: "Sociales", address: "Av. Venezuela s/n", point: [-16.406257, -71.521471] },
 } as const satisfies Record<CampusId, { name: string; address: string; point: Coordinates }>;
 
+export interface CampusGate {
+  id: string;
+  name: string;
+  campus: CampusId;
+  address: string;
+  point: Coordinates;
+}
+
+export const CAMPUS_GATES: readonly CampusGate[] = [
+  {
+    id: "gate-independencia",
+    name: "Puerta Av. Independencia (Ingenierías)",
+    campus: "engineering",
+    address: "Av. Independencia s/n",
+    point: [-16.40485, -71.52562],
+  },
+  {
+    id: "gate-paucarpata",
+    name: "Puerta Calle Paucarpata (Sistemas)",
+    campus: "engineering",
+    address: "Av. Independencia con calle Paucarpata",
+    point: [-16.406491, -71.52489],
+  },
+  {
+    id: "gate-venezuela-eng",
+    name: "Puerta Av. Venezuela (Ingenierías)",
+    campus: "engineering",
+    address: "Av. Venezuela s/n",
+    point: [-16.40667, -71.524352],
+  },
+  {
+    id: "gate-sociales",
+    name: "Puerta Área de Sociales",
+    campus: "social",
+    address: "Av. Venezuela s/n",
+    point: [-16.406257, -71.521471],
+  },
+  {
+    id: "gate-biomedicas",
+    name: "Puerta Área de Biomédicas",
+    campus: "biomedical",
+    address: "Av. Daniel Alcides Carrión s/n",
+    point: [-16.413372, -71.533778],
+  },
+];
+
 export interface School {
   id: string;
   name: string;
   faculty: string;
   campus: CampusId;
   address: string;
+  /** Optional building/pavilion coordinate. */
   point?: Coordinates;
+  /** Optional exact pedestrian entrance coordinate (preferred over centroid point when present). */
+  entrance?: Coordinates;
   aliases?: string;
+}
+
+export interface ResolvedDestination {
+  point: Coordinates;
+  isApproximate: boolean;
+  source: "entrance" | "point" | "campus";
+}
+
+/**
+ * Resolves the routing target coordinate for a school, preferring explicit pavilion entrance
+ * coordinates, then school point coordinates, and falling back to the campus reference point.
+ */
+export function resolveSchoolDestination(school: School): ResolvedDestination {
+  if (school.entrance) {
+    return { point: school.entrance, isApproximate: false, source: "entrance" };
+  }
+  if (school.point) {
+    return { point: school.point, isApproximate: false, source: "point" };
+  }
+  return { point: CAMPUSES[school.campus].point, isApproximate: true, source: "campus" };
 }
 
 type SchoolEntry = readonly [id: string, name: string, address?: string, point?: Coordinates, aliases?: string];

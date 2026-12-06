@@ -38,6 +38,9 @@ describe("sw-script versioning and /sw.js route", () => {
     expect(script).toContain('const API_CACHE = `campusunsa-api-${SW_VERSION}`;');
     expect(script).toContain('cache: "no-cache"');
     expect(script).toContain("6000");
+    expect(script).toContain('pathname.startsWith("/data/")');
+    expect(script).toContain("buildRangeResponse");
+    expect(script).toContain("response.status === 200");
   });
 
   it("serves /sw.js with strict no-cache headers and javascript content type", async () => {
