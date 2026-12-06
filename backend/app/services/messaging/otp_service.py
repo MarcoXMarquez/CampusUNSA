@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models.user import User
+from app.schemas.webhook import private_whatsapp_jid
 
 if TYPE_CHECKING:
     from app.services.messaging.gateway import MessagingGatewayProtocol
@@ -191,6 +192,8 @@ class OTPService:
     def normalize_identifier(cls, channel: OtpChannel, raw_identifier: str) -> str:
         cleaned = (raw_identifier or "").strip()
         if channel == "whatsapp":
+            if "@" in cleaned and not cleaned.endswith("@s.whatsapp.net"):
+                raise InvalidChannelIdentifierError("whatsapp")
             cleaned = cleaned.split("@", 1)[0]
             digits = re.sub(r"\D", "", cleaned)
             if len(digits) == 9 and digits.startswith("9"):
@@ -350,10 +353,11 @@ class OTPService:
         submitted_code: str,
         user: User | None = None,
     ) -> tuple[User, str, str]:
-        normalized_identifier = cls.normalize_identifier(channel, identifier)
+        require_outbound = user is not None
+        private_jid = private_whatsapp_jid(identifier) if channel == "whatsapp" and not require_outbound else None
+        normalized_identifier = private_jid or cls.normalize_identifier(channel, identifier)
         cleaned_code = (submitted_code or "").strip()
         submitted_hash = cls._hash_code(channel, cleaned_code)
-        require_outbound = user is not None
 
         target_user = user
         if target_user is None:
@@ -437,10 +441,12 @@ class OTPService:
                 raise InvalidOtpError(attempts_remaining=settings.OTP_MAX_ATTEMPTS - attempts)
 
         if channel == "whatsapp":
-            existing = db.query(User).filter(User.phone_number == normalized_identifier).first()
+            column = User.whatsapp_lid if private_jid else User.phone_number
+            existing = db.query(User).filter(column == normalized_identifier).first()
             if existing is not None and existing.id != target_user.id:
                 raise ChannelIdentifierConflictError("whatsapp")
-            target_user.phone_number = normalized_identifier
+            target_user.whatsapp_lid = private_jid
+            target_user.phone_number = None if private_jid else normalized_identifier
             welcome_message = "WhatsApp linked successfully to your CampusUNSA account."
         else:
             existing = db.query(User).filter(User.telegram_chat_id == normalized_identifier).first()
@@ -499,7 +505,7 @@ class OTPService:
             wa_ttl = max(0, int(redis_client.ttl(wa_key)))
             tg_ttl = max(0, int(redis_client.ttl(tg_key)))
         return {
-            "whatsapp_connected": bool(user.phone_number),
+            "whatsapp_connected": bool(user.phone_number or user.whatsapp_lid),
             "whatsapp_phone": user.phone_number,
             "telegram_connected": bool(user.telegram_chat_id),
             "telegram_chat_id": user.telegram_chat_id,
@@ -518,6 +524,7 @@ class OTPService:
     ) -> None:
         if channel == "whatsapp":
             user.phone_number = None
+            user.whatsapp_lid = None
         else:
             user.telegram_chat_id = None
         db.commit()

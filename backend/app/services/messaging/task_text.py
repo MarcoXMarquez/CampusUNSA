@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
+from sqlalchemy import ColumnElement, func
 from sqlalchemy.orm import InstrumentedAttribute, Session
 
 from app.models.classroom import ClassroomAssignment
@@ -18,8 +19,16 @@ TASK_HELP = (
 )
 
 
-def linked_identifier(channel: OtpChannel) -> InstrumentedAttribute[str | None]:
-    return User.phone_number if channel == "whatsapp" else User.telegram_chat_id
+def linked_identifier(
+    channel: OtpChannel, *, private_whatsapp: bool = False,
+) -> InstrumentedAttribute[str | None]:
+    if channel == "telegram":
+        return User.telegram_chat_id
+    return User.whatsapp_lid if private_whatsapp else User.phone_number
+
+
+def evolution_recipient() -> ColumnElement[str | None]:
+    return func.coalesce(User.whatsapp_lid, User.phone_number)
 
 
 def deadline_in_lima(due: datetime) -> datetime:

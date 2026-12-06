@@ -21,7 +21,10 @@ class User(Base):
     Stores authentication identity, institutional email, assigned role, and phone binding.
     """
     __tablename__ = "users"
-    __table_args__ = (UniqueConstraint("calendar_feed_hash", name="uq_users_calendar_feed_hash"),)
+    __table_args__ = (
+        UniqueConstraint("calendar_feed_hash", name="uq_users_calendar_feed_hash"),
+        UniqueConstraint("whatsapp_lid", name="uq_users_whatsapp_lid"),
+    )
 
     calendar_feed_hash: Mapped[Optional[str]] = mapped_column(String(64))
     calendar_feed_start: Mapped[Optional[date]] = mapped_column(Date)
@@ -61,6 +64,7 @@ class User(Base):
         unique=True,
         nullable=True,
     )
+    whatsapp_lid: Mapped[Optional[str]] = mapped_column(String(24), nullable=True)
     telegram_chat_id: Mapped[Optional[str]] = mapped_column(
         String(64),
         unique=True,

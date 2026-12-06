@@ -123,7 +123,7 @@ def _sync_redis() -> sync_redis.Redis:
     )
 
 
-def _verify_inbound_otp(phone: str, code: str) -> str:
+def _verify_inbound_otp(recipient: str, code: str) -> str:
     redis_client = _sync_redis()
     try:
         with SessionLocal() as db:
@@ -132,7 +132,7 @@ def _verify_inbound_otp(phone: str, code: str) -> str:
                     db=db,
                     redis_client=redis_client,
                     channel="whatsapp",
-                    identifier=phone,
+                    identifier=recipient,
                     submitted_code=code,
                 )
                 return "Cuenta de CampusUNSA vinculada correctamente a este numero de WhatsApp."
@@ -149,9 +149,9 @@ def _process(
 ) -> None:
     otp_pair = direct_sender_and_otp(event)
     if otp_pair is not None:
-        phone, code = otp_pair
-        reply = _verify_inbound_otp(phone, code)
-        asyncio.run(gateway.send_text(phone, reply))
+        recipient, code = otp_pair
+        reply = _verify_inbound_otp(recipient, code)
+        asyncio.run(gateway.send_text(recipient, reply))
         return
     # This thread owns both its SQLAlchemy session and its outbound I/O.
     with SessionLocal() as db, _sync_redis() as redis:
