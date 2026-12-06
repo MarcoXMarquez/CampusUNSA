@@ -495,8 +495,10 @@ describe("HomePage Component", () => {
     expect(screen.getByRole("button", { name: "Hugo" })).toBeDefined();
     expect(screen.getByRole("button", { name: "Ajustes" })).toBeDefined();
 
-    // Tapping + Tarea opens Nueva tarea sheet with course pre-selected
-    fireEvent.click(screen.getByRole("button", { name: "+ Tarea" }));
+    // Tapping course + Tarea button opens Nueva tarea sheet with course pre-selected
+    fireEvent.click(
+      screen.getByRole("button", { name: "Nueva tarea en Desarrollo de Software para Juegos" })
+    );
     expect(screen.getByRole("dialog", { name: "Nueva tarea" })).toBeDefined();
     expect(screen.getByTestId("selected-course-display").textContent).toBe(
       "Desarrollo de Software para Juegos A"
