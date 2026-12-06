@@ -13,6 +13,7 @@ import { AuthPenguinHero } from "./auth/AuthPenguinHero";
 import { OnboardingCarousel } from "./auth/OnboardingCarousel";
 import { CredentialsForm } from "./auth/CredentialsForm";
 import { GoogleSignInButton } from "./auth/GoogleSignInButton";
+import { useAuthHeroStatusBar } from "@/hooks/useAuthHeroStatusBar";
 
 export interface AuthFlowUser {
   id?: string | null;
@@ -51,6 +52,8 @@ export function AuthFlow({
   const [showPassword, setShowPassword] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  useAuthHeroStatusBar();
 
   const isLastSlide = slideIndex === ONBOARDING_SLIDES.length - 1;
 
