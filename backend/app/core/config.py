@@ -68,7 +68,13 @@ class Settings(BaseSettings):
     OLLAMA_BASE_URL: str = "http://ollama:11434"
     GEMINI_API_KEY: SecretStr = SecretStr("")
 
-    # Official regulations use an explicitly configured Ollama service.
+    # Official regulations hybrid RAG (PostgreSQL FTS + optional pgvector + Gemini Flash / RulesOnly)
+    REGULATIONS_PROVIDER: Literal["rules_only", "gemini", "ollama"] = "rules_only"
+    REGULATIONS_GEMINI_MODEL: str = "gemini-3.5-flash-lite"
+    REGULATIONS_CACHE_TTL_SECONDS: int = Field(default=21600, ge=0, le=86400)
+    REGULATIONS_MAX_CHUNKS: int = Field(default=3, ge=1, le=5)
+    REGULATIONS_CHUNK_MAX_CHARS: int = Field(default=750, ge=250, le=1200)
+    REGULATIONS_TIMEOUT_SECONDS: float = Field(default=8.0, gt=0, le=30)
     REGULATIONS_EMBEDDING_MODEL: str = ""
     REGULATIONS_ANSWER_MODEL: str = ""
 

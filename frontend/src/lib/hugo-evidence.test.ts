@@ -43,4 +43,14 @@ describe("Hugo's reviewed evidence", () => {
     expect(findHugoEvidence("¿Cuánto cuesta un boleto de fútbol?")).toBeNull();
     expect(findHugoEvidence("¿Cómo retiro un curso y qué pasa si lo jalo tres veces?")).toBeNull();
   });
+
+  it("answers greetings and thanks deterministically with zero links", () => {
+    const greeting = findHugoEvidence("Hola Hugo");
+    expect(greeting?.paragraphs[0]).toContain("reglamentos oficiales");
+    expect(greeting?.links).toEqual([]);
+
+    const thanks = findHugoEvidence("Muchas gracias");
+    expect(thanks?.paragraphs[0]).toContain("De nada");
+    expect(thanks?.links).toEqual([]);
+  });
 });

@@ -24,7 +24,7 @@ from app.services.messaging.task_conversation import (
     CANCEL, COMPONENT_MARKER, COMPONENTS, CONFIRM, NEW_TASK, NOTE_MARKER, PRIORITY_MARKER,
     PROMPTS, QUICK_CREATE, TaskConversation, course_choices,
 )
-from app.services.messaging.task_queries import needs_query, task_query_reply
+from app.services.messaging.task_queries import needs_query, task_followup_reply, task_query_reply
 from app.services.messaging.task_text import TASK_HELP, TASK_LIST_COMMANDS, format_pending_tasks, linked_identifier, pending_tasks
 from app.services.tasks.task_dates import normalize
 from app.services.tasks.task_parser import NLPTaskParserService
@@ -293,9 +293,19 @@ class TaskService:
                 student = self._find_student(channel, recipient, lock=True)
                 if student is None:
                     return "unlinked" if channel == "telegram" else "ignored"
-                reply = task_query_reply(self.db, student.id, text, received_at)
+                reply = task_query_reply(
+                    self.db, student.id, text, received_at, redis_client=self.redis,
+                )
             await self._confirm(recipient, reply)
             return "listed"
+        if self.redis is not None:
+            with self.db.begin():
+                student = self._find_student(channel, recipient)
+                if student is not None:
+                    followup = task_followup_reply(self.db, student.id, text, self.redis)
+                    if followup is not None:
+                        await self._confirm(recipient, followup)
+                        return "listed"
         if command in TASK_LIST_COMMANDS:
             with self.db.begin():
                 student = self._find_student(channel, recipient, lock=True)
@@ -329,7 +339,12 @@ class TaskService:
         prefix, _, remainder = text.partition(" ")
         if prefix.casefold() in ("/guardar", "/save") and remainder.strip():
             text = remainder.strip()
-        elif command in {"hola", "ayuda", "/ayuda", "/help"} or text.startswith(("/", "¿")) or text.endswith("?"):
+        elif (
+            re.match(r"^(?:hola|buenos?\s+dias|buenas?\s+tardes|buenas?\s+noches|gracias|muchas\s+gracias|ayuda)\b", normalize(text))
+            or command in {"hola", "ayuda", "/ayuda", "/help"}
+            or text.startswith(("/", "¿"))
+            or text.endswith("?")
+        ):
             with self.db.begin():
                 if self._find_student(channel, recipient, lock=True) is None:
                     return "ignored"

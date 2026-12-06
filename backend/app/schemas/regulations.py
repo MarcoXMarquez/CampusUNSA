@@ -49,9 +49,17 @@ class RegulationStatusUpdate(BaseModel):
     active: bool
 
 
+class RegulationHistoryTurn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    role: Literal["student", "assistant"]
+    text: str = Field(min_length=1, max_length=300)
+
+
 class RegulationQuestion(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
     question: str = Field(min_length=5, max_length=500)
+    history: list[RegulationHistoryTurn] = Field(default_factory=list, max_length=4)
 
 
 class RegulationCitation(BaseModel):
@@ -62,9 +70,22 @@ class RegulationCitation(BaseModel):
     source_url: str
 
 
+RegulationSourcePath = Literal[
+    "cache",
+    "fast_path",
+    "exact_lookup",
+    "deterministic_fts",
+    "hybrid_llm",
+    "rules_fallback",
+    "no_evidence",
+]
+
+
 class RegulationAnswer(BaseModel):
     status: Literal["answered", "not_found"]
     answer: str | None = None
     citation: RegulationCitation | None = None
     message: str | None = None
     offer_ticket: bool = False
+    source_path: RegulationSourcePath | None = None
+    cached: bool = False

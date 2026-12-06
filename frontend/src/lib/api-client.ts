@@ -823,10 +823,19 @@ async function requestRegulations<T>(token: string, path: string, options: Reque
   return response.json();
 }
 
+export type RegulationHistoryTurn = components["schemas"]["RegulationHistoryTurn"];
+
 export function queryRegulations(
-  token: string, question: string, signal?: AbortSignal,
+  token: string,
+  question: string,
+  signal?: AbortSignal,
+  history?: RegulationHistoryTurn[],
 ): Promise<RegulationAnswer> {
-  return requestRegulations(token, "/query", { method: "POST", body: JSON.stringify({ question }), signal });
+  const payload: { question: string; history?: RegulationHistoryTurn[] } = { question };
+  if (history && history.length > 0) {
+    payload.history = history;
+  }
+  return requestRegulations(token, "/query", { method: "POST", body: JSON.stringify(payload), signal });
 }
 
 export function listRegulations(token: string, offset: number, signal?: AbortSignal): Promise<RegulationDocument[]> {

@@ -173,6 +173,8 @@ class Selection(BaseModel):
 
 
 class OllamaRegulations:
+    provider_name: Literal["ollama"] = "ollama"
+
     def __init__(self, base_url: str, embedding_model: str, answer_model: str) -> None:
         self.base_url = base_url
         self.embedding_model = embedding_model
