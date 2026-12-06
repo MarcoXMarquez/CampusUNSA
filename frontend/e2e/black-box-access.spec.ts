@@ -24,8 +24,8 @@ test("A-001 advances through onboarding and remembers completion after reload", 
     await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
     await page.getByRole("button", { name: "SIGUIENTE", exact: true }).click();
   }
-  await expect(page.getByRole("heading", { name: "¡Todo listo para empezar!" })).toBeVisible();
-  await page.getByRole("button", { name: "COMENZAR", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "¡Bienvenido a Campus UNSA!" })).toBeVisible();
+  await page.getByRole("button", { name: "Ya tengo una cuenta", exact: true }).click();
   await expect(page.getByRole("heading", { name: signInHeading })).toBeVisible();
 
   await page.reload({ waitUntil: "domcontentloaded" });
@@ -65,7 +65,10 @@ test("A-005 preserves a remembered login and keeps the user signed out after log
   await openSignIn(page);
   await page.getByPlaceholder("usuario o correo@unsa.edu.pe").fill(identifier);
   await page.getByPlaceholder("Ingresa tu contraseña").fill(password);
-  await page.getByRole("checkbox", { name: "Recordarme" }).check();
+  const rememberSwitch = page.getByRole("switch", { name: "Recordarme" });
+  if ((await rememberSwitch.getAttribute("aria-checked")) !== "true") {
+    await rememberSwitch.click();
+  }
   await page.getByRole("button", { name: signInButton, exact: true }).click();
 
   const settings = page.getByRole("button", { name: "Ajustes", exact: true });
