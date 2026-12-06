@@ -397,3 +397,20 @@ html[data-auth-hero-tinted="true"] body {
   -webkit-backdrop-filter: blur(var(--lg-dock-blur, 12px)) saturate(var(--lg-dock-saturate, 180%));
   border: 1px solid rgb(var(--lg-dock-border));
 }
+
+/* Prevent iOS WebKit native <input type="time"> intrinsic min-width overflow inside 2-col grids */
+.ios-time-input {
+  -webkit-appearance: none;
+  appearance: none;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.ios-time-input::-webkit-date-and-time-value {
+  text-align: left;
+  margin: 0;
+}

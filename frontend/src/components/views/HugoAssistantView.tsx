@@ -7,6 +7,7 @@ import { LostFoundView } from "@/components/views/LostFoundView";
 import { ProcedureGuide } from "@/components/views/ProcedureGuide";
 import { RegulationsView } from "@/components/views/RegulationsView";
 import { SecretarialTickets } from "@/components/views/SecretarialTickets";
+import { useVisualViewport } from "@/hooks/useVisualViewport";
 import { hugoMessages } from "@/lib/messages/hugo-messages";
 import { secretarialTicketMessages as ticketMessages } from "@/lib/messages/secretarial-ticket-messages";
 import { taskSyncMessages as sync } from "@/lib/messages/task-board-messages";
@@ -45,6 +46,16 @@ export function HugoAssistantView({
   const heading = useRef<HTMLHeadingElement>(null);
   const previousControl = useRef<HTMLElement | null>(null);
   const restoreFocus = useRef(false);
+  const { viewportHeight, viewportTop } = useVisualViewport(
+    isKeyboardOpen && !subview
+  );
+  const pinnedToViewport = !subview && isKeyboardOpen && viewportHeight !== null;
+
+  useEffect(() => {
+    if (pinnedToViewport && typeof window !== "undefined") {
+      window.scrollTo?.(0, 0);
+    }
+  }, [pinnedToViewport, viewportTop]);
 
   function openSubview(next: Subview): void {
     const previous = document.activeElement;
@@ -70,9 +81,26 @@ export function HugoAssistantView({
       <section
         hidden={Boolean(subview)}
         data-motion-enter={!subview && hasReturned ? "pop" : undefined}
-        className={subview ? "hidden" : "flex h-dvh w-full flex-col bg-canvas text-ink-primary"}
+        style={
+          pinnedToViewport
+            ? { top: `${viewportTop}px`, height: `${viewportHeight}px` }
+            : undefined
+        }
+        className={
+          subview
+            ? "hidden"
+            : pinnedToViewport
+            ? "fixed inset-x-0 z-30 flex flex-col bg-canvas text-ink-primary"
+            : "flex h-dvh w-full flex-col bg-canvas text-ink-primary"
+        }
       >
-        <header className="mx-auto w-full max-w-md shrink-0 px-5 pt-6 pb-2">
+        <header
+          className={`mx-auto w-full max-w-md shrink-0 px-5 ${
+            isKeyboardOpen
+              ? "pt-[calc(env(safe-area-inset-top,0px)+0.5rem)] pb-1"
+              : "pt-[calc(env(safe-area-inset-top,0px)+1.5rem)] pb-2"
+          }`}
+        >
           <h1 ref={heading} tabIndex={-1} className="text-ios-large-title font-extrabold tracking-tight">
             {sync.hugoTitle}
           </h1>
