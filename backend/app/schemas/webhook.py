@@ -1,11 +1,19 @@
 """Evolution API inbound message and durable queue contracts."""
 
+import re
 from datetime import datetime
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, field_validator
 
 Identifier = Annotated[str, Field(min_length=1, max_length=512)]
+_PRIVATE_WHATSAPP_JID = re.compile(r"([1-9][0-9]{0,19})(?::[0-9]+)?@lid")
+
+
+def private_whatsapp_jid(value: str) -> str | None:
+    """Strip a device suffix while preserving the opaque WhatsApp identifier."""
+    match = _PRIVATE_WHATSAPP_JID.fullmatch(value)
+    return f"{match[1]}@lid" if match else None
 
 
 class WhatsAppMessageKey(BaseModel):

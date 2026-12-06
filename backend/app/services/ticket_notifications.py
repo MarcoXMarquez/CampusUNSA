@@ -11,7 +11,8 @@ from sqlalchemy.orm import Session
 from app.core.database import SessionLocal
 from app.models.ticket import TicketNotification
 from app.models.user import User
-from app.services.messaging.gateway import MessagingGatewayProtocol
+from app.services.messaging.gateway import MessagingGatewayProtocol, WhatsAppCloudGateway
+from app.services.messaging.task_text import evolution_recipient
 
 logger = logging.getLogger(__name__)
 MAX_NOTIFICATION_ATTEMPTS = 8
@@ -50,8 +51,9 @@ def dispatch_ticket_notification(db: Session, gateway: MessagingGatewayProtocol)
 
     notice_id = notice.id
     tracking_code = notice.tracking_code
+    identifier = User.phone_number if isinstance(gateway, WhatsAppCloudGateway) else evolution_recipient()
     phone = db.scalar(
-        select(User.phone_number).where(
+        select(identifier).where(
             User.id == notice.student_id,
             User.role == "student",
             User.is_active.is_(True),
