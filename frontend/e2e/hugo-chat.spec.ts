@@ -18,7 +18,8 @@ test("answers with official sources in Hugo and keeps the conversation after ope
       });
     }
     if (path.endsWith("/regulations/query")) {
-      if (route.request().postData()?.includes("jalo un curso")) {
+      const payload = route.request().postDataJSON() as { question?: string } | null;
+      if (payload?.question?.includes("jalo un curso")) {
         return route.fulfill({ json: { status: "not_found", offer_ticket: true } });
       }
       return route.fulfill({

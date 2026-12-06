@@ -120,7 +120,7 @@ def extract_exact_reference(
     article = article_match.group(1).upper() if article_match else None
     resolution = _canonical_resolution(resolution_match) if resolution_match else None
 
-    if resolution is None and history:
+    if article is not None and resolution is None and history:
         for turn in reversed(history[-4:]):
             hist_res = _RESOLUTION_REF_PATTERN.search(normalize_query(turn.text))
             if hist_res:

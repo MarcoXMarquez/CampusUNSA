@@ -98,6 +98,14 @@ def test_layer1_exact_reference_and_history_anaphora_resolution() -> None:
     assert followup.article == "15"
     assert followup.resolution == "0127-2020"
 
+    unrelated = extract_exact_reference(
+        "¿Cuáles son las reglas para obtener el grado?",
+        history=[
+            RegulationHistoryTurn(role="student", text="Consulta sobre la resolución 127-2020"),
+        ],
+    )
+    assert unrelated is None
+
 
 def test_layer2_and_3_compact_context_truncates_chunks_and_omits_resolution_metadata() -> None:
     from app.services.regulations_retrieval import build_compact_context
