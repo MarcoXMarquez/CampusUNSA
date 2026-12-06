@@ -162,4 +162,32 @@ describe("HugoChat", () => {
     const sendButton = screen.getByRole("button", { name: /Enviar/i });
     expect(sendButton.getAttribute("data-keep-keyboard")).toBe("true");
   });
+
+  it("answers greetings locally without hitting /regulations/query and sends bounded history on follow-ups", async () => {
+    const query = vi.spyOn(api, "queryRegulations").mockResolvedValue({
+      status: "answered",
+      answer: "Regla oficial de graduacion.",
+      offer_ticket: false,
+      citation: {
+        title: "Reglamento de Grados",
+        resolution: "0200-2021",
+        article: "5",
+        page: 2,
+        source_url: "https://transparencia.unsa.edu.pe/grados.pdf",
+      },
+    });
+    render(<HugoChat token="institutional" isOnline onSignIn={vi.fn()} />);
+
+    send("Hola Hugo");
+    expect(await screen.findByText(/reglamentos oficiales/i)).toBeVisible();
+    expect(query).not.toHaveBeenCalled();
+
+    send("¿Qué dice la resolución 0200-2021 sobre grados?");
+    expect(await screen.findByText("Regla oficial de graduacion.")).toBeVisible();
+    expect(query).toHaveBeenCalledTimes(1);
+    expect(query.mock.calls[0][3]).toEqual([
+      { role: "student", text: "Hola Hugo" },
+      { role: "assistant", text: expect.stringContaining("reglamentos oficiales") },
+    ]);
+  });
 });

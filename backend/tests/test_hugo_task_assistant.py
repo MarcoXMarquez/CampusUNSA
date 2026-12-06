@@ -186,3 +186,40 @@ def test_existing_phone_link_can_receive_messages_with_an_alternate_sender(
 
     assert asyncio.run(service.create_from_whatsapp(event)) == "listed"
     assert gateway.send_text.call_args.args[0] == phone
+
+
+def test_whatsapp_greeting_and_anaphora_followup_resolve_in_zero_tokens(
+    completion_db: Session, student: User,
+) -> None:
+    redis = InMemoryTTLRedis()
+    completion_db.add(ClassroomAssignment(
+        user_id=student.id,
+        classroom_assignment_id="anaphora-task",
+        title="Proyecto Final Redes",
+        description="Subir informe en PDF",
+        alternate_link="https://classroom.google.com/c/123",
+        state="PUBLISHED",
+        origin="classroom",
+        due_date=NOW + timedelta(hours=12),
+    ))
+    completion_db.commit()
+
+    gateway = AsyncMock()
+    gateway.send_text.return_value = True
+    parser = AsyncMock()
+    service = TaskService(completion_db, parser, gateway, redis=redis)
+
+    # Greeting resolves without calling the NLP parser
+    greeting_event = whatsapp_tests.delivery("Buenos dias Hugo!")
+    assert asyncio.run(service.create_from_whatsapp(greeting_event)) == "help"
+    parser.parse.assert_not_called()
+
+    # Viewing task detail stores last task ID in Redis
+    detail_event = whatsapp_tests.delivery("/detalle Proyecto Final Redes")
+    assert asyncio.run(service.create_from_whatsapp(detail_event)) == "listed"
+
+    # Short anaphora follow-up resolves from Redis in 0 tokens
+    followup_event = whatsapp_tests.delivery("dame el enlace de eso")
+    assert asyncio.run(service.create_from_whatsapp(followup_event)) == "listed"
+    assert "https://classroom.google.com/c/123" in gateway.send_text.call_args.args[1]
+    parser.parse.assert_not_called()

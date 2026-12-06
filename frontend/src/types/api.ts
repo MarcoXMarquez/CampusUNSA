@@ -2015,6 +2015,10 @@ export interface components {
              * @default false
              */
             offer_ticket: boolean;
+            /** Source Path */
+            source_path?: "cache" | "fast_path" | "exact_lookup" | "deterministic_fts" | "hybrid_llm" | "rules_fallback" | "no_evidence" | null;
+            /** Cached */
+            cached?: boolean;
         };
         /** RegulationCitation */
         RegulationCitation: {
@@ -2059,10 +2063,19 @@ export interface components {
              */
             created_at: string;
         };
+        /** RegulationHistoryTurn */
+        RegulationHistoryTurn: {
+            /** Role */
+            role: "student" | "assistant";
+            /** Text */
+            text: string;
+        };
         /** RegulationQuestion */
         RegulationQuestion: {
             /** Question */
             question: string;
+            /** History */
+            history?: components["schemas"]["RegulationHistoryTurn"][];
         };
         /** RegulationStatusUpdate */
         RegulationStatusUpdate: {

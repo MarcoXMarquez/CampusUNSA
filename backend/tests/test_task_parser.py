@@ -377,3 +377,33 @@ def test_parser_only_allows_student_role(client: TestClient, role: str) -> None:
         )
     finally:
         app.dependency_overrides.pop(_resolve_authenticated_user, None)
+
+
+@pytest.mark.asyncio
+async def test_deterministic_short_circuit_skips_llm_when_all_fields_extracted() -> None:
+    from app.schemas.task_parser import ParseTaskRequest
+    from app.services.tasks.task_parser import NLPTaskParserService
+
+    provider = AsyncMock()
+    provider.name = "gemini"
+    request = ParseTaskRequest(
+        message="entregar informe de SO mañana a las 18:00",
+        reference_time="2026-10-09T10:00:00Z",
+        timezone="UTC",
+        courses=["SO", "BD"],
+    )
+    result = await NLPTaskParserService(provider).parse(request)
+    assert result.status == "parsed"
+    assert result.source == "fallback"
+    assert result.task.title == "entregar informe"
+    assert result.task.course == "SO"
+    provider.extract.assert_not_awaited()
+
+
+def test_compact_llm_client_filters_large_course_catalog() -> None:
+    from app.services.tasks.task_llm import filter_candidate_courses
+
+    catalog = [f"Curso Generico {i}" for i in range(1, 25)] + ["Sistemas Operativos", "Base de Datos"]
+    filtered = filter_candidate_courses("entregar laboratorio de sistemas operativos", catalog, limit=10)
+    assert len(filtered) <= 10
+    assert "Sistemas Operativos" in filtered

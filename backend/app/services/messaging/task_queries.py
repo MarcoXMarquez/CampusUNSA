@@ -2,8 +2,11 @@
 
 import re
 from datetime import datetime, time, timedelta, timezone
+from typing import Any
 from urllib.parse import urlsplit
 from uuid import UUID
+
+from redis.exceptions import RedisError
 
 from sqlalchemy import Select, func, select
 from sqlalchemy.orm import Session
@@ -18,6 +21,12 @@ DETAIL_QUESTION = re.compile(
     r"^¿?(?:de que trata|que pide|que hay que hacer (?:en|para)|cuando (?:vence|cierra))\s+"
 )
 COMPONENTS = {"laboratorio": "LABORATORIO", "lab": "LABORATORIO", "teoria": "TEORIA"}
+_ANAPHORA_QUERY = re.compile(
+    r"^(?:y\s+)?(?:cuando\s+(?:vence|cierra)|dame\s+el\s+(?:enlace|link)|"
+    r"cual\s+es\s+el\s+(?:enlace|link)|de\s+que\s+trata|que\s+pide)"
+    r"(?:\s+(?:de\s+)?(?:eso|esto|esa\s+tarea|la\s+tarea))?$"
+)
+_LAST_TASK_TTL_SECONDS = 600
 
 
 def needs_query(text: str) -> bool:
@@ -30,7 +39,55 @@ def needs_query(text: str) -> bool:
     )
 
 
-def task_query_reply(db: Session, user_id: UUID, text: str, now: datetime) -> str:
+def is_task_followup_anaphora(text: str) -> bool:
+    command = " ".join(normalize(text).replace("?", "").replace("¿", "").split())
+    return bool(_ANAPHORA_QUERY.match(command))
+
+
+def _remember_last_task(redis_client: Any, user_id: UUID, task_id: UUID) -> None:
+    if redis_client is None:
+        return
+    key = f"hugo:last_task:{user_id}"
+    try:
+        if hasattr(redis_client, "set"):
+            redis_client.set(key, task_id.hex, ex=_LAST_TASK_TTL_SECONDS)
+        elif hasattr(redis_client, "setex"):
+            redis_client.setex(key, _LAST_TASK_TTL_SECONDS, task_id.hex)
+    except RedisError:
+        return
+
+
+def task_followup_reply(
+    db: Session,
+    user_id: UUID,
+    text: str,
+    redis_client: Any,
+) -> str | None:
+    if redis_client is None or not is_task_followup_anaphora(text):
+        return None
+    try:
+        raw = redis_client.get(f"hugo:last_task:{user_id}")
+    except RedisError:
+        return None
+    if not raw:
+        return None
+    hex_id = raw.decode("utf-8") if isinstance(raw, bytes) else str(raw)
+    if not re.fullmatch(r"[0-9a-f]{32}", hex_id):
+        return None
+    row = db.execute(task_context_query(user_id).where(ClassroomAssignment.id == UUID(hex=hex_id))).first()
+    if row is None:
+        return None
+    return format_task_detail(row[0], row[1])
+
+
+def task_query_reply(
+    db: Session,
+    user_id: UUID,
+    text: str,
+    now: datetime,
+    *,
+    redis_client: Any = None,
+) -> str:
     text = " ".join(text.strip(" ?¿").split())
     command = normalize(text)
     if command in {"/detalle", "ver detalle"}:
@@ -38,7 +95,7 @@ def task_query_reply(db: Session, user_id: UUID, text: str, now: datetime) -> st
     detail_prefix = DETAIL_QUESTION.match(command)
     if detail_prefix or command.startswith("/detalle "):
         detail = command[detail_prefix.end():] if detail_prefix else command.partition(" ")[2]
-        return task_detail(db, user_id, detail)
+        return task_detail(db, user_id, detail, redis_client=redis_client)
     return task_list(db, user_id, command, now)
 
 
@@ -73,12 +130,19 @@ def assignment_link(task: ClassroomAssignment) -> str | None:
     return None
 
 
-def task_detail(db: Session, user_id: UUID, detail: str) -> str:
+def task_detail(
+    db: Session,
+    user_id: UUID,
+    detail: str,
+    *,
+    redis_client: Any = None,
+) -> str:
     if re.fullmatch(r"[0-9a-f]{32}", detail):
         task_id = UUID(hex=detail)
         row = db.execute(task_context_query(user_id).where(ClassroomAssignment.id == task_id)).first()
         if row is None:
             return "No encontré esa tarea en tu tablero sincronizado."
+        _remember_last_task(redis_client, user_id, row[0].id)
         return format_task_detail(row[0], row[1])
     terms = normalize(detail).split()
     while terms and terms[0] in {"el", "la", "lo", "los", "las", "del", "de", "tarea"}:
@@ -103,6 +167,7 @@ def task_detail(db: Session, user_id: UUID, detail: str) -> str:
         )
         return f"Encontré varias tareas. Para ver una, envía el comando que aparece debajo.\n{matches}"
     task, course = rows[0]
+    _remember_last_task(redis_client, user_id, task.id)
     return format_task_detail(task, course)
 
 
