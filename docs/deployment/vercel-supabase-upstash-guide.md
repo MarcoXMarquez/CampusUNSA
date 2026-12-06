@@ -105,7 +105,11 @@ openssl rand -hex 32   # INTERNAL_CRON_SECRET
 | `GOOGLE_CLIENT_ID` | Google Cloud OAuth Client ID |
 | `GOOGLE_CLIENT_SECRET` | Google Cloud OAuth Client Secret |
 | `GOOGLE_REDIRECT_URI` | `https://<your-backend>.vercel.app/api/v1/auth/google/callback` |
-| `TASK_PARSER_PROVIDER` | `disabled` (or `gemini` with `GEMINI_API_KEY`) |
+| `TASK_PARSER_PROVIDER` | `gemini` (or `disabled` for pure deterministic fallback) |
+| `TASK_PARSER_MODEL` | `gemini-3.5-flash-lite` |
+| `REGULATIONS_PROVIDER` | `gemini` (or `rules_only` when running without external LLM quota) |
+| `REGULATIONS_GEMINI_MODEL` | `gemini-3.5-flash-lite` |
+| `GEMINI_API_KEY` | Google AI Studio API key (Backend Vercel secret only; never expose to frontend) |
 
 4. Configure `DATABASE_MIGRATION_URL` in **GitHub Repository Secrets** (Supabase Session Pooler `:5432`) so `promote-deploy.yml` runs `alembic upgrade head` automatically before promoting `deploy`.
 5. After deployment succeeds, verify `https://<your-backend>.vercel.app/api/v1/health` returns HTTP 200 with `"status": "healthy"`.
