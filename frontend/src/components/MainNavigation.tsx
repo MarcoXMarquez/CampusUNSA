@@ -50,6 +50,7 @@ export function MainNavigation(): React.JSX.Element {
 
 function NavigationContent(): React.JSX.Element {
   const [activeTab, setActiveTab] = useState<AppTab>("tareas");
+  const [campusNavActive, setCampusNavActive] = useState(false);
   const [loginModalOpened, setLoginModalOpened] = useState<boolean>(false);
   const [ticketsOpen, setTicketsOpen] = useState(false);
   const [newTaskModalOpened, setNewTaskModalOpened] = useState<boolean>(false);
@@ -457,6 +458,7 @@ function NavigationContent(): React.JSX.Element {
                 onLoadCatalog={handleLoadCatalog}
                 onLoadGroupSchedule={handleLoadGroupSchedule}
                 onLinkPendingSource={handleLinkPendingSource}
+                onNavigationActiveChange={setCampusNavActive}
               />
             )}
 
@@ -511,7 +513,7 @@ function NavigationContent(): React.JSX.Element {
         activeTab={activeTab}
         onSelectTab={setActiveTab}
         onOpenNewTask={() => handleOpenNewTask()}
-        hiddenByKeyboard={isKeyboardOpen}
+        hiddenByKeyboard={isKeyboardOpen || (activeTab === "horario" && campusNavActive)}
       />
 
       <NewTaskSheet

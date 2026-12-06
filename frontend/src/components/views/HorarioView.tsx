@@ -57,6 +57,7 @@ export interface HorarioViewProps {
       group_code: string | null;
     }
   ) => Promise<void>;
+  onNavigationActiveChange?: (active: boolean) => void;
 }
 
 /**
@@ -78,6 +79,7 @@ export function HorarioView({
   onLoadCatalog,
   onLoadGroupSchedule,
   onLinkPendingSource,
+  onNavigationActiveChange,
 }: HorarioViewProps): React.JSX.Element {
   const [campusOpen, setCampusOpen] = useState(false);
   const [returningFromCampus, setReturningFromCampus] = useState(false);
@@ -158,6 +160,7 @@ export function HorarioView({
       <div data-motion-enter="push">
         <CampusDirectory
           isOnline={isOnline}
+          onNavigationActiveChange={onNavigationActiveChange}
           onBack={() => {
             restoreCampusFocus.current = true;
             setReturningFromCampus(true);

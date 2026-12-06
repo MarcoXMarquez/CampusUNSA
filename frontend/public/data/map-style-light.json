@@ -1,0 +1,134 @@
+{
+  "version": 8,
+  "name": "CampusUNSA Light",
+  "sources": {
+    "protomaps": {
+      "type": "vector",
+      "url": "pmtiles:///data/unsa-arequipa.pmtiles",
+      "attribution": "© OpenStreetMap contributors · Protomaps"
+    }
+  },
+  "layers": [
+    {
+      "id": "background",
+      "type": "background",
+      "paint": { "background-color": "#EFEAE0" }
+    },
+    {
+      "id": "earth",
+      "type": "fill",
+      "source": "protomaps",
+      "source-layer": "earth",
+      "paint": { "fill-color": "#EFEAE0" }
+    },
+    {
+      "id": "landuse-general",
+      "type": "fill",
+      "source": "protomaps",
+      "source-layer": "landuse",
+      "paint": { "fill-color": "#E6DFD2", "fill-opacity": 0.65 }
+    },
+    {
+      "id": "landcover-green",
+      "type": "fill",
+      "source": "protomaps",
+      "source-layer": "landcover",
+      "paint": { "fill-color": "#CFE6C4", "fill-opacity": 0.7 }
+    },
+    {
+      "id": "landuse-park",
+      "type": "fill",
+      "source": "protomaps",
+      "source-layer": "landuse",
+      "filter": ["in", ["get", "kind"], ["literal", ["park", "garden", "grass", "recreation_ground", "pitch", "meadow"]]],
+      "paint": { "fill-color": "#C7E2BA" }
+    },
+    {
+      "id": "landuse-university",
+      "type": "fill",
+      "source": "protomaps",
+      "source-layer": "landuse",
+      "filter": ["in", ["get", "kind"], ["literal", ["university", "college", "school"]]],
+      "paint": { "fill-color": "#F3E5E6" }
+    },
+    {
+      "id": "water",
+      "type": "fill",
+      "source": "protomaps",
+      "source-layer": "water",
+      "paint": { "fill-color": "#BBDDF5" }
+    },
+    {
+      "id": "buildings",
+      "type": "fill",
+      "source": "protomaps",
+      "source-layer": "buildings",
+      "minzoom": 13,
+      "paint": {
+        "fill-color": "#E2DBD0",
+        "fill-outline-color": "#CFC6B8"
+      }
+    },
+    {
+      "id": "roads-path",
+      "type": "line",
+      "source": "protomaps",
+      "source-layer": "roads",
+      "filter": ["in", ["get", "kind"], ["literal", ["path", "footway", "pedestrian", "steps"]]],
+      "layout": { "line-cap": "round", "line-join": "round" },
+      "paint": {
+        "line-color": "#D2C8B8",
+        "line-width": ["interpolate", ["linear"], ["zoom"], 13, 0.8, 16, 2.4, 18, 4],
+        "line-dasharray": [2, 1.5]
+      }
+    },
+    {
+      "id": "roads-minor-casing",
+      "type": "line",
+      "source": "protomaps",
+      "source-layer": "roads",
+      "filter": ["in", ["get", "kind"], ["literal", ["minor_road", "service", "residential", "unclassified"]]],
+      "layout": { "line-cap": "round", "line-join": "round" },
+      "paint": {
+        "line-color": "#D9D1C3",
+        "line-width": ["interpolate", ["linear"], ["zoom"], 12, 1.5, 16, 6.5, 18, 11]
+      }
+    },
+    {
+      "id": "roads-minor",
+      "type": "line",
+      "source": "protomaps",
+      "source-layer": "roads",
+      "filter": ["in", ["get", "kind"], ["literal", ["minor_road", "service", "residential", "unclassified"]]],
+      "layout": { "line-cap": "round", "line-join": "round" },
+      "paint": {
+        "line-color": "#FFFFFF",
+        "line-width": ["interpolate", ["linear"], ["zoom"], 12, 1, 16, 4.5, 18, 8.5]
+      }
+    },
+    {
+      "id": "roads-major-casing",
+      "type": "line",
+      "source": "protomaps",
+      "source-layer": "roads",
+      "filter": ["in", ["get", "kind"], ["literal", ["major_road", "medium_road", "highway", "primary", "secondary", "tertiary"]]],
+      "layout": { "line-cap": "round", "line-join": "round" },
+      "paint": {
+        "line-color": "#E2CB7D",
+        "line-width": ["interpolate", ["linear"], ["zoom"], 11, 2.5, 15, 9, 18, 16]
+      }
+    },
+    {
+      "id": "roads-major",
+      "type": "line",
+      "source": "protomaps",
+      "source-layer": "roads",
+      "filter": ["in", ["get", "kind"], ["literal", ["major_road", "medium_road", "highway", "primary", "secondary", "tertiary"]]],
+      "layout": { "line-cap": "round", "line-join": "round" },
+      "paint": {
+        "line-color": "#FBE9A8",
+        "line-width": ["interpolate", ["linear"], ["zoom"], 11, 1.5, 15, 7, 18, 13]
+      }
+    }
+  ]
+}

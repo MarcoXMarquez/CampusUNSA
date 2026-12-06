@@ -102,9 +102,38 @@ function isStaticAssetPath(pathname) {
     pathname.startsWith("/_next/static/") ||
     pathname.startsWith("/icons/") ||
     pathname.startsWith("/images/") ||
+    pathname.startsWith("/data/") ||
     pathname === "/manifest.webmanifest" ||
-    /\\.(?:png|jpg|jpeg|webp|svg|ico|woff2?|css|js)$/i.test(pathname)
+    /\\.(?:png|jpg|jpeg|webp|svg|ico|woff2?|css|js|pmtiles)$/i.test(pathname)
   );
+}
+
+async function buildRangeResponse(cachedResponse, rangeHeader) {
+  const match = /^bytes=(\\d+)-(\\d*)$/i.exec(rangeHeader.trim());
+  if (!match) {
+    return cachedResponse;
+  }
+  const buffer = await cachedResponse.arrayBuffer();
+  const total = buffer.byteLength;
+  const start = Number.parseInt(match[1], 10);
+  const end = match[2] ? Math.min(Number.parseInt(match[2], 10), total - 1) : total - 1;
+  if (Number.isNaN(start) || Number.isNaN(end) || start > end || start >= total) {
+    return new Response(null, {
+      status: 416,
+      headers: { "Content-Range": \`bytes */\${total}\` },
+    });
+  }
+  const slice = buffer.slice(start, end + 1);
+  return new Response(slice, {
+    status: 206,
+    statusText: "Partial Content",
+    headers: {
+      "Content-Type": cachedResponse.headers.get("Content-Type") || "application/octet-stream",
+      "Content-Range": \`bytes \${start}-\${end}/\${total}\`,
+      "Content-Length": String(slice.byteLength),
+      "Accept-Ranges": "bytes",
+    },
+  });
 }
 
 function isCacheableApiPath(pathname) {
@@ -233,6 +262,20 @@ async function handleNavigationRequest(request) {
 
 async function handleStaticAssetRequest(event, request, pathname) {
   const staticCache = await caches.open(STATIC_CACHE);
+  const rangeHeader = request.headers.get("range");
+
+  if (rangeHeader) {
+    const cachedFull = await staticCache.match(new Request(request.url, { method: "GET" }));
+    if (cachedFull && cachedFull.status === 200) {
+      return buildRangeResponse(cachedFull, rangeHeader);
+    }
+    try {
+      return await fetch(request);
+    } catch {
+      return new Response("Asset unavailable offline", { status: 504 });
+    }
+  }
+
   const cached = await staticCache.match(request);
 
   if (cached && typeof navigator !== "undefined" && navigator.onLine === false) {
@@ -245,7 +288,7 @@ async function handleStaticAssetRequest(event, request, pathname) {
 
   const networkPromise = fetch(request, { cache: "no-cache" })
     .then((response) => {
-      if (response && response.ok) {
+      if (response && response.ok && response.status === 200) {
         void staticCache.put(request, response.clone());
       }
       return response;
