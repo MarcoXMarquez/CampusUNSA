@@ -109,14 +109,17 @@ test("validates day strip rapid taps, lupa inert/aria-expanded, and segmented co
   await expect(segGroup).toHaveAttribute("style", /--i:\s*0/);
 
   const lupaBtn = page.getByRole("button", { name: "Buscar tareas" });
+  const lupaRaw = page.locator("button.lupa-lp");
   await expect(lupaBtn).toHaveAttribute("aria-expanded", "false");
   await lupaBtn.click();
-  await expect(lupaBtn).toHaveAttribute("aria-expanded", "true");
+  await expect(lupaRaw).toHaveAttribute("aria-expanded", "true");
+  await expect(lupaRaw).toHaveJSProperty("inert", true);
 
   const searchInput = page.getByPlaceholder("Buscar por título o curso...");
   await expect(searchInput).toBeFocused();
   await page.getByRole("button", { name: "Cancelar" }).click();
   await expect(lupaBtn).toHaveAttribute("aria-expanded", "false");
+  await expect(lupaRaw).toHaveJSProperty("inert", false);
 
   await page.getByRole("button", { name: "Horario", exact: true }).click();
   const tablist = page.getByRole("tablist", { name: "Semana" });
