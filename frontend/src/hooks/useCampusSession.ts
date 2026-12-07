@@ -50,6 +50,7 @@ export function useCampusSession(options: UseCampusSessionOptions = {}) {
   const [moodleIcalSyncStatus, setMoodleIcalSyncStatus] = useState<string>("NOT_CONNECTED");
   const [moodleLastSyncedAt, setMoodleLastSyncedAt] = useState<string | null>(null);
   const [moodleSyncError, setMoodleSyncError] = useState<string | null>(null);
+  const [integrationsHydrated, setIntegrationsHydrated] = useState<boolean>(false);
   const [autoSyncing, setAutoSyncing] = useState<boolean>(false);
   const syncInFlightRef = useRef<boolean>(false);
 
@@ -79,8 +80,10 @@ export function useCampusSession(options: UseCampusSessionOptions = {}) {
         (await readSessionFromIndexedDb(authToken));
       if (cachedSnapshot) {
         applySessionSnapshot(cachedSnapshot);
+        setIntegrationsHydrated(true);
       }
 
+      let authRejected = false;
       try {
         const [profile, statuses] = await Promise.all([
           fetchCurrentUser(authToken),
@@ -112,6 +115,7 @@ export function useCampusSession(options: UseCampusSessionOptions = {}) {
         }
       } catch (err: unknown) {
         if (err instanceof ApiRequestError && (err.status === 401 || err.status === 403)) {
+          authRejected = true;
           markOnboardingSeen();
           clearStoredAccessToken();
           void clearOfflineAccountData(authToken);
@@ -124,6 +128,11 @@ export function useCampusSession(options: UseCampusSessionOptions = {}) {
           setMoodleIcalSyncStatus("NOT_CONNECTED");
           setMoodleLastSyncedAt(null);
           setMoodleSyncError(null);
+          setIntegrationsHydrated(false);
+        }
+      } finally {
+        if (!authRejected) {
+          setIntegrationsHydrated(true);
         }
       }
     },
@@ -137,8 +146,11 @@ export function useCampusSession(options: UseCampusSessionOptions = {}) {
       const syncSnapshot = readSessionSnapshotSync(savedToken);
       if (syncSnapshot) {
         applySessionSnapshot(syncSnapshot);
+        setIntegrationsHydrated(true);
       }
       void hydrateSession(savedToken);
+    } else {
+      setIntegrationsHydrated(false);
     }
     setSessionReady(true);
     void fetchBackendHealth().then(setBackendHealth);
@@ -243,6 +255,7 @@ export function useCampusSession(options: UseCampusSessionOptions = {}) {
     setMoodleIcalSyncStatus("NOT_CONNECTED");
     setMoodleLastSyncedAt(null);
     setMoodleSyncError(null);
+    setIntegrationsHydrated(false);
   }, [token]);
 
   return {
@@ -266,6 +279,8 @@ export function useCampusSession(options: UseCampusSessionOptions = {}) {
     setMoodleLastSyncedAt,
     moodleSyncError,
     setMoodleSyncError,
+    integrationsHydrated,
+    setIntegrationsHydrated,
     autoSyncing,
     syncInFlightRef,
     hydrateSession,

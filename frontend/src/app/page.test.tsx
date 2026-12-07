@@ -163,7 +163,7 @@ describe("HomePage Component", () => {
     expect(screen.getByRole("button", { name: "Crear nueva tarea" })).toBeDefined();
     expect(screen.getByRole("button", { name: "Hugo" })).toBeDefined();
     expect(screen.getByRole("button", { name: "Tú" })).toBeDefined();
-    expect(screen.getByText("Conecta tus plataformas")).toBeDefined();
+    expect(await screen.findByText("Conecta tus plataformas")).toBeDefined();
     expect(screen.getByText("0 de 2 conectadas")).toBeDefined();
   });
 
@@ -744,5 +744,71 @@ describe("HomePage Component", () => {
       expect(localStorage.getItem("campusunsa_session:42")).toBeNull();
       expect(localStorage.getItem("campusunsa_board:42")).toBeNull();
     });
+  });
+
+  it("shows 1:1 Tareas skeleton instead of flashing Conecta tus plataformas while post-login status hydrates", async () => {
+    localStorage.setItem("campusunsa_onboarding_seen", "1");
+
+    let resolveStatuses!: () => void;
+    const statusGate = new Promise<void>((resolve) => {
+      resolveStatuses = resolve;
+    });
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL | Request) => {
+        const url = String(input);
+        if (url.endsWith("/auth/login")) {
+          return jsonResponse({
+            access_token: testToken,
+            token_type: "bearer",
+            user: {
+              id: "42",
+              email: "marco@unsa.edu.pe",
+              full_name: "Marco Student",
+              role: "student",
+              has_password: true,
+            },
+          });
+        }
+        if (url.endsWith("/auth/me")) {
+          return jsonResponse({
+            id: "42",
+            email: "marco@unsa.edu.pe",
+            full_name: "Marco Student",
+            role: "student",
+            has_password: true,
+          });
+        }
+        if (url.endsWith("/auth/google/classroom/status") || url.endsWith("/dutic/ical/status")) {
+          await statusGate;
+          return jsonResponse({ connected: true, sync_status: "SYNCED" });
+        }
+        if (url.endsWith("/health")) {
+          return jsonResponse({ status: "healthy" });
+        }
+        return jsonResponse([]);
+      })
+    );
+
+    render(<HomePage />);
+
+    const identifierInput = screen.getByLabelText(/Usuario o correo institucional/i);
+    const passwordInput = screen.getByPlaceholderText("Ingresa tu contraseña");
+    fireEvent.change(identifierInput, { target: { value: "marco@unsa.edu.pe" } });
+    fireEvent.change(passwordInput, { target: { value: "ValidPass123!" } });
+    fireEvent.click(screen.getByRole("button", { name: /^Iniciar sesión$/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText("Verificando tus plataformas...")).toBeDefined();
+    });
+    expect(screen.queryByText("Conecta tus plataformas")).toBeNull();
+
+    resolveStatuses();
+
+    await waitFor(() => {
+      expect(screen.getByTestId("tareas-board")).toBeDefined();
+    });
+    expect(screen.queryByText("Conecta tus plataformas")).toBeNull();
   });
 });

@@ -1,6 +1,7 @@
 export const taskBoardMessages = {
   title: "Tareas",
   loading: "Cargando entregas",
+  verifyingPlatforms: "Verificando tus plataformas...",
   updating: "Actualizando entregas...",
   pullToRefreshDragHint: "Jala para actualizar",
   pullToRefreshHint: "Suelta para actualizar",
