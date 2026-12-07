@@ -12,7 +12,9 @@ from datetime import datetime, timezone
 import hashlib
 import ipaddress
 import posixpath
+import re
 import socket
+import unicodedata
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import parse_qsl, parse_qs, urlencode, urlparse
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -29,6 +31,10 @@ from app.services.academic.year_filter import is_assignment_in_current_year
 from app.core.token_encryption import decrypt_token
 
 LIMA_TZ = ZoneInfo("America/Lima")
+_ICS_ESCAPE_RE = re.compile(r"\\([nN,;\\])")
+_ATTENDANCE_PREFIX_RE = re.compile(
+    r"^(?:vencimiento\s+de\s+)?(?:(?:registro|control|toma|lista)\s+de\s+)?(?:asistencia|attendance)(?:\b|$)"
+)
 
 
 class DuticIcalService:
@@ -231,6 +237,26 @@ class DuticIcalService:
         except (ValueError, TypeError):
             return None
 
+    @staticmethod
+    def _unescape_ics_text(raw: str) -> str:
+        """Unescapes RFC 5545 text escapes (\\n, \\N, \\,, \\;, \\\\) in a single pass."""
+        if not raw:
+            return ""
+        return _ICS_ESCAPE_RE.sub(
+            lambda match: "\n" if match.group(1) in ("n", "N") else match.group(1),
+            raw,
+        ).strip()
+
+    @staticmethod
+    def is_attendance_event(title: str) -> bool:
+        """Returns True for Moodle attendance roll-call events rather than graded deliverables."""
+        if not title or not title.strip():
+            return False
+        normalized = unicodedata.normalize("NFKD", title.strip().lower())
+        ascii_only = "".join(ch for ch in normalized if not unicodedata.combining(ch))
+        collapsed = " ".join(ascii_only.split())
+        return bool(_ATTENDANCE_PREFIX_RE.match(collapsed))
+
     @classmethod
     def parse_ical_content(cls, ics_text: str) -> List[Dict[str, Any]]:
         """
@@ -258,9 +284,9 @@ class DuticIcalService:
             elif line_str == "END:VEVENT" and current_event is not None:
                 # Process completed event
                 uid = current_event.get("UID", "").strip()
-                summary = current_event.get("SUMMARY", "Actividad Moodle").strip()
-                description = current_event.get("DESCRIPTION", "").replace("\\n", "\n").replace("\\,", ",").strip()
-                category = current_event.get("CATEGORIES", "").strip()
+                summary = cls._unescape_ics_text(current_event.get("SUMMARY", "Actividad Moodle")) or "Actividad Moodle"
+                description = cls._unescape_ics_text(current_event.get("DESCRIPTION", ""))
+                category = cls._unescape_ics_text(current_event.get("CATEGORIES", ""))
                 raw_due = current_event.get("DTEND") or current_event.get("DTSTART") or ""
                 due_tzid = (
                     current_event.get("DTEND__TZID")
@@ -296,6 +322,120 @@ class DuticIcalService:
                         current_event[f"{prop_key}__TZID"] = token.split("=", 1)[1].strip()
 
         return events
+
+    @classmethod
+    def ingest_ical_content(
+        cls,
+        db: Session,
+        user: User,
+        ics_content: str,
+    ) -> SyncDuticResponse:
+        """
+        Validates, filters, and idempotently upserts Moodle iCalendar VEVENT entries into PostgreSQL.
+        Preserves is_completed on existing tasks and excludes attendance roll-call entries.
+        """
+        if not ics_content or not ics_content.strip():
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail={
+                    "code": "INVALID_ICAL_CONTENT",
+                    "message": "The uploaded .ics calendar file is empty.",
+                },
+            )
+
+        if len(ics_content.encode("utf-8")) > settings.MAX_ICAL_UPLOAD_BYTES:
+            raise HTTPException(
+                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                detail={
+                    "code": "ICAL_TOO_LARGE",
+                    "message": "The .ics calendar file exceeds the maximum allowed size.",
+                },
+            )
+
+        if "BEGIN:VCALENDAR" not in ics_content.upper():
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail={
+                    "code": "INVALID_ICAL_CONTENT",
+                    "message": "File does not contain a valid iCalendar (VCALENDAR) payload.",
+                },
+            )
+
+        events = [
+            item
+            for item in cls.parse_ical_content(ics_content)
+            if is_assignment_in_current_year(item.get("due_date"))
+            and not cls.is_attendance_event(item.get("title", ""))
+        ]
+        task_texts_by_cat: Dict[str, List[str]] = {}
+        for item in events:
+            cat = item["category"]
+            hint = (item.get("title") or "").strip()
+            if hint:
+                task_texts_by_cat.setdefault(cat, []).append(hint)
+
+        courses_by_category: Dict[str, Tuple[CourseExternalSource, Optional[UserCourseEnrollment]]] = {}
+        synced_assignments_count = 0
+        initial_inferred_year = user.inferred_curriculum_year
+        has_linked_source = False
+
+        for item in events:
+            category = item["category"]
+            has_explicit_category = bool(item.get("has_explicit_category", category != "UNSA Moodle"))
+            course_code = (
+                f"moodle-{category}"
+                if has_explicit_category
+                else f"moodle-uncategorized-{user.id}"
+            )
+
+            # Idempotently upsert shared external source + user link
+            if category not in courses_by_category:
+                source, _user_ext, enrollment = AcademicSyncRepository.upsert_course_source(
+                    db,
+                    user=user,
+                    external_course_id=course_code,
+                    name=f"Curso {category}",
+                    section=category,
+                    origin="moodle",
+                    task_texts=task_texts_by_cat.get(category, ()),
+                )
+                if source.mapping_status == "LINKED":
+                    has_linked_source = True
+                courses_by_category[category] = (source, enrollment)
+            source, enrollment = courses_by_category[category]
+
+            # Idempotently upsert assignment (preserves is_completed)
+            AcademicSyncRepository.upsert_assignment(
+                db,
+                user_id=user.id,
+                source_id=source.id,
+                course_code=source.course_code,
+                enrollment_id=enrollment.id if enrollment else None,
+                assignment_ref_id=item["uid"],
+                title=item["title"],
+                description=item["description"],
+                due_date=item["due_date"],
+                origin="moodle",
+                state="PUBLISHED",
+                alternate_link=item["url"],
+            )
+
+            synced_assignments_count += 1
+
+        if user.inferred_curriculum_year != initial_inferred_year or has_linked_source:
+            AcademicSyncRepository.reconcile_user_academic_links(db, user)
+
+        sync_timestamp = datetime.now(timezone.utc)
+        user.moodle_calendar_sync_status = "SYNCED"
+        user.last_moodle_sync_at = sync_timestamp
+        db.commit()
+
+        return SyncDuticResponse(
+            status="SYNCED",
+            synced_courses_count=len(courses_by_category),
+            synced_assignments_count=synced_assignments_count,
+            synced_at=sync_timestamp,
+        )
 
     @classmethod
     def sync_student_moodle_ical(
@@ -336,9 +476,21 @@ class DuticIcalService:
             "Accept": "text/calendar, text/plain, */*",
         }
 
+        proxy_url = settings.DUTIC_ICAL_PROXY_URL.strip()
+        proxy_secret = settings.DUTIC_ICAL_PROXY_SECRET.get_secret_value().strip()
+        if proxy_url and proxy_secret:
+            headers["X-Proxy-Secret"] = proxy_secret
+
         try:
             with httpx.Client(timeout=15.0, follow_redirects=False) as client:
-                response = client.get(canonical_url, headers=headers)
+                if proxy_url:
+                    response = client.get(
+                        proxy_url,
+                        params={"url": canonical_url},
+                        headers=headers,
+                    )
+                else:
+                    response = client.get(canonical_url, headers=headers)
 
                 # Check for session/token rejection or login redirects
                 content_type = response.headers.get("content-type", "").lower()
@@ -374,6 +526,16 @@ class DuticIcalService:
 
         except HTTPException:
             raise
+        except httpx.TimeoutException as exc:
+            raise HTTPException(
+                status_code=status.HTTP_504_GATEWAY_TIMEOUT,
+                detail={
+                    "code": "DUTIC_TIMEOUT",
+                    "message": (
+                        "DUTIC Moodle did not respond in time. Retry shortly or import your .ics calendar file manually."
+                    ),
+                },
+            ) from exc
         except httpx.HTTPStatusError as exc:
             raise HTTPException(
                 status_code=exc.response.status_code,
@@ -391,77 +553,4 @@ class DuticIcalService:
                 },
             ) from exc
 
-        events = [
-            item
-            for item in cls.parse_ical_content(ics_content)
-            if is_assignment_in_current_year(item.get("due_date"))
-        ]
-        task_texts_by_cat: Dict[str, List[str]] = {}
-        for item in events:
-            cat = item["category"]
-            hint = (item.get("title") or "").strip()
-            if hint:
-                task_texts_by_cat.setdefault(cat, []).append(hint)
-
-        courses_by_category: Dict[str, Tuple[CourseExternalSource, Optional[UserCourseEnrollment]]] = {}
-        synced_assignments_count = 0
-        initial_inferred_year = user.inferred_curriculum_year
-        has_linked_source = False
-
-        for item in events:
-            category = item["category"]
-            has_explicit_category = bool(item.get("has_explicit_category", category != "UNSA Moodle"))
-            course_code = (
-                f"moodle-{category}"
-                if has_explicit_category
-                else f"moodle-uncategorized-{user.id}"
-            )
-
-            # Idempotently upsert shared external source + user link
-            if category not in courses_by_category:
-                source, _user_ext, enrollment = AcademicSyncRepository.upsert_course_source(
-                    db,
-                    user=user,
-                    external_course_id=course_code,
-                    name=f"Curso {category}",
-                    section=category,
-                    origin="moodle",
-                    task_texts=task_texts_by_cat.get(category, ()),
-                )
-                if source.mapping_status == "LINKED":
-                    has_linked_source = True
-                courses_by_category[category] = (source, enrollment)
-            source, enrollment = courses_by_category[category]
-
-            # Idempotently upsert assignment
-            AcademicSyncRepository.upsert_assignment(
-                db,
-                user_id=user.id,
-                source_id=source.id,
-                course_code=source.course_code,
-                enrollment_id=enrollment.id if enrollment else None,
-                assignment_ref_id=item["uid"],
-                title=item["title"],
-                description=item["description"],
-                due_date=item["due_date"],
-                origin="moodle",
-                state="PUBLISHED",
-                alternate_link=item["url"],
-            )
-
-            synced_assignments_count += 1
-
-        if user.inferred_curriculum_year != initial_inferred_year or has_linked_source:
-            AcademicSyncRepository.reconcile_user_academic_links(db, user)
-
-        sync_timestamp = datetime.now(timezone.utc)
-        user.moodle_calendar_sync_status = "SYNCED"
-        user.last_moodle_sync_at = sync_timestamp
-        db.commit()
-
-        return SyncDuticResponse(
-            status="SYNCED",
-            synced_courses_count=len(courses_by_category),
-            synced_assignments_count=synced_assignments_count,
-            synced_at=sync_timestamp,
-        )
+        return cls.ingest_ical_content(db=db, user=user, ics_content=ics_content)

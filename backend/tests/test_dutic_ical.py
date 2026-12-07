@@ -807,3 +807,236 @@ def test_parse_ical_content_defaults_floating_and_date_only_to_america_lima() ->
     assert parsed["DateOnly Event"] == datetime(2026, 11, 21, 4, 59, tzinfo=timezone.utc)
 
 
+def test_dutic_ical_filters_attendance_and_unescapes_summary(
+    test_db_session: Session,
+    auth_student: User,
+) -> None:
+    """Attendance roll-call events must be excluded while escaped SUMMARY punctuation is unescaped."""
+    from app.services.dutic.dutic_ical import DuticIcalService
+
+    ics_with_attendance = (
+        "BEGIN:VCALENDAR\nVERSION:2.0\n"
+        "BEGIN:VEVENT\n"
+        "UID:12377@aulavirtual.unsa.edu.pe/2026B\n"
+        "SUMMARY:Asistencia DSJ-A\n"
+        "DTEND:20261209T145000Z\n"
+        "CATEGORIES:26B_20-1705275A\n"
+        "END:VEVENT\n"
+        "BEGIN:VEVENT\n"
+        "UID:12378@aulavirtual.unsa.edu.pe/2026B\n"
+        "SUMMARY:Registro de Asistencia Semana 12\n"
+        "DTEND:20261210T145000Z\n"
+        "CATEGORIES:26B_20-1705275A\n"
+        "END:VEVENT\n"
+        "BEGIN:VEVENT\n"
+        "UID:12379@aulavirtual.unsa.edu.pe/2026B\n"
+        "SUMMARY:Attendance Lab 04\n"
+        "DTEND:20261211T145000Z\n"
+        "CATEGORIES:26B_20-1705275A\n"
+        "END:VEVENT\n"
+        "BEGIN:VEVENT\n"
+        "UID:70857@aulavirtual.unsa.edu.pe/2026B\n"
+        r"SUMMARY:Vencimiento de Subir instalador (.exe\, .apk\, etc\;) final" + "\n"
+        r"DESCRIPTION:Instrucciones\, paso 1\; paso 2" + "\n"
+        "DTEND:20261212T190000Z\n"
+        "CATEGORIES:26B_20-1705275A\n"
+        "END:VEVENT\n"
+        "END:VCALENDAR\n"
+    )
+
+    result = DuticIcalService.ingest_ical_content(
+        db=test_db_session,
+        user=auth_student,
+        ics_content=ics_with_attendance,
+    )
+    assert result.synced_assignments_count == 1
+
+    rows = (
+        test_db_session.query(ClassroomAssignment)
+        .filter(ClassroomAssignment.user_id == auth_student.id)
+        .all()
+    )
+    assert len(rows) == 1
+    assert rows[0].classroom_assignment_id == "70857@aulavirtual.unsa.edu.pe/2026B"
+    assert rows[0].title == "Vencimiento de Subir instalador (.exe, .apk, etc;) final"
+    assert rows[0].description == "Instrucciones, paso 1; paso 2"
+
+
+def test_dutic_ical_resync_preserves_completed_on_due_date_and_title_change(
+    test_db_session: Session,
+    auth_student: User,
+) -> None:
+    """Re-syncing an updated event must keep is_completed=True and add new tasks without duplicates."""
+    from datetime import datetime, timezone
+    from app.services.dutic.dutic_ical import DuticIcalService
+
+    first_ics = (
+        "BEGIN:VCALENDAR\nVERSION:2.0\n"
+        "BEGIN:VEVENT\n"
+        "UID:90001@aulavirtual.unsa.edu.pe/2026B\n"
+        "SUMMARY:Vencimiento de Practica 06\n"
+        "DTEND:20261204T134000Z\n"
+        "CATEGORIES:26B_20-1703241A\n"
+        "END:VEVENT\n"
+        "END:VCALENDAR\n"
+    )
+    DuticIcalService.ingest_ical_content(test_db_session, auth_student, first_ics)
+
+    task = (
+        test_db_session.query(ClassroomAssignment)
+        .filter(
+            ClassroomAssignment.user_id == auth_student.id,
+            ClassroomAssignment.classroom_assignment_id == "90001@aulavirtual.unsa.edu.pe/2026B",
+        )
+        .one()
+    )
+    task.is_completed = True
+    test_db_session.commit()
+
+    second_ics = (
+        "BEGIN:VCALENDAR\nVERSION:2.0\n"
+        "BEGIN:VEVENT\n"
+        "UID:90001@aulavirtual.unsa.edu.pe/2026B\n"
+        "SUMMARY:Vencimiento de Practica 06 (Ampliado)\n"
+        "DTEND:20261210T235900Z\n"
+        "CATEGORIES:26B_20-1703241A\n"
+        "END:VEVENT\n"
+        "BEGIN:VEVENT\n"
+        "UID:90002@aulavirtual.unsa.edu.pe/2026B\n"
+        "SUMMARY:Vencimiento de Practica 07\n"
+        "DTEND:20261215T235900Z\n"
+        "CATEGORIES:26B_20-1703241A\n"
+        "END:VEVENT\n"
+        "END:VCALENDAR\n"
+    )
+    result = DuticIcalService.ingest_ical_content(test_db_session, auth_student, second_ics)
+    assert result.synced_assignments_count == 2
+
+    all_tasks = (
+        test_db_session.query(ClassroomAssignment)
+        .filter(ClassroomAssignment.user_id == auth_student.id)
+        .all()
+    )
+    assert len(all_tasks) == 2
+    by_uid = {item.classroom_assignment_id: item for item in all_tasks}
+    updated = by_uid["90001@aulavirtual.unsa.edu.pe/2026B"]
+    assert updated.is_completed is True
+    assert updated.title == "Vencimiento de Practica 06 (Ampliado)"
+    assert updated.due_date.replace(tzinfo=timezone.utc) == datetime(
+        2026, 12, 10, 23, 59, tzinfo=timezone.utc
+    )
+    assert by_uid["90002@aulavirtual.unsa.edu.pe/2026B"].is_completed is False
+
+
+def test_dutic_ical_import_endpoint_and_status_last_synced_at(
+    test_db_session: Session,
+    auth_headers: Dict[str, str],
+    auth_student: User,
+) -> None:
+    """POST /api/v1/dutic/ical/import ingests valid .ics, rejects invalid/oversized payloads, and updates last_synced_at."""
+    app.dependency_overrides[get_db] = lambda: test_db_session
+    try:
+        with TestClient(app) as client:
+            bad_res = client.post(
+                "/api/v1/dutic/ical/import",
+                headers=auth_headers,
+                json={"ics_content": "not a calendar file"},
+            )
+            assert bad_res.status_code == 400
+            assert bad_res.json()["detail"]["code"] == "INVALID_ICAL_CONTENT"
+
+            ok_res = client.post(
+                "/api/v1/dutic/ical/import",
+                headers=auth_headers,
+                json={"ics_content": SAMPLE_ICS_FEED},
+            )
+            assert ok_res.status_code == 200
+            payload = ok_res.json()
+            assert payload["status"] == "SYNCED"
+            assert payload["synced_assignments_count"] == 2
+            assert payload["synced_at"] is not None
+
+            status_res = client.get("/api/v1/dutic/ical/status", headers=auth_headers)
+            assert status_res.status_code == 200
+            status_data = status_res.json()
+            assert status_data["sync_status"] == "SYNCED"
+            assert status_data["last_synced_at"] is not None
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_dutic_ical_subscribe_reports_initial_sync_error_on_timeout(
+    test_db_session: Session,
+    auth_headers: Dict[str, str],
+    auth_student: User,
+) -> None:
+    """Subscribe must persist URL while exposing initial_sync_error when DUTIC times out."""
+    app.dependency_overrides[get_db] = lambda: test_db_session
+    valid_url = "https://aulavirtual.unsa.edu.pe/2026B/calendar/export_execute.php?userid=18277&authtoken=abc123token"
+    try:
+        with TestClient(app) as client:
+            with patch(
+                "httpx.Client.get",
+                side_effect=httpx.ReadTimeout("timed out waiting for aulavirtual.unsa.edu.pe"),
+            ):
+                res = client.post(
+                    "/api/v1/dutic/ical/subscribe",
+                    headers=auth_headers,
+                    json={"calendar_url": valid_url},
+                )
+            assert res.status_code == 200
+            data = res.json()
+            assert data["status"] == "CONNECTED"
+            assert data["initial_sync_error"] is not None
+            assert "DUTIC" in data["initial_sync_error"]
+            assert data["synced_at"] is None
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_dutic_ical_uses_optional_proxy_when_configured(
+    test_db_session: Session,
+    auth_student: User,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """When DUTIC_ICAL_PROXY_URL is configured, Moodle fetch routes through proxy with shared secret."""
+    from pydantic import SecretStr
+    from app.core.config import settings
+    from app.core.token_encryption import encrypt_token
+    from app.services.dutic.dutic_ical import DuticIcalService
+
+    valid_url = "https://aulavirtual.unsa.edu.pe/2026B/calendar/export_execute.php?userid=18277&authtoken=abc123token&preset_what=all&preset_time=recentupcoming"
+    auth_student.moodle_calendar_url = encrypt_token(valid_url)
+    test_db_session.commit()
+
+    monkeypatch.setattr(settings, "DUTIC_ICAL_PROXY_URL", "https://proxy.example.pe/dutic-ical")
+    monkeypatch.setattr(settings, "DUTIC_ICAL_PROXY_SECRET", SecretStr("relay-secret-123"))
+
+    mock_resp = MagicMock()
+    mock_resp.status_code = 200
+    mock_resp.headers = {"content-type": "text/calendar; charset=utf-8"}
+    mock_resp.text = SAMPLE_ICS_FEED
+
+    with patch("httpx.Client.get", return_value=mock_resp) as mock_get:
+        res = DuticIcalService.sync_student_moodle_ical(test_db_session, auth_student)
+
+    assert res.synced_assignments_count == 2
+    called_url = mock_get.call_args.args[0]
+    called_headers = mock_get.call_args.kwargs["headers"]
+    called_params = mock_get.call_args.kwargs.get("params")
+    assert called_url == "https://proxy.example.pe/dutic-ical"
+    assert called_params == {"url": valid_url}
+    assert called_headers["X-Proxy-Secret"] == "relay-secret-123"
+
+
+def test_vercel_config_targets_south_america_region() -> None:
+    """Vercel backend deployment must target gru1 (South America) for DUTIC reachability."""
+    import json
+    from pathlib import Path
+
+    vercel_path = Path(__file__).resolve().parents[1] / "vercel.json"
+    config = json.loads(vercel_path.read_text(encoding="utf-8"))
+    assert config.get("regions") == ["gru1"]
+
+
+

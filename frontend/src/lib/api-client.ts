@@ -8,6 +8,7 @@ export type ClassroomStatusResponse = components["schemas"]["ClassroomStatusResp
 export type ClassroomConsentResponse = components["schemas"]["ClassroomConsentResponse"];
 export type MoodleIcalStatusResponse = components["schemas"]["MoodleIcalStatusResponse"];
 export type MoodleIcalSubscribeResponse = components["schemas"]["MoodleIcalSubscribeResponse"];
+export type SyncDuticResponse = components["schemas"]["SyncDuticResponse"];
 export type CourseCatalogItem = components["schemas"]["CourseCatalogResponse"];
 export type CourseScheduleBlock = components["schemas"]["CourseScheduleBlockResponse"];
 export type CourseScheduleBlockInput = components["schemas"]["CourseScheduleBlockInput"];
@@ -40,6 +41,7 @@ export interface IntegrationStatuses {
   classroomSyncStatus: string;
   moodleSubscribed: boolean;
   moodleSyncStatus: string;
+  moodleLastSyncedAt: string | null;
   classroomReachable: boolean;
   moodleReachable: boolean;
 }
@@ -212,6 +214,7 @@ export async function fetchIntegrationStatuses(
     classroomSyncStatus: classroomData?.sync_status ?? "NOT_CONNECTED",
     moodleSubscribed: Boolean(moodleData?.connected),
     moodleSyncStatus: moodleData?.sync_status ?? "NOT_CONNECTED",
+    moodleLastSyncedAt: moodleData?.last_synced_at ?? null,
     classroomReachable,
     moodleReachable,
   };
@@ -306,7 +309,14 @@ export async function subscribeMoodleIcal(
       res.status
     );
   }
-  return (await res.json()) as MoodleIcalSubscribeResponse;
+  const data = (await res.json()) as MoodleIcalSubscribeResponse;
+  if (data.initial_sync_error && /timed out|did not respond in time/i.test(data.initial_sync_error)) {
+    return {
+      ...data,
+      initial_sync_error: taskBoardMessages.moodleTimeoutError,
+    };
+  }
+  return data;
 }
 
 export async function clearSyncedAssignments(token: string): Promise<number> {
@@ -376,18 +386,40 @@ export async function syncClassroomCoursesAndTasks(token: string): Promise<void>
   }
 }
 
-export async function syncMoodleIcalFeed(token: string): Promise<void> {
+export async function syncMoodleIcalFeed(token: string): Promise<SyncDuticResponse | void> {
   const res = await fetch(`${getApiBaseUrl()}/dutic/ical/sync`, {
     method: "POST",
     headers: buildHeaders(token, true),
     body: JSON.stringify({}),
   });
   if (!res.ok) {
+    if (res.status === 504) {
+      throw new ApiRequestError(taskBoardMessages.moodleTimeoutError, res.status);
+    }
     throw new ApiRequestError(
       await parseErrorMessage(res, "No se pudo sincronizar Moodle iCal"),
       res.status
     );
   }
+  return (await res.json().catch(() => undefined)) as SyncDuticResponse | undefined;
+}
+
+export async function importMoodleIcalContent(
+  token: string,
+  icsContent: string
+): Promise<SyncDuticResponse> {
+  const res = await fetch(`${getApiBaseUrl()}/dutic/ical/import`, {
+    method: "POST",
+    headers: buildHeaders(token, true),
+    body: JSON.stringify({ ics_content: icsContent }),
+  });
+  if (!res.ok) {
+    throw new ApiRequestError(
+      await parseErrorMessage(res, "No se pudo importar el archivo .ics de DUTIC"),
+      res.status
+    );
+  }
+  return (await res.json()) as SyncDuticResponse;
 }
 
 export async function verifyMessagingOtp(
