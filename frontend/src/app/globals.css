@@ -414,3 +414,42 @@ html[data-auth-hero-tinted="true"] body {
   text-align: left;
   margin: 0;
 }
+
+@keyframes ios-shimmer-sweep {
+  0% {
+    background-position: -220px 0;
+  }
+  100% {
+    background-position: 220px 0;
+  }
+}
+
+.ios-shimmer {
+  background-color: rgb(var(--surface-elevated));
+  background-image: linear-gradient(
+    90deg,
+    rgb(var(--surface-elevated)) 25%,
+    rgb(var(--bg-canvas)) 50%,
+    rgb(var(--surface-elevated)) 75%
+  );
+  background-size: 440px 100%;
+  animation: ios-shimmer-sweep 1.6s ease-in-out infinite;
+}
+
+@media (prefers-color-scheme: dark) {
+  .ios-shimmer {
+    background-image: linear-gradient(
+      90deg,
+      rgb(var(--surface-elevated)) 25%,
+      rgb(var(--border-control) / 0.55) 50%,
+      rgb(var(--surface-elevated)) 75%
+    );
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ios-shimmer {
+    animation: none;
+    background-image: none;
+  }
+}

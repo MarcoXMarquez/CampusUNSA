@@ -5,6 +5,7 @@ import { Page } from "konsta/react";
 import { useQueryClient } from "@tanstack/react-query";
 import Script from "next/script";
 import { HoyView } from "@/components/views/HoyView";
+import { TareasSkeletonView } from "@/components/views/hoy/TareasSkeletonView";
 import { TareasSyncView } from "@/components/views/TareasSyncView";
 import { HorarioView } from "@/components/views/HorarioView";
 import { AjustesView, type TuSubScreen } from "@/components/views/AjustesView";
@@ -21,7 +22,10 @@ import { secretarialTicketMessages as ticketMessages } from "@/lib/messages/secr
 import { useAcademicBoard, type AcademicCourse } from "@/hooks/useAcademicBoard";
 import { useCampusSession } from "@/hooks/useCampusSession";
 import { useVirtualKeyboard } from "@/hooks/useVirtualKeyboard";
-import { writeSessionSnapshot } from "@/lib/offline-db";
+import {
+  readSessionSnapshotSync,
+  writeSessionSnapshot,
+} from "@/lib/offline-db";
 import {
   ApiRequestError,
   clearSyncedAssignments,
@@ -101,6 +105,8 @@ function NavigationContent(): React.JSX.Element {
     setMoodleLastSyncedAt,
     moodleSyncError,
     setMoodleSyncError,
+    integrationsHydrated,
+    setIntegrationsHydrated,
     autoSyncing,
     syncInFlightRef,
     hydrateSession,
@@ -436,10 +442,11 @@ function NavigationContent(): React.JSX.Element {
       });
       setActiveTab("tareas");
       setSetupDismissed(false);
+      setIntegrationsHydrated(Boolean(readSessionSnapshotSync(authToken)));
       void hydrateSession(authToken);
       void fetchAcademicData();
     },
-    [fetchAcademicData, hydrateSession, setToken, setUser]
+    [fetchAcademicData, hydrateSession, setIntegrationsHydrated, setToken, setUser]
   );
 
   const handleLogoutAndReset = useCallback(() => {
@@ -597,7 +604,9 @@ function NavigationContent(): React.JSX.Element {
         <div key={activeTab} className="min-w-0 overflow-x-clip">
           <div data-motion-enter="tab">
             {activeTab === "tareas" &&
-              (!(allSourcesSynced || setupDismissed) ? (
+              (!integrationsHydrated && !setupDismissed ? (
+                <TareasSkeletonView />
+              ) : !(allSourcesSynced || setupDismissed) ? (
                 <TareasSyncView
                   classroomConnected={classroomConnected}
                   moodleIcalConnected={moodleIcalConnected}
