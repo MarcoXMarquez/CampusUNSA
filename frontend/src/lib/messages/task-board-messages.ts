@@ -2,6 +2,7 @@ export const taskBoardMessages = {
   title: "Tareas",
   loading: "Cargando entregas",
   updating: "Actualizando entregas...",
+  pullToRefreshDragHint: "Jala para actualizar",
   pullToRefreshHint: "Suelta para actualizar",
   empty: "Nada pendiente. Disfruta tu día.",
   emptyFiltered: "No hay tareas que coincidan con tus filtros.",
