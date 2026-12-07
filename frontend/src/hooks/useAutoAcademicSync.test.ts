@@ -135,4 +135,41 @@ describe("useAutoAcademicSync", () => {
       expect(onPlatformSynced).toHaveBeenCalledWith("moodle", undefined);
     });
   });
+
+  it("reports syncing lifecycle via onSyncingChange and respects shared in-flight lock", async () => {
+    const onSyncingChange = vi.fn();
+    const sharedLock = { current: true };
+
+    const { rerender } = renderHook(
+      (props: { locked: boolean }) => {
+        sharedLock.current = props.locked;
+        useAutoAcademicSync({
+          token: "jwt-token",
+          userId: "user-4",
+          isOnline: true,
+          classroomConnected: true,
+          moodleIcalConnected: true,
+          inFlightRef: sharedLock,
+          onSyncingChange,
+        });
+      },
+      { initialProps: { locked: true } }
+    );
+
+    // Locked externally -> must not trigger concurrent sync
+    expect(mockSyncClassroom).not.toHaveBeenCalled();
+    expect(mockSyncMoodle).not.toHaveBeenCalled();
+
+    // Release external lock and trigger visibility resume
+    rerender({ locked: false });
+    document.dispatchEvent(new Event("visibilitychange"));
+
+    await waitFor(() => {
+      expect(mockSyncClassroom).toHaveBeenCalledTimes(1);
+      expect(mockSyncMoodle).toHaveBeenCalledTimes(1);
+      expect(onSyncingChange).toHaveBeenNthCalledWith(1, true);
+      expect(onSyncingChange).toHaveBeenLastCalledWith(false);
+    });
+    expect(sharedLock.current).toBe(false);
+  });
 });

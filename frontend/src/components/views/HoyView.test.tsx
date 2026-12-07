@@ -336,7 +336,10 @@ describe("Stitch Tareas board (HoyView)", () => {
     const container = screen.getByTestId("tareas-board");
 
     fireEvent.touchStart(container, { touches: [{ clientY: 100 }] });
-    fireEvent.touchMove(container, { touches: [{ clientY: 260 }] });
+    fireEvent.touchMove(container, { touches: [{ clientY: 136 }] });
+    expect(screen.getByText("Jala para actualizar")).toBeDefined();
+
+    fireEvent.touchMove(container, { touches: [{ clientY: 164 }] });
     expect(screen.getByText("Suelta para actualizar")).toBeDefined();
 
     fireEvent.touchEnd(container);

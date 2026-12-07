@@ -68,6 +68,7 @@ function NavigationContent(): React.JSX.Element {
   const [newTaskInitialCourse, setNewTaskInitialCourse] =
     useState<AcademicCourse | null>(null);
   const [catalogCourses, setCatalogCourses] = useState<CourseCatalogItem[]>([]);
+  const [manualSyncing, setManualSyncing] = useState<boolean>(false);
   const isKeyboardOpen = useVirtualKeyboard();
 
   const refreshRef = useRef<() => Promise<unknown>>(async () => undefined);
@@ -100,6 +101,8 @@ function NavigationContent(): React.JSX.Element {
     setMoodleLastSyncedAt,
     moodleSyncError,
     setMoodleSyncError,
+    autoSyncing,
+    syncInFlightRef,
     hydrateSession,
     handleLogout,
   } = session;
@@ -140,7 +143,9 @@ function NavigationContent(): React.JSX.Element {
   }, [refresh]);
 
   const handleRetryMoodleSync = useCallback(async () => {
-    if (!token) return;
+    if (!token || syncInFlightRef.current) return;
+    syncInFlightRef.current = true;
+    setManualSyncing(true);
     try {
       const result = await syncMoodleIcalFeed(token);
       setMoodleSyncError(null);
@@ -166,6 +171,9 @@ function NavigationContent(): React.JSX.Element {
         );
       }
       throw err;
+    } finally {
+      syncInFlightRef.current = false;
+      setManualSyncing(false);
     }
   }, [
     token,
@@ -173,6 +181,7 @@ function NavigationContent(): React.JSX.Element {
     classroomConnected,
     classroomSyncStatus,
     moodleIcalConnected,
+    syncInFlightRef,
     setMoodleSyncError,
     setMoodleIcalSyncStatus,
     setMoodleLastSyncedAt,
@@ -180,41 +189,52 @@ function NavigationContent(): React.JSX.Element {
   ]);
 
   const handleManualSync = useCallback(async () => {
-    if (token) {
-      const syncJobs: Promise<unknown>[] = [];
-      if (classroomConnected) {
-        syncJobs.push(syncClassroomCoursesAndTasks(token).catch(() => undefined));
-      }
-      if (moodleIcalConnected) {
-        syncJobs.push(
-          syncMoodleIcalFeed(token)
-            .then((result) => {
-              setMoodleSyncError(null);
-              setMoodleIcalSyncStatus("SYNCED");
-              const nextSyncedAt = result?.synced_at ?? new Date().toISOString();
-              setMoodleLastSyncedAt(nextSyncedAt);
-            })
-            .catch((err: unknown) => {
-              if (err instanceof ApiRequestError && err.status === 401) {
-                setMoodleIcalSyncStatus("NEEDS_REAUTH");
-                setMoodleSyncError(null);
-              } else {
-                setMoodleSyncError(
-                  err instanceof Error ? err.message : "No se pudo sincronizar Moodle iCal"
-                );
-              }
-            })
-        );
-      }
-      if (syncJobs.length > 0) {
-        await Promise.all(syncJobs);
-      }
+    if (syncInFlightRef.current) {
+      return;
     }
-    await refresh();
+    syncInFlightRef.current = true;
+    setManualSyncing(true);
+    try {
+      if (token) {
+        const syncJobs: Promise<unknown>[] = [];
+        if (classroomConnected) {
+          syncJobs.push(syncClassroomCoursesAndTasks(token).catch(() => undefined));
+        }
+        if (moodleIcalConnected) {
+          syncJobs.push(
+            syncMoodleIcalFeed(token)
+              .then((result) => {
+                setMoodleSyncError(null);
+                setMoodleIcalSyncStatus("SYNCED");
+                const nextSyncedAt = result?.synced_at ?? new Date().toISOString();
+                setMoodleLastSyncedAt(nextSyncedAt);
+              })
+              .catch((err: unknown) => {
+                if (err instanceof ApiRequestError && err.status === 401) {
+                  setMoodleIcalSyncStatus("NEEDS_REAUTH");
+                  setMoodleSyncError(null);
+                } else {
+                  setMoodleSyncError(
+                    err instanceof Error ? err.message : "No se pudo sincronizar Moodle iCal"
+                  );
+                }
+              })
+          );
+        }
+        if (syncJobs.length > 0) {
+          await Promise.all(syncJobs);
+        }
+      }
+      await refresh();
+    } finally {
+      syncInFlightRef.current = false;
+      setManualSyncing(false);
+    }
   }, [
     token,
     classroomConnected,
     moodleIcalConnected,
+    syncInFlightRef,
     setMoodleSyncError,
     setMoodleIcalSyncStatus,
     setMoodleLastSyncedAt,
@@ -592,7 +612,7 @@ function NavigationContent(): React.JSX.Element {
                   assignments={assignments}
                   courses={courses}
                   loading={loading}
-                  syncing={syncing}
+                  syncing={syncing || autoSyncing || manualSyncing}
                   isOnline={isOnline}
                   moodleSessionExpired={moodleSessionExpired}
                   syncError={syncError}
@@ -617,7 +637,7 @@ function NavigationContent(): React.JSX.Element {
                 assignments={assignments}
                 catalogCourses={catalogCourses}
                 loading={loading}
-                syncing={syncing}
+                syncing={syncing || autoSyncing || manualSyncing}
                 isOnline={isOnline}
                 moodleSessionExpired={moodleSessionExpired}
                 syncError={syncError}

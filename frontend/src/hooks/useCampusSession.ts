@@ -50,6 +50,8 @@ export function useCampusSession(options: UseCampusSessionOptions = {}) {
   const [moodleIcalSyncStatus, setMoodleIcalSyncStatus] = useState<string>("NOT_CONNECTED");
   const [moodleLastSyncedAt, setMoodleLastSyncedAt] = useState<string | null>(null);
   const [moodleSyncError, setMoodleSyncError] = useState<string | null>(null);
+  const [autoSyncing, setAutoSyncing] = useState<boolean>(false);
+  const syncInFlightRef = useRef<boolean>(false);
 
   const clientId = getGoogleClientId();
   const tokenRef = useRef<string | null>(null);
@@ -197,6 +199,8 @@ export function useCampusSession(options: UseCampusSessionOptions = {}) {
     isOnline,
     classroomConnected,
     moodleIcalConnected,
+    inFlightRef: syncInFlightRef,
+    onSyncingChange: setAutoSyncing,
     onSynced: () => {
       reconnectSyncRef.current?.();
     },
@@ -262,6 +266,8 @@ export function useCampusSession(options: UseCampusSessionOptions = {}) {
     setMoodleLastSyncedAt,
     moodleSyncError,
     setMoodleSyncError,
+    autoSyncing,
+    syncInFlightRef,
     hydrateSession,
     handleLogout,
   };

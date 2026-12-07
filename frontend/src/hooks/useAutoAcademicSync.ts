@@ -18,6 +18,8 @@ export interface UseAutoAcademicSyncOptions {
   isOnline: boolean;
   classroomConnected: boolean;
   moodleIcalConnected: boolean;
+  inFlightRef?: { current: boolean };
+  onSyncingChange?: (syncing: boolean) => void;
   onSynced?: () => void;
   onPlatformSynced?: (
     platform: AcademicSyncPlatform,
@@ -74,12 +76,17 @@ export function useAutoAcademicSync({
   isOnline,
   classroomConnected,
   moodleIcalConnected,
+  inFlightRef: externalInFlightRef,
+  onSyncingChange,
   onSynced,
   onPlatformSynced,
   onAuthExpired,
   onSyncError,
 }: UseAutoAcademicSyncOptions): void {
-  const inflightRef = useRef<boolean>(false);
+  const localInFlightRef = useRef<boolean>(false);
+  const lockRef = externalInFlightRef ?? localInFlightRef;
+  const onSyncingChangeRef = useRef(onSyncingChange);
+  onSyncingChangeRef.current = onSyncingChange;
   const onSyncedRef = useRef(onSynced);
   onSyncedRef.current = onSynced;
   const onPlatformSyncedRef = useRef(onPlatformSynced);
@@ -93,7 +100,7 @@ export function useAutoAcademicSync({
     if (!token || !isOnline || (!classroomConnected && !moodleIcalConnected)) {
       return;
     }
-    if (inflightRef.current) {
+    if (lockRef.current) {
       return;
     }
     const baseKey = `${AUTO_SYNC_STORAGE_PREFIX}${userId || "session"}`;
@@ -111,7 +118,8 @@ export function useAutoAcademicSync({
       return;
     }
 
-    inflightRef.current = true;
+    lockRef.current = true;
+    onSyncingChangeRef.current?.(true);
     let completedAny = false;
     let classroomSucceeded = !shouldSyncClassroom;
     let moodleSucceeded = !shouldSyncMoodle;
@@ -172,9 +180,10 @@ export function useAutoAcademicSync({
         onSyncedRef.current?.();
       }
     } finally {
-      inflightRef.current = false;
+      lockRef.current = false;
+      onSyncingChangeRef.current?.(false);
     }
-  }, [token, userId, isOnline, classroomConnected, moodleIcalConnected]);
+  }, [token, userId, isOnline, classroomConnected, moodleIcalConnected, lockRef]);
 
   useEffect(() => {
     void runIfStale();
