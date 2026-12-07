@@ -6,6 +6,7 @@ import type { TaskGroup } from "@/lib/task-urgency";
 import { taskBoardMessages as messages } from "@/lib/messages/task-board-messages";
 import type { ResolvedTaskMeta } from "./hoy-helpers";
 import { TaskCardRow } from "./TaskCardRow";
+import { TaskRowsSkeleton } from "./TareasSkeletonView";
 
 const GROUP_ORDER: TaskGroup[] = ["overdue", "today", "week", "upcoming", "undated"];
 
@@ -34,20 +35,7 @@ export function TaskGroupsSection({
   onSelectTask,
 }: TaskGroupsSectionProps): React.JSX.Element {
   if (loading && !hasActiveTasks) {
-    return (
-      <div role="status" aria-label={messages.loading} className="space-y-4 pt-2.5">
-        {[0, 1, 2].map((idx) => (
-          <div
-            key={idx}
-            className="animate-pulse rounded-[13px] bg-surface-card p-3.5 space-y-2.5"
-          >
-            <div className="h-4 w-3/5 rounded bg-surface-elevated" />
-            <div className="h-3 w-2/5 rounded bg-surface-elevated" />
-            <div className="h-3 w-1/3 rounded bg-surface-elevated" />
-          </div>
-        ))}
-      </div>
-    );
+    return <TaskRowsSkeleton ariaLabel={messages.loading} />;
   }
 
   if (!hasActiveTasks) {
