@@ -39,8 +39,22 @@ interface HoyViewProps {
   completionError?: string | null;
 }
 
-const PULL_THRESHOLD_PX = 48;
+const PULL_THRESHOLD_PX = 30;
 const UNDO_TIMEOUT_MS = 5000;
+
+function isAtTopOfScroll(container: HTMLElement | null): boolean {
+  if (typeof window !== "undefined" && window.scrollY > 2) {
+    return false;
+  }
+  let node: HTMLElement | null = container;
+  while (node) {
+    if (node.scrollTop > 2) {
+      return false;
+    }
+    node = node.parentElement;
+  }
+  return true;
+}
 
 /**
  * Primary tasks view ("Hoy") grouping pending deliverables by urgency and academic source.
@@ -286,20 +300,20 @@ export function HoyView({
 
   const handleTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
     if (syncing || loading) return;
-    if (typeof window !== "undefined" && window.scrollY > 0) return;
+    if (!isAtTopOfScroll(event.currentTarget)) return;
     pullStartYRef.current = event.touches[0]?.clientY ?? null;
   };
 
   const handleTouchMove = (event: React.TouchEvent<HTMLDivElement>) => {
     if (pullStartYRef.current === null || syncing) return;
-    if (typeof window !== "undefined" && window.scrollY > 0) {
+    if (!isAtTopOfScroll(event.currentTarget)) {
       pullStartYRef.current = null;
       setPullDistance(0);
       return;
     }
     const currentY = event.touches[0]?.clientY ?? pullStartYRef.current;
     const delta = currentY - pullStartYRef.current;
-    setPullDistance(delta > 0 ? Math.min(88, Math.round(delta * 0.5)) : 0);
+    setPullDistance(delta > 0 ? Math.min(72, Math.round(delta * 0.5)) : 0);
   };
 
   const handleTouchEnd = () => {
@@ -321,16 +335,22 @@ export function HoyView({
       className="w-full min-h-dvh bg-canvas text-ink-primary safe-areas pb-dock-content overflow-x-hidden"
     >
       <div className="w-full max-w-md mx-auto px-5 pt-6">
-        {(pullDistance > 12 || syncing) && (
+        {(pullDistance > 10 || syncing) && (
           <div
             role="status" data-motion-enter="status"
             className="mb-3 flex items-center justify-center gap-2 text-ios-caption-1 text-ink-secondary"
           >
             <ArrowClockwise
               aria-hidden="true"
-              className={`w-3.5 h-3.5 ${syncing ? "animate-spin text-brand-action" : ""}`}
+              className={`w-3.5 h-3.5 ${syncing ? "animate-spin text-brand-action" : pullDistance >= PULL_THRESHOLD_PX ? "text-brand-action" : ""}`}
             />
-            <span>{syncing ? messages.updating : messages.pullToRefreshHint}</span>
+            <span>
+              {syncing
+                ? messages.updating
+                : pullDistance >= PULL_THRESHOLD_PX
+                ? messages.pullToRefreshHint
+                : messages.pullToRefreshDragHint}
+            </span>
           </div>
         )}
 
