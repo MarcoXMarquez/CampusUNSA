@@ -69,6 +69,7 @@ export interface TareasSyncViewProps {
   onContinueToBoard?: () => void;
   onLinkClassroom: () => void;
   onSubscribeMoodleIcal: (url: string) => Promise<void>;
+  onImportMoodleIcal?: (icsContent: string) => Promise<number>;
 }
 
 /**
@@ -82,12 +83,15 @@ export function TareasSyncView({
   onContinueToBoard,
   onLinkClassroom,
   onSubscribeMoodleIcal,
+  onImportMoodleIcal,
 }: TareasSyncViewProps): React.JSX.Element {
   const [icalModalOpen, setIcalModalOpen] = useState<boolean>(false);
   const [tutorialModalOpen, setTutorialModalOpen] = useState<boolean>(false);
   const [icalUrl, setIcalUrl] = useState<string>("");
   const [icalSubmitting, setIcalSubmitting] = useState<boolean>(false);
+  const [icalImporting, setIcalImporting] = useState<boolean>(false);
   const [icalError, setIcalError] = useState<string | null>(null);
+  const icalFileRef = React.useRef<HTMLInputElement | null>(null);
 
   useModalOverlayLock(icalModalOpen || tutorialModalOpen);
 
@@ -122,6 +126,25 @@ export function TareasSyncView({
       );
     } finally {
       setIcalSubmitting(false);
+    }
+  };
+
+  const handleImportIcalFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || !onImportMoodleIcal) return;
+    setIcalImporting(true);
+    setIcalError(null);
+    try {
+      const text = await file.text();
+      await onImportMoodleIcal(text);
+      setIcalModalOpen(false);
+    } catch (err: unknown) {
+      setIcalError(
+        err instanceof Error ? err.message : messages.icalErrorFallback
+      );
+    } finally {
+      setIcalImporting(false);
     }
   };
 
@@ -350,7 +373,7 @@ export function TareasSyncView({
                 </button>
                 <button
                   type="submit"
-                  disabled={icalSubmitting || !icalUrl.trim()}
+                  disabled={icalSubmitting || icalImporting || !icalUrl.trim()}
                   className="min-h-[44px] px-4 py-2 rounded-xl bg-brand-cta interactive-cta disabled:opacity-50 text-ios-caption-1 font-semibold text-white cursor-pointer"
                 >
                   {icalSubmitting
@@ -359,6 +382,32 @@ export function TareasSyncView({
                 </button>
               </div>
             </form>
+
+            {onImportMoodleIcal && (
+              <div className="border-t border-subtle pt-3 space-y-2">
+                <p className="text-center text-ios-caption-1 text-ink-secondary">
+                  {messages.icalImportFallbackDivider}
+                </p>
+                <input
+                  ref={icalFileRef}
+                  type="file"
+                  accept=".ics,text/calendar"
+                  aria-label={messages.icalImportInputAria}
+                  onChange={(e) => void handleImportIcalFile(e)}
+                  className="sr-only"
+                />
+                <button
+                  type="button"
+                  disabled={icalSubmitting || icalImporting}
+                  onClick={() => icalFileRef.current?.click()}
+                  className="w-full min-h-[44px] px-4 py-2 rounded-xl bg-surface-elevated border border-subtle text-ios-caption-1 font-semibold text-ink-primary disabled:opacity-50 cursor-pointer"
+                >
+                  {icalImporting
+                    ? messages.icalImportingButton
+                    : messages.icalImportButton}
+                </button>
+              </div>
+            )}
           </div>
         </div>
         </ModalPortal>

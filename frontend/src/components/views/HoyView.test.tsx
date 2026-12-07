@@ -400,4 +400,28 @@ describe("Stitch Tareas board (HoyView)", () => {
     fireEvent.keyDown(searchInput, { key: "Escape" });
     expect(screen.getByRole("button", { name: "Filtrar por curso" })).toBeDefined();
   });
+
+  it("renders non-destructive Moodle sync error banner with Retry and Import .ics actions", () => {
+    const onRetryMoodleSync = vi.fn();
+    const onOpenMoodleImport = vi.fn();
+    render(
+      <HoyView
+        {...baseProps}
+        moodleSyncError="DUTIC no respondió a tiempo."
+        onRetryMoodleSync={onRetryMoodleSync}
+        onOpenMoodleImport={onOpenMoodleImport}
+      />
+    );
+
+    const alert = screen.getByRole("alert");
+    expect(alert.textContent).toContain("DUTIC no respondió a tiempo.");
+    // Existing tasks remain visible
+    expect(screen.getByText("Deliver sprint report")).toBeDefined();
+
+    fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+    expect(onRetryMoodleSync).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "Importar .ics" }));
+    expect(onOpenMoodleImport).toHaveBeenCalledTimes(1);
+  });
 });

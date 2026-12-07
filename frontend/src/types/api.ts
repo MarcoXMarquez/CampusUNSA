@@ -1735,6 +1735,8 @@ export interface components {
             connected: boolean;
             /** Connected At */
             connected_at?: string | null;
+            /** Last Synced At */
+            last_synced_at?: string | null;
             /** Sync Status */
             sync_status: string;
         };
@@ -1757,6 +1759,20 @@ export interface components {
             connected_at?: string | null;
             /** Message */
             message: string;
+            /** Synced Assignments Count */
+            synced_assignments_count?: number | null;
+            /** Synced At */
+            synced_at?: string | null;
+            /** Initial Sync Error */
+            initial_sync_error?: string | null;
+        };
+        /**
+         * MoodleIcalImportRequest
+         * @description Payload for manually importing a downloaded Moodle .ics calendar file.
+         */
+        MoodleIcalImportRequest: {
+            /** Ics Content */
+            ics_content: string;
         };
         /**
          * MoodleIcalSyncRequest

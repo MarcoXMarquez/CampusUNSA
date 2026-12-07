@@ -56,6 +56,7 @@ BASE_SCENARIOS = (
     Scenario("GET", "/api/v1/dutic/ical/status"),
     Scenario("POST", "/api/v1/dutic/ical/subscribe"),
     Scenario("POST", "/api/v1/dutic/ical/sync"),
+    Scenario("POST", "/api/v1/dutic/ical/import"),
     Scenario("GET", "/api/v1/courses/catalog"),
     Scenario("GET", "/api/v1/courses/enrolled"),
     Scenario("GET", "/api/v1/courses/pending-links"),

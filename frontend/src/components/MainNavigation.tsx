@@ -23,12 +23,14 @@ import { useCampusSession } from "@/hooks/useCampusSession";
 import { useVirtualKeyboard } from "@/hooks/useVirtualKeyboard";
 import { writeSessionSnapshot } from "@/lib/offline-db";
 import {
+  ApiRequestError,
   clearSyncedAssignments,
   clearSyncedCourses,
   exchangeClassroomCode,
   fetchCourseScheduleBlocks,
   fetchCurriculumCatalog,
   hasSeenOnboarding,
+  importMoodleIcalContent,
   linkExternalCourseSource,
   markOnboardingSeen,
   saveCourseSchedule,
@@ -94,6 +96,10 @@ function NavigationContent(): React.JSX.Element {
     setMoodleIcalConnected,
     moodleIcalSyncStatus,
     setMoodleIcalSyncStatus,
+    moodleLastSyncedAt,
+    setMoodleLastSyncedAt,
+    moodleSyncError,
+    setMoodleSyncError,
     hydrateSession,
     handleLogout,
   } = session;
@@ -133,6 +139,46 @@ function NavigationContent(): React.JSX.Element {
     await refresh();
   }, [refresh]);
 
+  const handleRetryMoodleSync = useCallback(async () => {
+    if (!token) return;
+    try {
+      const result = await syncMoodleIcalFeed(token);
+      setMoodleSyncError(null);
+      setMoodleIcalSyncStatus("SYNCED");
+      const nextSyncedAt = result?.synced_at ?? new Date().toISOString();
+      setMoodleLastSyncedAt(nextSyncedAt);
+      void writeSessionSnapshot(token, {
+        user,
+        classroomConnected,
+        classroomSyncStatus,
+        moodleIcalConnected,
+        moodleIcalSyncStatus: "SYNCED",
+        moodleLastSyncedAt: nextSyncedAt,
+      });
+      await refresh();
+    } catch (err: unknown) {
+      if (err instanceof ApiRequestError && err.status === 401) {
+        setMoodleIcalSyncStatus("NEEDS_REAUTH");
+        setMoodleSyncError(null);
+      } else {
+        setMoodleSyncError(
+          err instanceof Error ? err.message : "No se pudo sincronizar Moodle iCal"
+        );
+      }
+      throw err;
+    }
+  }, [
+    token,
+    user,
+    classroomConnected,
+    classroomSyncStatus,
+    moodleIcalConnected,
+    setMoodleSyncError,
+    setMoodleIcalSyncStatus,
+    setMoodleLastSyncedAt,
+    refresh,
+  ]);
+
   const handleManualSync = useCallback(async () => {
     if (token) {
       const syncJobs: Promise<unknown>[] = [];
@@ -140,14 +186,40 @@ function NavigationContent(): React.JSX.Element {
         syncJobs.push(syncClassroomCoursesAndTasks(token).catch(() => undefined));
       }
       if (moodleIcalConnected) {
-        syncJobs.push(syncMoodleIcalFeed(token).catch(() => undefined));
+        syncJobs.push(
+          syncMoodleIcalFeed(token)
+            .then((result) => {
+              setMoodleSyncError(null);
+              setMoodleIcalSyncStatus("SYNCED");
+              const nextSyncedAt = result?.synced_at ?? new Date().toISOString();
+              setMoodleLastSyncedAt(nextSyncedAt);
+            })
+            .catch((err: unknown) => {
+              if (err instanceof ApiRequestError && err.status === 401) {
+                setMoodleIcalSyncStatus("NEEDS_REAUTH");
+                setMoodleSyncError(null);
+              } else {
+                setMoodleSyncError(
+                  err instanceof Error ? err.message : "No se pudo sincronizar Moodle iCal"
+                );
+              }
+            })
+        );
       }
       if (syncJobs.length > 0) {
         await Promise.all(syncJobs);
       }
     }
     await refresh();
-  }, [token, classroomConnected, moodleIcalConnected, refresh]);
+  }, [
+    token,
+    classroomConnected,
+    moodleIcalConnected,
+    setMoodleSyncError,
+    setMoodleIcalSyncStatus,
+    setMoodleLastSyncedAt,
+    refresh,
+  ]);
 
   const handleLinkClassroom = useCallback(() => {
     if (!token) {
@@ -205,17 +277,43 @@ function NavigationContent(): React.JSX.Element {
     if (!token) {
       throw new Error("Inicia sesión para suscribir tu calendario Moodle");
     }
-    await subscribeMoodleIcal(token, calendarUrl);
+    const result = await subscribeMoodleIcal(token, calendarUrl);
+    const nextStatus = result.initial_sync_error ? "CONNECTED" : "SYNCED";
+    const nextSyncedAt = result.synced_at ?? (result.initial_sync_error ? moodleLastSyncedAt : new Date().toISOString());
     setMoodleIcalConnected(true);
-    setMoodleIcalSyncStatus("CONNECTED");
+    setMoodleIcalSyncStatus(nextStatus);
+    setMoodleLastSyncedAt(nextSyncedAt ?? null);
+    setMoodleSyncError(result.initial_sync_error ?? null);
     void writeSessionSnapshot(token, {
       user,
       classroomConnected,
       classroomSyncStatus,
       moodleIcalConnected: true,
-      moodleIcalSyncStatus: "CONNECTED",
+      moodleIcalSyncStatus: nextStatus,
+      moodleLastSyncedAt: nextSyncedAt ?? null,
     });
     await fetchAcademicData();
+  };
+
+  const handleImportMoodleIcal = async (icsContent: string): Promise<number> => {
+    if (!token) {
+      throw new Error("Inicia sesión para importar tu calendario Moodle");
+    }
+    const result = await importMoodleIcalContent(token, icsContent);
+    const nextSyncedAt = result.synced_at ?? new Date().toISOString();
+    setMoodleIcalSyncStatus("SYNCED");
+    setMoodleLastSyncedAt(nextSyncedAt);
+    setMoodleSyncError(null);
+    void writeSessionSnapshot(token, {
+      user,
+      classroomConnected,
+      classroomSyncStatus,
+      moodleIcalConnected,
+      moodleIcalSyncStatus: "SYNCED",
+      moodleLastSyncedAt: nextSyncedAt,
+    });
+    await fetchAcademicData();
+    return result.synced_assignments_count;
   };
 
   const handleClearTasks = async (): Promise<void> => {
@@ -487,6 +585,7 @@ function NavigationContent(): React.JSX.Element {
                   onContinueToBoard={() => setSetupDismissed(true)}
                   onLinkClassroom={handleLinkClassroom}
                   onSubscribeMoodleIcal={handleSubscribeMoodleIcal}
+                  onImportMoodleIcal={handleImportMoodleIcal}
                 />
               ) : (
                 <HoyView
@@ -497,7 +596,12 @@ function NavigationContent(): React.JSX.Element {
                   isOnline={isOnline}
                   moodleSessionExpired={moodleSessionExpired}
                   syncError={syncError}
+                  moodleSyncError={moodleSyncError}
                   onRefresh={handleManualSync}
+                  onRetryMoodleSync={() => {
+                    void handleRetryMoodleSync().catch(() => undefined);
+                  }}
+                  onOpenMoodleImport={handleOpenMoodlePlatforms}
                   onOpenSettings={() => handleSelectTab("ajustes")}
                   onOpenSchedule={() => setActiveTab("horario")}
                   onReconnectMoodle={handleOpenMoodlePlatforms}
@@ -559,8 +663,12 @@ function NavigationContent(): React.JSX.Element {
                   classroomSyncStatus={classroomSyncStatus}
                   moodleIcalConnected={moodleIcalConnected}
                   moodleIcalSyncStatus={moodleIcalSyncStatus}
+                  moodleLastSyncedAt={moodleLastSyncedAt}
+                  moodleSyncError={moodleSyncError}
                   onLinkClassroom={handleLinkClassroom}
                   onSubscribeMoodleIcal={handleSubscribeMoodleIcal}
+                  onRetryMoodleSync={handleRetryMoodleSync}
+                  onImportMoodleIcal={handleImportMoodleIcal}
                   onClearTasks={handleClearTasks}
                   onClearCourses={handleClearCourses}
                   onLogout={handleLogoutAndReset}

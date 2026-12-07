@@ -180,4 +180,37 @@ describe("AjustesView (Tu personal profile hub)", () => {
       });
     });
   });
+
+  it("shows Moodle last synced timestamp, sync error with Retry, and imports a local .ics file from Plataformas", async () => {
+    const onRetryMoodleSync = vi.fn().mockResolvedValue(undefined);
+    const onImportMoodleIcal = vi.fn().mockResolvedValue(3);
+    renderTuView({
+      moodleIcalConnected: true,
+      moodleIcalSyncStatus: "CONNECTED",
+      moodleLastSyncedAt: "2026-12-06T16:30:00Z",
+      moodleSyncError: "DUTIC no respondió a tiempo.",
+      onRetryMoodleSync,
+      onImportMoodleIcal,
+    });
+
+    fireEvent.click(screen.getByText("Plataformas académicas"));
+
+    expect(screen.getByText(/Última sinc\./i)).toBeDefined();
+    expect(screen.getByRole("alert").textContent).toContain("DUTIC no respondió a tiempo.");
+
+    fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+    await waitFor(() => expect(onRetryMoodleSync).toHaveBeenCalledTimes(1));
+
+    const fileInput = screen.getByLabelText("Importar archivo .ics de DUTIC") as HTMLInputElement;
+    const icsText = "BEGIN:VCALENDAR\nVERSION:2.0\nEND:VCALENDAR";
+    const file = new File([icsText], "icalexport.ics", { type: "text/calendar" });
+    Object.defineProperty(file, "text", {
+      value: () => Promise.resolve(icsText),
+    });
+    fireEvent.change(fileInput, { target: { files: [file] } });
+
+    await waitFor(() => {
+      expect(onImportMoodleIcal).toHaveBeenCalledWith(icsText);
+    });
+  });
 });

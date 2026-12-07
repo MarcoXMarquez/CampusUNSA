@@ -313,6 +313,7 @@ class IntegrationStatusResponse(BaseModel):
 
     connected: bool
     connected_at: Optional[datetime] = None
+    last_synced_at: Optional[datetime] = None
     sync_status: str
 
 
