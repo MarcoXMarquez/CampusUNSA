@@ -19,6 +19,7 @@ from app.repositories.academic_repo import AcademicSyncRepository
 from app.schemas.dutic import (
     DuticAssignmentResponse,
     DuticCourseResponse,
+    MoodleIcalImportRequest,
     MoodleIcalStatusResponse,
     MoodleIcalSubscribeRequest,
     MoodleIcalSubscribeResponse,
@@ -85,8 +86,19 @@ def get_moodle_ical_status(
     return MoodleIcalStatusResponse(
         connected=is_connected,
         connected_at=current_user.moodle_calendar_connected_at,
+        last_synced_at=current_user.last_moodle_sync_at,
         sync_status=current_user.moodle_calendar_sync_status,
     )
+
+
+def _extract_http_error_message(exc: HTTPException) -> str:
+    """Extracts a human-readable message from FastAPI HTTPException detail payloads."""
+    detail = exc.detail
+    if isinstance(detail, dict) and isinstance(detail.get("message"), str):
+        return detail["message"]
+    if isinstance(detail, str) and detail.strip():
+        return detail.strip()
+    return f"Moodle synchronization failed (HTTP {exc.status_code})"
 
 
 @router.post("/ical/subscribe", response_model=MoodleIcalSubscribeResponse)
@@ -104,14 +116,21 @@ def subscribe_moodle_ical(
     current_user.moodle_calendar_connected_at = now
     current_user.moodle_calendar_sync_status = "CONNECTED"
 
+    synced_assignments_count: int | None = None
+    synced_at: datetime | None = None
+    initial_sync_error: str | None = None
+
     try:
-        DuticIcalService.sync_student_moodle_ical(
+        sync_result = DuticIcalService.sync_student_moodle_ical(
             db=db,
             user=current_user,
             prevalidated_url=canonical_url,
         )
+        synced_assignments_count = sync_result.synced_assignments_count
+        synced_at = sync_result.synced_at
     except HTTPException as exc:
         db.commit()
+        initial_sync_error = _extract_http_error_message(exc)
         logger.warning(
             "Initial Moodle iCal sync deferred after subscribe for user %s: %s",
             current_user.id,
@@ -122,6 +141,9 @@ def subscribe_moodle_ical(
         status="CONNECTED",
         connected_at=now,
         message="Moodle iCalendar feed successfully subscribed",
+        synced_assignments_count=synced_assignments_count,
+        synced_at=synced_at,
+        initial_sync_error=initial_sync_error,
     )
 
 
@@ -138,4 +160,20 @@ def sync_moodle_ical(
         db=db,
         user=current_user,
         calendar_url=payload.calendar_url,
+    )
+
+
+@router.post("/ical/import", response_model=SyncDuticResponse)
+def import_moodle_ical(
+    payload: MoodleIcalImportRequest,
+    current_user: User = Depends(_resolve_authenticated_user),
+    db: Session = Depends(get_db),
+) -> SyncDuticResponse:
+    """
+    Imports assignments from a manually uploaded Moodle .ics calendar file.
+    """
+    return DuticIcalService.ingest_ical_content(
+        db=db,
+        user=current_user,
+        ics_content=payload.ics_content,
     )

@@ -27,7 +27,10 @@ interface HoyViewProps {
   isOnline: boolean;
   moodleSessionExpired: boolean;
   syncError: string | null;
+  moodleSyncError?: string | null;
   onRefresh: () => void;
+  onRetryMoodleSync?: () => void;
+  onOpenMoodleImport?: () => void;
   onOpenSettings?: () => void;
   onOpenSchedule?: () => void;
   onReconnectMoodle: () => void;
@@ -50,7 +53,10 @@ export function HoyView({
   isOnline,
   moodleSessionExpired,
   syncError,
+  moodleSyncError = null,
   onRefresh,
+  onRetryMoodleSync,
+  onOpenMoodleImport,
   onReconnectMoodle,
   onCompletionChange,
   completionPending = false,
@@ -378,6 +384,33 @@ export function HoyView({
             >
               {messages.expired}
             </button>
+          )}
+          {moodleSyncError && !moodleSessionExpired && (
+            <div
+              role="alert" data-motion-enter="status"
+              className="rounded-[13px] border border-urgent-edge bg-surface-card p-3.5 text-ios-footnote text-ink-primary space-y-2.5"
+            >
+              <p className="text-status-urgent font-medium">{moodleSyncError}</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={onRetryMoodleSync ?? onRefresh}
+                  disabled={syncing}
+                  className="min-h-[44px] px-3.5 rounded-xl bg-brand-cta hover:bg-brand-cta-hover text-ios-footnote font-semibold text-white cursor-pointer"
+                >
+                  {messages.moodleSyncRetry}
+                </button>
+                {onOpenMoodleImport && (
+                  <button
+                    type="button"
+                    onClick={onOpenMoodleImport}
+                    className="min-h-[44px] px-3.5 rounded-xl bg-surface-elevated border border-subtle text-ios-footnote font-semibold text-ink-primary cursor-pointer"
+                  >
+                    {messages.moodleImportFallback}
+                  </button>
+                )}
+              </div>
+            </div>
           )}
           {syncError && (
             <div

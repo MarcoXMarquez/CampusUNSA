@@ -1,6 +1,8 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import { format } from "date-fns";
+import { es } from "date-fns/locale";
 import {
   ArrowsClockwise,
   Bell,
@@ -16,6 +18,7 @@ import {
   LockSimple,
   PaperPlaneTilt,
   Trash,
+  UploadSimple,
   User,
   WarningCircle,
 } from "@phosphor-icons/react";
@@ -63,8 +66,12 @@ interface AjustesViewProps {
   classroomSyncStatus: string;
   moodleIcalConnected: boolean;
   moodleIcalSyncStatus: string;
+  moodleLastSyncedAt?: string | null;
+  moodleSyncError?: string | null;
   onLinkClassroom: () => void;
   onSubscribeMoodleIcal: (url: string) => Promise<void>;
+  onRetryMoodleSync?: () => Promise<void>;
+  onImportMoodleIcal?: (icsContent: string) => Promise<number>;
   onClearTasks: () => Promise<void>;
   onClearCourses: () => Promise<void>;
   onLogout: () => void;
@@ -145,8 +152,12 @@ export function AjustesView({
   classroomSyncStatus,
   moodleIcalConnected,
   moodleIcalSyncStatus,
+  moodleLastSyncedAt = null,
+  moodleSyncError = null,
   onLinkClassroom,
   onSubscribeMoodleIcal,
+  onRetryMoodleSync,
+  onImportMoodleIcal,
   onClearTasks,
   onClearCourses,
   onLogout,
@@ -171,6 +182,9 @@ export function AjustesView({
     useState<PendingConfirmAction>(null);
   const [cleaningTasks, setCleaningTasks] = useState<boolean>(false);
   const [cleaningCourses, setCleaningCourses] = useState<boolean>(false);
+  const [retryingMoodleSync, setRetryingMoodleSync] = useState<boolean>(false);
+  const [importingIcal, setImportingIcal] = useState<boolean>(false);
+  const icalFileInputRef = useRef<HTMLInputElement | null>(null);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [messagingStatus, setMessagingStatus] =
@@ -265,6 +279,44 @@ export function AjustesView({
       showError(err, messages.moodleError);
     }
   };
+
+  const handleRetryMoodle = async () => {
+    if (!onRetryMoodleSync || retryingMoodleSync) return;
+    setRetryingMoodleSync(true);
+    try {
+      await onRetryMoodleSync();
+      showNotice(messages.platforms.moodleSyncSuccess);
+    } catch (err: unknown) {
+      showError(err, messages.moodleError);
+    } finally {
+      setRetryingMoodleSync(false);
+    }
+  };
+
+  const handleImportIcalFileChange = async (
+    event: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file || !onImportMoodleIcal) return;
+    setImportingIcal(true);
+    try {
+      const content = await file.text();
+      const count = await onImportMoodleIcal(content);
+      showNotice(messages.platforms.importIcalSuccess(count));
+    } catch (err: unknown) {
+      showError(err, messages.platforms.importIcalError);
+    } finally {
+      setImportingIcal(false);
+    }
+  };
+
+  const formattedMoodleLastSync = (() => {
+    if (!moodleLastSyncedAt) return null;
+    const parsed = new Date(moodleLastSyncedAt);
+    if (Number.isNaN(parsed.getTime())) return null;
+    return format(parsed, "d MMM, HH:mm", { locale: es });
+  })();
 
   const handleClearTasks = async () => {
     setCleaningTasks(true);
@@ -606,8 +658,10 @@ export function AjustesView({
                     {messages.platforms.moodleTitle}
                   </span>
                   <span className="block truncate text-ios-footnote text-ink-secondary">
-                    {moodleIcalConnected
-                      ? messages.platforms.moodleSubscribedSubtitle
+                    {formattedMoodleLastSync
+                      ? messages.platforms.moodleLastSyncedPrefix(formattedMoodleLastSync)
+                      : moodleIcalConnected
+                      ? messages.platforms.moodleNeverSyncedSubtitle
                       : messages.platforms.moodleEmptySubtitle}
                   </span>
                 </span>
@@ -655,7 +709,67 @@ export function AjustesView({
                   aria-hidden="true"
                 />
               </button>
+
+              {onImportMoodleIcal && (
+                <>
+                  <input
+                    ref={icalFileInputRef}
+                    type="file"
+                    accept=".ics,text/calendar"
+                    aria-label={messages.platforms.importIcalInputAria}
+                    onChange={(e) => void handleImportIcalFileChange(e)}
+                    className="sr-only"
+                  />
+                  <button
+                    type="button"
+                    disabled={importingIcal}
+                    onClick={() => icalFileInputRef.current?.click()}
+                    className="interactive-surface flex min-h-[60px] w-full items-center gap-3 border-t border-subtle px-3.5 py-2.5 text-left disabled:opacity-50"
+                  >
+                    <span className="tu-icon-tile flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] text-brand-action">
+                      <UploadSimple size={20} weight="regular" aria-hidden="true" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-ios-callout font-semibold text-ink-primary">
+                        {importingIcal
+                          ? messages.platforms.importIcalImporting
+                          : messages.platforms.importIcalAction}
+                      </span>
+                      <span className="block truncate text-ios-footnote text-ink-secondary">
+                        {messages.platforms.importIcalSubtitle}
+                      </span>
+                    </span>
+                    <CaretRight
+                      size={16}
+                      weight="bold"
+                      className="shrink-0 text-ink-secondary opacity-70"
+                      aria-hidden="true"
+                    />
+                  </button>
+                </>
+              )}
             </div>
+
+            {moodleSyncError && (
+              <div
+                role="alert"
+                className="rounded-2xl border border-urgent-edge bg-surface-urgent px-3.5 py-3 text-ios-footnote text-status-urgent space-y-2.5"
+              >
+                <p className="font-medium leading-snug">{moodleSyncError}</p>
+                {onRetryMoodleSync && (
+                  <button
+                    type="button"
+                    disabled={retryingMoodleSync}
+                    onClick={() => void handleRetryMoodle()}
+                    className="min-h-[44px] rounded-xl bg-brand-cta px-3.5 text-ios-footnote font-semibold text-white disabled:opacity-50 cursor-pointer"
+                  >
+                    {retryingMoodleSync
+                      ? messages.platforms.retryingSync
+                      : messages.platforms.retrySync}
+                  </button>
+                )}
+              </div>
+            )}
 
             <div className="tu-pill-neutral flex items-start gap-2.5 rounded-2xl px-3.5 py-3 text-ios-subhead leading-snug text-ink-secondary">
               <Info size={20} weight="regular" className="mt-0.5 shrink-0" aria-hidden="true" />

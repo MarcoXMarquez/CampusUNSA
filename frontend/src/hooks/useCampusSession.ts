@@ -48,6 +48,8 @@ export function useCampusSession(options: UseCampusSessionOptions = {}) {
   const [classroomSyncStatus, setClassroomSyncStatus] = useState<string>("NOT_CONNECTED");
   const [moodleIcalConnected, setMoodleIcalConnected] = useState<boolean>(false);
   const [moodleIcalSyncStatus, setMoodleIcalSyncStatus] = useState<string>("NOT_CONNECTED");
+  const [moodleLastSyncedAt, setMoodleLastSyncedAt] = useState<string | null>(null);
+  const [moodleSyncError, setMoodleSyncError] = useState<string | null>(null);
 
   const clientId = getGoogleClientId();
   const tokenRef = useRef<string | null>(null);
@@ -63,6 +65,9 @@ export function useCampusSession(options: UseCampusSessionOptions = {}) {
     setClassroomSyncStatus(snapshot.classroomSyncStatus);
     setMoodleIcalConnected(snapshot.moodleIcalConnected);
     setMoodleIcalSyncStatus(snapshot.moodleIcalSyncStatus);
+    if (snapshot.moodleLastSyncedAt !== undefined) {
+      setMoodleLastSyncedAt(snapshot.moodleLastSyncedAt);
+    }
   }, []);
 
   const hydrateSession = useCallback(
@@ -94,6 +99,9 @@ export function useCampusSession(options: UseCampusSessionOptions = {}) {
           moodleIcalSyncStatus: statuses.moodleReachable
             ? statuses.moodleSyncStatus
             : cachedSnapshot?.moodleIcalSyncStatus ?? "NOT_CONNECTED",
+          moodleLastSyncedAt: statuses.moodleReachable
+            ? statuses.moodleLastSyncedAt
+            : cachedSnapshot?.moodleLastSyncedAt ?? null,
         };
 
         applySessionSnapshot(nextSnapshot);
@@ -112,6 +120,8 @@ export function useCampusSession(options: UseCampusSessionOptions = {}) {
           setClassroomSyncStatus("NOT_CONNECTED");
           setMoodleIcalConnected(false);
           setMoodleIcalSyncStatus("NOT_CONNECTED");
+          setMoodleLastSyncedAt(null);
+          setMoodleSyncError(null);
         }
       }
     },
@@ -190,11 +200,26 @@ export function useCampusSession(options: UseCampusSessionOptions = {}) {
     onSynced: () => {
       reconnectSyncRef.current?.();
     },
+    onPlatformSynced: (platform, syncedAt) => {
+      if (platform === "moodle") {
+        setMoodleSyncError(null);
+        setMoodleIcalSyncStatus("SYNCED");
+        if (syncedAt) {
+          setMoodleLastSyncedAt(syncedAt);
+        }
+      }
+    },
+    onSyncError: (platform, message) => {
+      if (platform === "moodle") {
+        setMoodleSyncError(message);
+      }
+    },
     onAuthExpired: (platform) => {
       if (platform === "classroom") {
         setClassroomSyncStatus("NEEDS_REAUTH");
       } else {
         setMoodleIcalSyncStatus("NEEDS_REAUTH");
+        setMoodleSyncError(null);
       }
       reconnectSyncRef.current?.();
     },
@@ -212,6 +237,8 @@ export function useCampusSession(options: UseCampusSessionOptions = {}) {
     setClassroomSyncStatus("NOT_CONNECTED");
     setMoodleIcalConnected(false);
     setMoodleIcalSyncStatus("NOT_CONNECTED");
+    setMoodleLastSyncedAt(null);
+    setMoodleSyncError(null);
   }, [token]);
 
   return {
@@ -231,6 +258,10 @@ export function useCampusSession(options: UseCampusSessionOptions = {}) {
     setMoodleIcalConnected,
     moodleIcalSyncStatus,
     setMoodleIcalSyncStatus,
+    moodleLastSyncedAt,
+    setMoodleLastSyncedAt,
+    moodleSyncError,
+    setMoodleSyncError,
     hydrateSession,
     handleLogout,
   };

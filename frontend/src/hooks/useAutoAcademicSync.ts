@@ -19,17 +19,37 @@ export interface UseAutoAcademicSyncOptions {
   classroomConnected: boolean;
   moodleIcalConnected: boolean;
   onSynced?: () => void;
+  onPlatformSynced?: (
+    platform: AcademicSyncPlatform,
+    syncedAt?: string | null
+  ) => void;
   onAuthExpired?: (platform: AcademicSyncPlatform) => void;
   onSyncError?: (platform: AcademicSyncPlatform, message: string) => void;
 }
 
-function readLastSyncTimestamp(storageKey: string): number {
+function readTimestamp(storageKey: string): number | null {
   if (typeof window === "undefined") {
-    return 0;
+    return null;
   }
   const raw = window.localStorage.getItem(storageKey);
-  const parsed = raw ? Number(raw) : 0;
-  return Number.isFinite(parsed) ? parsed : 0;
+  if (raw === null) {
+    return null;
+  }
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function readPlatformLastSyncTimestamp(
+  baseKey: string,
+  platform: AcademicSyncPlatform
+): number {
+  const platformKey = `${baseKey}:${platform}`;
+  const platformTs = readTimestamp(platformKey);
+  const legacyTs = readTimestamp(baseKey);
+  if (platformTs !== null && legacyTs !== null) {
+    return Math.min(platformTs, legacyTs);
+  }
+  return platformTs ?? legacyTs ?? 0;
 }
 
 function writeLastSyncTimestamp(storageKey: string, value: number): void {
@@ -45,7 +65,8 @@ function writeLastSyncTimestamp(storageKey: string, value: number): void {
 
 /**
  * Periodically refreshes connected Classroom and DUTIC Moodle iCal feeds when the PWA opens
- * or resumes foreground visibility, throttled to once every 15 minutes per student.
+ * or resumes foreground visibility, throttled independently per platform to once every 15 minutes.
+ * Failed platforms are not throttled so they can retry on the next foreground resume.
  */
 export function useAutoAcademicSync({
   token,
@@ -54,12 +75,15 @@ export function useAutoAcademicSync({
   classroomConnected,
   moodleIcalConnected,
   onSynced,
+  onPlatformSynced,
   onAuthExpired,
   onSyncError,
 }: UseAutoAcademicSyncOptions): void {
   const inflightRef = useRef<boolean>(false);
   const onSyncedRef = useRef(onSynced);
   onSyncedRef.current = onSynced;
+  const onPlatformSyncedRef = useRef(onPlatformSynced);
+  onPlatformSyncedRef.current = onPlatformSynced;
   const onAuthExpiredRef = useRef(onAuthExpired);
   onAuthExpiredRef.current = onAuthExpired;
   const onSyncErrorRef = useRef(onSyncError);
@@ -72,45 +96,68 @@ export function useAutoAcademicSync({
     if (inflightRef.current) {
       return;
     }
-    const storageKey = `${AUTO_SYNC_STORAGE_PREFIX}${userId || "session"}`;
+    const baseKey = `${AUTO_SYNC_STORAGE_PREFIX}${userId || "session"}`;
     const now = Date.now();
-    if (now - readLastSyncTimestamp(storageKey) < AUTO_SYNC_INTERVAL_MS) {
+    const shouldSyncClassroom =
+      classroomConnected &&
+      now - readPlatformLastSyncTimestamp(baseKey, "classroom") >=
+        AUTO_SYNC_INTERVAL_MS;
+    const shouldSyncMoodle =
+      moodleIcalConnected &&
+      now - readPlatformLastSyncTimestamp(baseKey, "moodle") >=
+        AUTO_SYNC_INTERVAL_MS;
+
+    if (!shouldSyncClassroom && !shouldSyncMoodle) {
       return;
     }
 
     inflightRef.current = true;
     let completedAny = false;
+    let classroomSucceeded = !shouldSyncClassroom;
+    let moodleSucceeded = !shouldSyncMoodle;
     try {
       const jobs: Array<Promise<void>> = [];
 
-      if (classroomConnected) {
+      if (shouldSyncClassroom) {
         jobs.push(
           syncClassroomCoursesAndTasks(token)
             .then(() => {
               completedAny = true;
+              classroomSucceeded = true;
+              writeLastSyncTimestamp(`${baseKey}:classroom`, Date.now());
+              onPlatformSyncedRef.current?.("classroom", undefined);
             })
             .catch((err: unknown) => {
               if (err instanceof ApiRequestError && err.status === 401) {
                 onAuthExpiredRef.current?.("classroom");
               } else {
-                const msg = err instanceof Error ? err.message : "No se pudo sincronizar Google Classroom";
+                const msg =
+                  err instanceof Error
+                    ? err.message
+                    : "No se pudo sincronizar Google Classroom";
                 onSyncErrorRef.current?.("classroom", msg);
               }
             })
         );
       }
 
-      if (moodleIcalConnected) {
+      if (shouldSyncMoodle) {
         jobs.push(
           syncMoodleIcalFeed(token)
-            .then(() => {
+            .then((result) => {
               completedAny = true;
+              moodleSucceeded = true;
+              writeLastSyncTimestamp(`${baseKey}:moodle`, Date.now());
+              onPlatformSyncedRef.current?.("moodle", result?.synced_at);
             })
             .catch((err: unknown) => {
               if (err instanceof ApiRequestError && err.status === 401) {
                 onAuthExpiredRef.current?.("moodle");
               } else {
-                const msg = err instanceof Error ? err.message : "No se pudo sincronizar Moodle iCal";
+                const msg =
+                  err instanceof Error
+                    ? err.message
+                    : "No se pudo sincronizar Moodle iCal";
                 onSyncErrorRef.current?.("moodle", msg);
               }
             })
@@ -118,7 +165,9 @@ export function useAutoAcademicSync({
       }
 
       await Promise.all(jobs);
-      writeLastSyncTimestamp(storageKey, Date.now());
+      if (classroomSucceeded && moodleSucceeded && completedAny) {
+        writeLastSyncTimestamp(baseKey, Date.now());
+      }
       if (completedAny) {
         onSyncedRef.current?.();
       }

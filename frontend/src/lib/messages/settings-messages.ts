@@ -37,9 +37,24 @@ export const settingsMessages = {
     classroomSubtitle: "Sincronización de cursos y tareas",
     moodleTitle: "DUTIC · Aula Virtual",
     moodleSubscribedSubtitle: "Calendario iCal de Moodle suscrito",
+    moodleLastSyncedPrefix: (formattedDate: string) =>
+      `Última sinc.: ${formattedDate}`,
+    moodleNeverSyncedSubtitle: "Suscrito · pendiente de sincronizar",
     moodleEmptySubtitle: "Conecta tu enlace iCal de Moodle",
     updateIcalAction: "Actualizar enlace iCal",
     updateIcalSubtitle: "Vuelve a generar tu enlace privado",
+    importIcalAction: "Importar archivo .ics",
+    importIcalSubtitle: "Plan B manual si DUTIC no responde",
+    importIcalInputAria: "Importar archivo .ics de DUTIC",
+    importIcalImporting: "Importando archivo .ics...",
+    importIcalSuccess: (count: number) =>
+      count === 1
+        ? "Se sincronizó 1 actividad desde tu archivo .ics."
+        : `Se sincronizaron ${count} actividades desde tu archivo .ics.`,
+    importIcalError: "No se pudo leer o importar el archivo .ics.",
+    retrySync: "Reintentar",
+    retryingSync: "Sincronizando...",
+    moodleSyncSuccess: "Calendario de DUTIC sincronizado correctamente",
     statusActive: "Conectado",
     statusSubscribed: "Suscrito",
     statusNeedsReauth: "Reconectar",

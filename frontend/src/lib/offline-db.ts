@@ -15,6 +15,7 @@ export interface OfflineSessionSnapshot {
   classroomSyncStatus: string;
   moodleIcalConnected: boolean;
   moodleIcalSyncStatus: string;
+  moodleLastSyncedAt?: string | null;
 }
 
 function decodeBase64UrlSegment(segment: string): string {

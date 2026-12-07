@@ -99,4 +99,40 @@ describe("useAutoAcademicSync", () => {
       expect(onAuthExpired).toHaveBeenCalledWith("moodle");
     });
   });
+
+  it("retries failed moodle sync on visibility resume without throttling while keeping classroom throttled", async () => {
+    mockSyncMoodle
+      .mockRejectedValueOnce(new ApiRequestError("DUTIC timeout", 504))
+      .mockResolvedValueOnce(undefined);
+    const onSyncError = vi.fn();
+    const onPlatformSynced = vi.fn();
+
+    renderHook(() =>
+      useAutoAcademicSync({
+        token: "jwt-token",
+        userId: "user-3",
+        isOnline: true,
+        classroomConnected: true,
+        moodleIcalConnected: true,
+        onSyncError,
+        onPlatformSynced,
+      })
+    );
+
+    await waitFor(() => {
+      expect(mockSyncClassroom).toHaveBeenCalledTimes(1);
+      expect(mockSyncMoodle).toHaveBeenCalledTimes(1);
+      expect(onSyncError).toHaveBeenCalledWith("moodle", "DUTIC timeout");
+      expect(onPlatformSynced).toHaveBeenCalledWith("classroom", undefined);
+    });
+
+    // Visibility resume should retry only Moodle (not Classroom)
+    document.dispatchEvent(new Event("visibilitychange"));
+
+    await waitFor(() => {
+      expect(mockSyncMoodle).toHaveBeenCalledTimes(2);
+      expect(mockSyncClassroom).toHaveBeenCalledTimes(1);
+      expect(onPlatformSynced).toHaveBeenCalledWith("moodle", undefined);
+    });
+  });
 });

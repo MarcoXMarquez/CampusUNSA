@@ -55,6 +55,9 @@ class Settings(BaseSettings):
     # Academic term & Moodle DUTIC base URL
     DUTIC_BASE_URL: str = "https://aulavirtual.unsa.edu.pe/2026B"
     ACADEMIC_TERM: str = "2026B"
+    DUTIC_ICAL_PROXY_URL: str = ""
+    DUTIC_ICAL_PROXY_SECRET: SecretStr = SecretStr("")
+    MAX_ICAL_UPLOAD_BYTES: int = Field(default=2 * 1024 * 1024, ge=1024, le=5 * 1024 * 1024)
 
     # Google OAuth & Classroom Integration
     GOOGLE_CLIENT_ID: str = ""

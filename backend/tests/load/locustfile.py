@@ -240,6 +240,15 @@ class StudentBrowser(FastHttpUser):
             payload = {
                 "calendar_url": "https://aulavirtual.unsa.edu.pe/2026B/calendar/export_execute.php?userid=1&authtoken=perf"
             }
+        elif case.path.endswith("/dutic/ical/import"):
+            payload = {
+                "ics_content": (
+                    "BEGIN:VCALENDAR\nVERSION:2.0\n"
+                    "BEGIN:VEVENT\nUID:perf-ical-1@aulavirtual.unsa.edu.pe/2026B\n"
+                    "SUMMARY:Vencimiento de Practica Perf\nDTEND:20261220T235900Z\n"
+                    "CATEGORIES:26B_SISTEMAS_058\nEND:VEVENT\nEND:VCALENDAR\n"
+                )
+            }
         elif case.path.endswith("/auth/otp/generate"):
             payload = {"channel": "whatsapp"}
         elif case.path.endswith("/auth/otp/verify"):
@@ -416,7 +425,7 @@ class StudentBrowser(FastHttpUser):
                     assert any(row["origin"] == "manual" for row in body)
                 elif case.path.endswith(("/courses", "/assignments", "/tickets/all", "/catalog")):
                     assert isinstance(body, list) and len(body) > 0
-                elif case.path.endswith("/dutic/ical/sync"):
+                elif case.path.endswith(("/dutic/ical/sync", "/dutic/ical/import")):
                     assert (
                         body["status"] == "SYNCED"
                         and "synced_assignments_count" in body
