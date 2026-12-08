@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { useModalOverlayLock } from "@/hooks/useModalOverlayLock";
+import { DuticTutorialSheet } from "@/components/sheets/DuticTutorialSheet";
 import { ModalPortal } from "@/components/sheets/ModalPortal";
 import { taskSyncMessages as messages } from "@/lib/messages/task-board-messages";
 
@@ -332,6 +333,16 @@ export function TareasSyncView({
               <p className="text-ios-caption-1 text-ink-secondary mt-1 leading-relaxed">
                 {messages.icalModalDescription}
               </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setIcalModalOpen(false);
+                  setTutorialModalOpen(true);
+                }}
+                className="mt-1 inline-flex min-h-[44px] items-center text-ios-footnote font-semibold text-brand-action hover:underline cursor-pointer"
+              >
+                {messages.duticTutorial.openFromIcalButton}
+              </button>
             </div>
 
             {icalError && (
@@ -413,45 +424,15 @@ export function TareasSyncView({
         </ModalPortal>
       )}
 
-      {/* Temporary Tutorial Modal */}
-      {tutorialModalOpen && (
-        <ModalPortal>
-        <div
-          className="fixed inset-0 z-50 bg-black/50 dark:bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-4"
-          onClick={() => setTutorialModalOpen(false)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="dutic-tutorial-modal-title"
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-2xl bg-surface-sheet border border-subtle p-5 text-ink-primary shadow-layer-overlay space-y-4"
-          >
-            <div>
-              <h2
-                id="dutic-tutorial-modal-title"
-                className="text-ios-headline font-bold text-ink-primary"
-              >
-                {messages.tutorialModalTitle}
-              </h2>
-              <p className="text-ios-subhead text-ink-secondary mt-2 leading-relaxed">
-                {messages.tutorialModalPlaceholder}
-              </p>
-            </div>
-
-            <div className="flex justify-end">
-              <button
-                type="button"
-                onClick={() => setTutorialModalOpen(false)}
-                className="min-h-[44px] px-4 py-2 rounded-xl bg-brand-cta interactive-cta text-ios-caption-1 font-semibold text-white cursor-pointer"
-              >
-                {messages.tutorialCloseButton}
-              </button>
-            </div>
-          </div>
-        </div>
-        </ModalPortal>
-      )}
+      <DuticTutorialSheet
+        opened={tutorialModalOpen}
+        onClose={() => setTutorialModalOpen(false)}
+        onProceedToSubscribe={() => {
+          setTutorialModalOpen(false);
+          setIcalError(null);
+          setIcalModalOpen(true);
+        }}
+      />
     </div>
   );
 }
