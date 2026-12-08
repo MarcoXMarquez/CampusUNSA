@@ -140,7 +140,12 @@ describe("TareasSyncView component", () => {
     });
   });
 
-  it("opens and closes the temporary tutorial modal when clicking the iCal help link", () => {
+  it("opens the iOS video tutorial sheet from the iCal help link and hands off to subscription modal", () => {
+    vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(() =>
+      Promise.resolve()
+    );
+    vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => undefined);
+
     render(
       <TareasSyncView
         classroomConnected={false}
@@ -151,10 +156,11 @@ describe("TareasSyncView component", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: "¿Dónde encuentro mi enlace iCal?" }));
-    expect(screen.getByRole("dialog", { name: "Guía de sincronización" })).toBeDefined();
-    expect(screen.getByText("Acá irá el tutorial para extraer el enlace")).toBeDefined();
+    const tutorialDialog = screen.getByRole("dialog", { name: "Guía de sincronización" });
+    expect(tutorialDialog).toBeDefined();
+    expect(tutorialDialog.querySelector("video")).not.toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "Entendido" }));
-    expect(screen.queryByRole("dialog", { name: "Guía de sincronización" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Ya tengo mi link" }));
+    expect(screen.getByRole("dialog", { name: "Suscribir Moodle iCal" })).toBeDefined();
   });
 });

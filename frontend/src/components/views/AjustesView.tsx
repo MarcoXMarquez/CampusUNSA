@@ -22,7 +22,9 @@ import {
   User,
   WarningCircle,
 } from "@phosphor-icons/react";
+import { DuticTutorialSheet } from "@/components/sheets/DuticTutorialSheet";
 import { WhatsAppSheet } from "@/components/sheets/WhatsAppSheet";
+import { taskSyncMessages } from "@/lib/messages/task-board-messages";
 import { useModalOverlayLock } from "@/hooks/useModalOverlayLock";
 import { useWebPush } from "@/hooks/useWebPush";
 import {
@@ -174,6 +176,7 @@ export function AjustesView({
   const [messagingSheetChannel, setMessagingSheetChannel] =
     useState<MessagingChannel>("whatsapp");
   const [icalDialogOpened, setIcalDialogOpened] = useState<boolean>(false);
+  const [duticTutorialOpened, setDuticTutorialOpened] = useState<boolean>(false);
   const [icalUrl, setIcalUrl] = useState<string>("");
   const [editProfileOpened, setEditProfileOpened] = useState<boolean>(false);
   const [changePasswordOpened, setChangePasswordOpened] =
@@ -1183,9 +1186,28 @@ export function AjustesView({
               onChange={(e) => setIcalUrl(e.target.value)}
               className="min-h-[50px] w-full rounded-[14px] bg-surface-card px-3.5 text-ios-subhead text-ink-primary outline-none"
             />
+            <button
+              type="button"
+              onClick={() => {
+                setIcalDialogOpened(false);
+                setDuticTutorialOpened(true);
+              }}
+              className="mt-2 inline-flex min-h-[44px] items-center px-1 text-ios-footnote font-semibold text-brand-action hover:underline"
+            >
+              {taskSyncMessages.duticTutorial.openFromIcalButton}
+            </button>
           </form>
         </div>
       )}
+
+      <DuticTutorialSheet
+        opened={duticTutorialOpened}
+        onClose={() => setDuticTutorialOpened(false)}
+        onProceedToSubscribe={() => {
+          setDuticTutorialOpened(false);
+          setIcalDialogOpened(true);
+        }}
+      />
     </div>
   );
 }
