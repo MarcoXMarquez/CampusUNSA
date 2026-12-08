@@ -60,6 +60,9 @@ export function OtpVerificationForm({
   onManualCodeChange,
   onManualVerify,
 }: OtpVerificationFormProps): React.JSX.Element {
+  const isGeneratingOtp =
+    phase === "generating" || (phase === "idle" && !activeOtp);
+
   const otpDigits = (activeOtp?.otp_code ?? "------")
     .padEnd(6, "-")
     .slice(0, 6)
@@ -89,40 +92,65 @@ export function OtpVerificationForm({
         {MESSAGING_MESSAGES.channelInstructions[activeChannel]}
       </p>
 
-      {phase === "generating" ? (
-        <div className="flex items-center justify-center gap-2 py-6 text-ios-subhead text-ink-secondary">
-          <Preloader size="w-5 h-5" />
-          <span>{MESSAGING_MESSAGES.loadingCode}</span>
+      <p className="text-ios-caption-1 uppercase tracking-wider font-semibold text-ink-muted mb-2">
+        {MESSAGING_MESSAGES.otpSectionLabel}
+      </p>
+
+      {isGeneratingOtp ? (
+        <div
+          role="status"
+          aria-label={MESSAGING_MESSAGES.loadingCode}
+          className="mb-2 flex items-center justify-center gap-4"
+        >
+          <div className="flex items-center gap-1.5" aria-hidden="true">
+            {[0, 1, 2].map((idx) => (
+              <span
+                key={idx}
+                className="h-10 w-6 rounded-lg bg-surface-inset animate-pulse"
+              />
+            ))}
+          </div>
+          <div className="flex items-center gap-1.5" aria-hidden="true">
+            {[3, 4, 5].map((idx) => (
+              <span
+                key={idx}
+                className="h-10 w-6 rounded-lg bg-surface-inset animate-pulse"
+              />
+            ))}
+          </div>
         </div>
       ) : (
-        <>
-          <p className="text-ios-caption-1 uppercase tracking-wider font-semibold text-ink-muted mb-2">
-            {MESSAGING_MESSAGES.otpSectionLabel}
-          </p>
-          <div className="mb-2 flex items-center justify-center gap-4 tabular-nums">
-            <div className="flex items-center gap-1">
-              {otpDigits.slice(0, 3).map((digit, idx) => (
-                <span
-                  key={idx}
-                  className="text-ios-large-title font-light tracking-widest text-ink-primary"
-                >
-                  {digit}
-                </span>
-              ))}
-            </div>
-            <div className="flex items-center gap-1">
-              {otpDigits.slice(3, 6).map((digit, idx) => (
-                <span
-                  key={idx + 3}
-                  className="text-ios-large-title font-light tracking-widest text-ink-primary"
-                >
-                  {digit}
-                </span>
-              ))}
-            </div>
+        <div className="mb-2 flex items-center justify-center gap-4 tabular-nums">
+          <div className="flex items-center gap-1">
+            {otpDigits.slice(0, 3).map((digit, idx) => (
+              <span
+                key={idx}
+                className="text-ios-large-title font-light tracking-widest text-ink-primary"
+              >
+                {digit}
+              </span>
+            ))}
           </div>
+          <div className="flex items-center gap-1">
+            {otpDigits.slice(3, 6).map((digit, idx) => (
+              <span
+                key={idx + 3}
+                className="text-ios-large-title font-light tracking-widest text-ink-primary"
+              >
+                {digit}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
 
-          <div className="flex items-center justify-center gap-3 mb-4">
+      <div className="flex min-h-[44px] items-center justify-center gap-3 mb-4">
+        {isGeneratingOtp ? (
+          <p className="text-ios-footnote font-medium text-ink-secondary">
+            {MESSAGING_MESSAGES.loadingCode}
+          </p>
+        ) : (
+          <>
             <p
               className={`text-ios-footnote font-medium ${
                 timeLeft === 0 ? "text-status-urgent" : "text-ink-secondary"
@@ -150,119 +178,126 @@ export function OtpVerificationForm({
                 </span>
               </button>
             )}
+          </>
+        )}
+      </div>
+
+      {isGeneratingOtp ? (
+        <div
+          aria-hidden="true"
+          className="mb-2 min-h-[52px] w-full rounded-[14px] bg-surface-inset animate-pulse"
+        />
+      ) : (
+        resolvedDeepLink && (
+          <a
+            href={resolvedDeepLink}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="interactive-cta mb-2 inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-[14px] bg-brand-cta px-4 text-ios-headline font-bold text-white"
+          >
+            <span>{MESSAGING_MESSAGES.deepLinkLabel[activeChannel]}</span>
+            <ArrowSquareOut size={17} weight="regular" aria-hidden="true" />
+          </a>
+        )
+      )}
+
+      <div className="mb-3">
+        <button
+          type="button"
+          disabled={isGeneratingOtp || resendCooldown > 0 || !isOnline}
+          onClick={onRegenerate}
+          className={`min-h-[44px] px-3 text-ios-footnote font-medium transition-colors ${
+            isGeneratingOtp || resendCooldown > 0 || !isOnline
+              ? "text-ink-disabled cursor-not-allowed"
+              : "text-brand-action hover:underline"
+          }`}
+        >
+          {resendCooldown > 0
+            ? `${MESSAGING_MESSAGES.resendCooldownPrefix} ${resendCooldown} s`
+            : MESSAGING_MESSAGES.regenerateButton}
+        </button>
+      </div>
+
+      <div className="mt-2 rounded-[20px] border border-subtle bg-surface-card p-4 text-left">
+        <p className="mb-3 text-ios-caption-1 font-bold uppercase tracking-wider text-ink-secondary">
+          {MESSAGING_MESSAGES.manualSectionTitle}
+        </p>
+        <form onSubmit={onManualVerify} className="space-y-3 text-left">
+          <div>
+            <label
+              htmlFor="otp-channel-identifier"
+              className="mb-1 block text-ios-footnote font-medium text-ink-secondary"
+            >
+              {MESSAGING_MESSAGES.identifierLabel[activeChannel]}
+            </label>
+            <input
+              id="otp-channel-identifier"
+              ref={identifierInputRef}
+              type="text"
+              value={identifierInput}
+              onChange={(e) => onIdentifierChange(e.target.value)}
+              placeholder={MESSAGING_MESSAGES.identifierPlaceholder[activeChannel]}
+              className="min-h-[48px] w-full rounded-[14px] bg-surface-inset px-3.5 text-ios-callout text-ink-primary placeholder:text-ink-muted outline-none"
+            />
           </div>
 
-          {resolvedDeepLink && (
-            <a
-              href={resolvedDeepLink}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="interactive-cta mb-2 inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-[14px] bg-brand-cta px-4 text-ios-headline font-bold text-white"
-            >
-              <span>{MESSAGING_MESSAGES.deepLinkLabel[activeChannel]}</span>
-              <ArrowSquareOut size={17} weight="regular" aria-hidden="true" />
-            </a>
-          )}
-
-          <div className="mb-3">
+          {onSendOutboundOtp && (
             <button
               type="button"
-              disabled={resendCooldown > 0 || !isOnline}
-              onClick={onRegenerate}
-              className={`min-h-[44px] px-3 text-ios-footnote font-medium transition-colors ${
-                resendCooldown > 0 || !isOnline
-                  ? "text-ink-disabled cursor-not-allowed"
-                  : "text-brand-action hover:underline"
-              }`}
+              disabled={isGeneratingOtp || !identifierInput.trim() || !isOnline}
+              onClick={onSendOutboundOtp}
+              className="tu-pill-neutral min-h-[46px] w-full rounded-[14px] text-ios-footnote font-semibold text-ink-primary disabled:opacity-40"
             >
-              {resendCooldown > 0
-                ? `${MESSAGING_MESSAGES.resendCooldownPrefix} ${resendCooldown} s`
-                : MESSAGING_MESSAGES.regenerateButton}
+              {MESSAGING_MESSAGES.sendOutboundCodeButton}
             </button>
-          </div>
+          )}
 
-          <div className="mt-2 rounded-[20px] border border-subtle bg-surface-card p-4 text-left">
-            <p className="mb-3 text-ios-caption-1 font-bold uppercase tracking-wider text-ink-secondary">
-              {MESSAGING_MESSAGES.manualSectionTitle}
+          {outboundSent && (
+            <p role="status" className="text-ios-caption-1 text-status-success font-medium">
+              {MESSAGING_MESSAGES.outboundCodeSentNotice}
             </p>
-            <form onSubmit={onManualVerify} className="space-y-3 text-left">
-              <div>
-                <label
-                  htmlFor="otp-channel-identifier"
-                  className="mb-1 block text-ios-footnote font-medium text-ink-secondary"
-                >
-                  {MESSAGING_MESSAGES.identifierLabel[activeChannel]}
-                </label>
-                <input
-                  id="otp-channel-identifier"
-                  ref={identifierInputRef}
-                  type="text"
-                  value={identifierInput}
-                  onChange={(e) => onIdentifierChange(e.target.value)}
-                  placeholder={MESSAGING_MESSAGES.identifierPlaceholder[activeChannel]}
-                  className="min-h-[48px] w-full rounded-[14px] bg-surface-inset px-3.5 text-ios-callout text-ink-primary placeholder:text-ink-muted outline-none"
-                />
-              </div>
+          )}
 
-              {onSendOutboundOtp && (
-                <button
-                  type="button"
-                  disabled={!identifierInput.trim() || !isOnline}
-                  onClick={onSendOutboundOtp}
-                  className="tu-pill-neutral min-h-[46px] w-full rounded-[14px] text-ios-footnote font-semibold text-ink-primary disabled:opacity-40"
-                >
-                  {MESSAGING_MESSAGES.sendOutboundCodeButton}
-                </button>
-              )}
-
-              {outboundSent && (
-                <p role="status" className="text-ios-caption-1 text-status-success font-medium">
-                  {MESSAGING_MESSAGES.outboundCodeSentNotice}
-                </p>
-              )}
-
-              <div>
-                <label
-                  htmlFor="otp-manual-code"
-                  className="mb-1 block text-ios-footnote font-medium text-ink-secondary"
-                >
-                  {MESSAGING_MESSAGES.otpInputAriaLabel}
-                </label>
-                <input
-                  id="otp-manual-code"
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  maxLength={6}
-                  aria-label={MESSAGING_MESSAGES.otpInputAriaLabel}
-                  value={manualCode}
-                  onChange={(e) =>
-                    onManualCodeChange(e.target.value.replace(/\D/g, "").slice(0, 6))
-                  }
-                  className="min-h-[48px] w-full rounded-[14px] bg-surface-inset px-3.5 text-ios-body font-mono tracking-widest text-ink-primary outline-none"
-                />
-              </div>
-
-              <button
-                type="submit"
-                disabled={
-                  phase === "verifying" ||
-                  manualCode.length !== 6 ||
-                  !identifierInput.trim()
-                }
-                className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[14px] bg-ink-primary text-ios-subhead font-semibold text-canvas disabled:opacity-40"
-              >
-                {phase === "verifying" && <Preloader size="w-4 h-4" />}
-                <span>
-                  {phase === "verifying"
-                    ? MESSAGING_MESSAGES.verifyingCode
-                    : MESSAGING_MESSAGES.manualVerifyButton}
-                </span>
-              </button>
-            </form>
+          <div>
+            <label
+              htmlFor="otp-manual-code"
+              className="mb-1 block text-ios-footnote font-medium text-ink-secondary"
+            >
+              {MESSAGING_MESSAGES.otpInputAriaLabel}
+            </label>
+            <input
+              id="otp-manual-code"
+              type="text"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={6}
+              aria-label={MESSAGING_MESSAGES.otpInputAriaLabel}
+              value={manualCode}
+              onChange={(e) =>
+                onManualCodeChange(e.target.value.replace(/\D/g, "").slice(0, 6))
+              }
+              className="min-h-[48px] w-full rounded-[14px] bg-surface-inset px-3.5 text-ios-body font-mono tracking-widest text-ink-primary outline-none"
+            />
           </div>
-        </>
-      )}
+
+          <button
+            type="submit"
+            disabled={
+              phase === "verifying" ||
+              manualCode.length !== 6 ||
+              !identifierInput.trim()
+            }
+            className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[14px] bg-ink-primary text-ios-subhead font-semibold text-canvas disabled:opacity-40"
+          >
+            {phase === "verifying" && <Preloader size="w-4 h-4" />}
+            <span>
+              {phase === "verifying"
+                ? MESSAGING_MESSAGES.verifyingCode
+                : MESSAGING_MESSAGES.manualVerifyButton}
+            </span>
+          </button>
+        </form>
+      </div>
     </>
   );
 }

@@ -353,4 +353,83 @@ describe("WhatsAppSheet omnichannel OTP linking", () => {
 
     expect(onClose).toHaveBeenCalledTimes(4);
   });
+
+  it("keeps the full OTP verification layout with inline skeleton while generating instead of collapsing to a short spinner modal", async () => {
+    let resolveOtp: ((value: unknown) => void) | null = null;
+    mockGenerateMessagingOtp.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveOtp = resolve;
+      })
+    );
+
+    render(
+      <WhatsAppSheet opened={true} onClose={vi.fn()} token="jwt-student-1" />
+    );
+
+    await waitFor(() => {
+      expect(mockGenerateMessagingOtp).toHaveBeenCalledWith(
+        "whatsapp",
+        "jwt-student-1"
+      );
+    });
+
+    expect(screen.getByText(/Confirmación manual/i)).toBeTruthy();
+    expect(screen.getByLabelText(/Número de WhatsApp/i)).toBeTruthy();
+    expect(screen.getByLabelText(/Código OTP de 6 dígitos/i)).toBeTruthy();
+    expect(screen.getByRole("status", { name: /Generando código seguro/i })).toBeTruthy();
+
+    await act(async () => {
+      resolveOtp?.({
+        channel: "whatsapp",
+        otp_code: "219422",
+        expires_in_seconds: 300,
+        expires_at: "2026-12-06T20:00:00Z",
+        deep_link_url: "https://wa.me/51954123456?text=219422",
+        status: "PENDING",
+      });
+    });
+
+    expect(await screen.findByText("9")).toBeTruthy();
+    expect(screen.getByText(/El código expira en 5:00/i)).toBeTruthy();
+  });
+
+  it("syncs initialChannel on open without triggering a stale WhatsApp OTP request when opening Telegram", async () => {
+    mockGenerateMessagingOtp.mockResolvedValueOnce({
+      channel: "telegram",
+      otp_code: "739104",
+      expires_in_seconds: 300,
+      expires_at: "2026-12-06T20:00:00Z",
+      deep_link_url: "https://t.me/CampusUNSABot?start=739104",
+      status: "PENDING",
+    });
+
+    const { rerender } = render(
+      <WhatsAppSheet
+        opened={false}
+        initialChannel="whatsapp"
+        onClose={vi.fn()}
+        token="jwt-student-1"
+      />
+    );
+
+    rerender(
+      <WhatsAppSheet
+        opened={true}
+        initialChannel="telegram"
+        onClose={vi.fn()}
+        token="jwt-student-1"
+      />
+    );
+
+    const telegramTab = screen.getByRole("tab", { name: /Telegram/i });
+    expect(telegramTab.getAttribute("aria-selected")).toBe("true");
+
+    await waitFor(() => {
+      expect(mockGenerateMessagingOtp).toHaveBeenCalledTimes(1);
+    });
+    expect(mockGenerateMessagingOtp).toHaveBeenCalledWith(
+      "telegram",
+      "jwt-student-1"
+    );
+  });
 });
