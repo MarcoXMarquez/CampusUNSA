@@ -61,8 +61,15 @@ export function WhatsAppSheet({
   initialChannel = "whatsapp",
   onStatusChange,
 }: WhatsAppSheetProps): React.JSX.Element | null {
+  const [prevOpened, setPrevOpened] = useState<boolean>(opened);
   const [activeChannel, setActiveChannel] =
     useState<MessagingChannel>(initialChannel);
+  if (opened !== prevOpened) {
+    setPrevOpened(opened);
+    if (opened) {
+      setActiveChannel(initialChannel);
+    }
+  }
   const [channelStatus, setChannelStatus] = useState<OtpStatusResponse | null>(
     initialStatus
   );
@@ -80,6 +87,7 @@ export function WhatsAppSheet({
   >("idle");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const identifierInputRef = useRef<HTMLInputElement>(null);
+  const otpRequestSeqRef = useRef<number>(0);
 
   const isBusy = phase === "verifying" || phase === "unlinking";
 
@@ -90,12 +98,6 @@ export function WhatsAppSheet({
     disabled: isBusy,
     onClose,
   });
-
-  useEffect(() => {
-    if (opened) {
-      setActiveChannel(initialChannel);
-    }
-  }, [opened, initialChannel]);
 
   useEffect(() => {
     if (initialStatus !== null) {
@@ -141,12 +143,14 @@ export function WhatsAppSheet({
         setErrorMessage(MESSAGING_MESSAGES.authRequiredError);
         return;
       }
+      const requestSeq = ++otpRequestSeqRef.current;
       setPhase("generating");
       setErrorMessage(null);
       setCopied(false);
       setOutboundSent(false);
       try {
         const res = await generateMessagingOtp(channel, token);
+        if (requestSeq !== otpRequestSeqRef.current) return;
         const ttl =
           typeof res?.expires_in_seconds === "number"
             ? res.expires_in_seconds
@@ -165,6 +169,7 @@ export function WhatsAppSheet({
         setManualCode("");
         setPhase("idle");
       } catch (err: unknown) {
+        if (requestSeq !== otpRequestSeqRef.current) return;
         setPhase("error");
         setErrorMessage(
           err instanceof Error ? err.message : MESSAGING_MESSAGES.genericError
@@ -200,6 +205,7 @@ export function WhatsAppSheet({
 
   useEffect(() => {
     if (!opened) {
+      otpRequestSeqRef.current += 1;
       setPhase("idle");
       setErrorMessage(null);
       setManualCode("");
@@ -218,6 +224,16 @@ export function WhatsAppSheet({
         return;
       }
 
+      const cached = generatedByChannel[activeChannel];
+      const remaining = cached ? computeRemainingTtl(cached) : 0;
+      const initiallyLinked =
+        activeChannel === "whatsapp"
+          ? Boolean(channelStatus?.whatsapp_connected)
+          : Boolean(channelStatus?.telegram_connected);
+      if (!initiallyLinked && (!cached || remaining <= 0)) {
+        setPhase("generating");
+      }
+
       let resolvedStatus: OtpStatusResponse | null = channelStatus;
       try {
         const fresh = await fetchMessagingOtpStatus(token);
@@ -234,15 +250,15 @@ export function WhatsAppSheet({
           : Boolean(resolvedStatus?.telegram_connected);
 
       if (alreadyLinked) {
+        setPhase("idle");
         return;
       }
 
-      const cached = generatedByChannel[activeChannel];
-      const remaining = cached ? computeRemainingTtl(cached) : 0;
       if (!cached || remaining <= 0) {
         await requestNewOtp(activeChannel);
       } else {
         setTimeLeft(remaining);
+        setPhase("idle");
       }
     };
 
@@ -250,6 +266,7 @@ export function WhatsAppSheet({
 
     return () => {
       cancelled = true;
+      otpRequestSeqRef.current += 1;
     };
     // Intentionally scoped to sheet open & active channel switch
     // eslint-disable-next-line react-hooks/exhaustive-deps
